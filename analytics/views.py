@@ -16,6 +16,9 @@ from django.contrib.auth.decorators import login_required
 @login_required
 @role_required(['admin', 'manager'])
 def analytics_dashboard(request):
+    if request.user.role == 'admin' and request.resolver_match.url_name == 'analytics_dashboard':
+        from .founder import dashboard
+        return dashboard(request)
     jakarta = pytz.timezone("Asia/Jakarta")
 
     # --- Filters from request ---

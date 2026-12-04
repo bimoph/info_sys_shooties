@@ -1,0 +1,3 @@
+{% load currency_filters %}
+{% for name,value,pct in rows %}<div class="line"><span>{{ name }}</span><strong>{% if unit == "Rp" %}{{ value|rupiah }}{% else %}{{ value }} {{ unit }}{% endif %} · {{ pct }}%</strong></div><div class="track"><i style="width:{{ pct }}%"></i></div>
+{% empty %}<p class="empty">Belum ada data bulan ini.</p>{% endfor %}

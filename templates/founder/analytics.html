@@ -1,0 +1,33 @@
+{% extends 'founder/base.html' %}
+{% load currency_filters %}
+{% block content %}
+<h2>Ringkasan {{ period.year }}{% if period.year == today.year %} · hingga {{ today|date:'d M' }}{% endif %}</h2>
+<div class="metrics"><section class="hero">Profit tercatat<b>{{ annual.profit|rupiah }}</b></section>
+<section>Pendapatan<b>{{ annual.revenue|rupiah }}</b></section><section>Biaya<b>{{ annual.cost|rupiah }}</b></section></div>
+<section><h2>Profit per bulan</h2><p>Pendapatan dikurangi biaya tercatat. Pilih bulan untuk melihat rinciannya.</p>
+{% if missing %}<div class="notice">Ada cabang tanpa catatan COGS pada {{ missing }}. Profit masih sementara. <a href="{% url 'finance' %}{% include 'founder/query.html' %}">Buka Finance →</a></div>{% endif %}
+{% if has_data %}
+<div class="row legend"><span>🟠 Laba　<span class="loss">● Rugi</span></span><small>Skala ± {{ scale|rupiah }}</small></div>
+<div class="year">{% for m in months %}
+<a href="?period={{ m.period|date:'Y-m' }}&amp;branch={{ branch.pk|default:'' }}#month" {% if m == selected %}aria-current="date"{% endif %} title="{{ m.label }} · {{ m.profit|rupiah }}" aria-label="{{ m.label }} · {{ m.profit|rupiah }}">
+<div class="axis">{% if m.profit %}<i class="{% if m.profit < 0 %}negative{% endif %}" style="height:{{ m.height }}%"></i>{% elif m.active %}<i></i>{% endif %}</div>{{ m.label }}</a>
+{% endfor %}</div>
+{% else %}<p class="empty">Belum ada transaksi untuk tahun ini.</p>{% endif %}</section>
+<div id="month" class="row"><h2>{{ selected.label }} {{ period.year }}</h2><strong class="badge">Profit {{ selected.profit|rupiah }}</strong></div>
+<div class="pair">
+<section><h2>Pendapatan · {{ selected.revenue|rupiah }}</h2>
+<p>Penjualan harian · {{ selected.sales|rupiah }}</p>
+{% if peak %}<div class="daily" aria-hidden="true">{% for day,value,height in daily %}<i style="height:{{ height }}%" title="{{ day }} · {{ value|rupiah }}"></i>{% endfor %}</div>
+<div class="row"><small>1 {{ selected.label }}</small><small>{{ daily|length }} {{ selected.label }}</small></div>
+<details><summary>Rincian harian</summary>{% for day,value,height in daily %}<div class="line">{{ day }} {{ selected.label }}<strong>{{ value|rupiah }}</strong></div>{% endfor %}</details>
+<div class="line">Tertinggi · {{ peak_day }} {{ selected.label }}<strong>{{ peak|rupiah }}</strong></div>
+<div class="line">Rata-rata per hari<strong>{{ average|rupiah }}</strong></div>
+<div class="line">Median harian<strong>{{ median|rupiah }}</strong></div>
+<small>Termasuk hari tanpa penjualan hingga akhir periode.</small>{% else %}<p>Belum ada penjualan berbayar.</p>{% endif %}
+<div class="line">Pendapatan lain<strong>{{ selected.income|rupiah }}</strong></div></section>
+<section><h2>Biaya · {{ selected.cost|rupiah }}</h2><p>Bahan terpakai dan biaya operasional</p>{% include 'founder/rank.html' with rows=costs unit="Rp" %}
+<details><summary>Cara menghitung profit</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − bahan terpakai. Catat gaji dan bahan terpakai di Finance. Pembelian stok, modal, pokok pinjaman, dan tip hanya memengaruhi kas. Cup Passport bernilai Rp0. Simulasi dikecualikan.</p></details></section>
+<section><h2>Menu favorit</h2><p>Jumlah cup, termasuk hadiah Passport</p>{% include 'founder/rank.html' with rows=menus unit="cup" %}</section>
+<section><h2>Metode pembayaran</h2><p>{{ selected.count }} pesanan · {{ selected.gifts }} hadiah Passport</p>{% include 'founder/rank.html' with rows=methods unit="pesanan" %}</section>
+</div>
+{% endblock %}

@@ -12,6 +12,8 @@ class StaffAuthenticationForm(AuthenticationForm):
 @staff_required
 def home(request):
     user_role = request.user.role
+    if user_role == 'admin':
+        return render(request, 'founder/home.html', {'page':'home'})
     return render(request, 'core/home.html', {'role': user_role})
 
 def no_permission(request):

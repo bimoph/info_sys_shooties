@@ -1,0 +1,7 @@
+{% extends 'founder/base.html' %}
+{% block content %}
+<section class="hero"><div class="kicker">Ruang Founder</div><h1>Hai, {{ user.first_name|default:user.username }}!</h1>
+<a class="button" href="{% url 'finance' %}?new=1">+ Catat transaksi</a> <a class="button" href="{% url 'analytics_dashboard' %}">Lihat Analytics →</a></section>
+<div class="pair"><section><h2>Shooties Update!</h2><p>Update internal dan eksternal segera hadir.</p></section>
+<section><h2>Shooties People & Gallery</h2><p>Profil tim dan galeri segera hadir.</p></section></div>
+{% endblock %}

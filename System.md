@@ -42,6 +42,7 @@ Nama outlet untuk Tim Shooties memakai `Store.member_name`, yang membaca `displa
 | Inventori, menu, resep, add-on | Kelola stok, menu per outlet, dan resep | Semua staf login pada rute inventori. Tombol kelola bahan/menu dan export CSV disembunyikan untuk `cashier`, tetapi server tetap menerima akses URL terkait. Konfigurasi add-on melalui Django Admin dengan izin model. | [D4](#d4-inventori-menu-dan-add-on) |
 | Manajemen pelanggan | Kelola profil pelanggan, cek nomor, lihat pengeluaran | Semua staf login. Daftar, detail, dan laporan pelanggan tidak dibatasi per store. | [D5](#d5-manajemen-pelanggan) |
 | Absensi dan payroll | Catat jam kerja, susun gaji, tandai pembayaran | Semua staf login. UI absensi menyembunyikan tautan daftar payroll, pilihan absensi, dan tombol Do Payroll dari `cashier`. View pembentukan dan pembayaran payroll hanya mewajibkan login. | [D6](#d6-absensi-dan-payroll) |
+| Finance dan profit | Buku kas, talangan, biaya dan profit per cabang | Founder saja, termasuk akses foto bukti | [D9](#d9-finance-founder) |
 | Analitik penjualan dan operasional | Lihat cup, nominal penjualan, kecepatan layanan, dan snapshot stok | `admin` dan `manager` saja. Server mengarahkan `cashier` ke halaman 403. | [D7](#d7-analitik) |
 
 ## C. Flow System
@@ -58,7 +59,7 @@ Nama outlet untuk Tim Shooties memakai `Store.member_name`, yang membaca `displa
 | Perubahan | Hubungan dengan sistem saat ini |
 | --- | --- |
 | Setiap order mencatat revenue & cost COGS dari form expense terbaru. | Order sudah menyimpan `total_price`. Hubungan order dengan Expense dan pencatatan COGS (harga pokok penjualan) belum ada. |
-| Menambahkan Expense, untuk bisa mencatat inflow dan outflow kas bisnis. | Pencatatan penjualan dan status pembayaran payroll sudah ada. Buku kas yang menghubungkan keduanya dengan pemasukan dan pengeluaran belum ada. |
+| Menambahkan Expense, untuk bisa mencatat inflow dan outflow kas bisnis. | Pencatatan penjualan dan status pembayaran payroll sudah ada. Finance membaca Sales otomatis dan mencatat uang masuk serta keluar. Gaji dicatat manual. |
 | Menghitung gaji staff dari kehadiran serta bonus (dari penjualan per hari yang lebih dari 80 cup). | Ubah aturan bonus yang saat ini berlaku di atas 100 cup. Nominal bonus dan perlakuan terhadap order Passport untuk aturan baru belum ditetapkan di sini. |
 | Menambah fitur izin dari sisi staff, dan diapprove oleh Founder (Admin). | Alur izin dan persetujuan akan terhubung dengan absensi. Saat ini absensi mencatat check-in dan check-out. |
 
@@ -152,6 +153,15 @@ Pendaftaran dari tombol **Daftar Tim Shooties** pada profil Passport memakai tau
 - **Source code** — [`customers/member_views.py`](customers/member_views.py), [`sales/member_payments.py`](sales/member_payments.py), [`sales/services.py`](sales/services.py), [`sales/models.py`](sales/models.py), [`templates/members/`](templates/members/), dan [`templates/sales/member_payments.html`](templates/sales/member_payments.html).
 - **Cara verifikasi** — Buat checkout demo 2 cup sebagai member. Cek order belum muncul di POS setelah referensi dikirim. Coba nominal salah sebagai Manager, lalu nominal tepat. Cek satu order muncul sebagai **Tim Shooties · Lunas** di POS Blendist, stok berkurang, stamp bertambah, dan status Ready terlihat di akun member.
 
+### D9. Finance Founder
+
+- **Success Criteria** — Founder membandingkan arus kas dan profit per cabang, mencatat transaksi dan memantau talangan. Home masih placeholder.
+- **Flow & Access** — Masuk sebagai admin → Finance → Catat transaksi → pilih jenis dan kategori → simpan. Tindakan dapat mengganti talangan hari ini atau membatalkan catatan. Koreksi dengan membatalkan lalu mencatat ulang. Analytics memakai satu filter bulan dan cabang. Klik bulan pada grafik untuk melihat rinciannya. Manager tetap melihat Analytics lama.
+- **Business Rule** — Pendapatan = penjualan dibayar + pendapatan lain. Profit = pendapatan − biaya operasional − bahan terpakai (COGS). Catat COGS manual termasuk bahan untuk cup gratis. Pembelian stok, modal, pokok pinjaman dan tip hanya memengaruhi kas. Biaya talangan dihitung pada tanggal transaksi, kas keluar pada tanggal penggantian. Pembatalan mengeluarkan catatan dari semua periode. Profit bersifat sementara selama biaya belum lengkap. Peringatan hanya mendeteksi cabang-bulan dengan order tanpa catatan COGS.
+- **Data & Relational** — Baca langsung Order, OrderItem, PaymentMethod dan MemberCheckout menurut tanggal order WIB. Order POS diasumsikan dibayar, Passport Rp0, simulasi dikecualikan. Penghapusan atau perubahan Sales ikut mengubah laporan. Tidak ada sinkronisasi otomatis Payroll atau harga bahan. Entry menyimpan cabang, tanggal, PIC, pencatat, bukti privat hingga 3 MB di database, status penggantian dan pembatalan.
+- **Source code** — `analytics/founder.py`, `analytics/forms.py`, `analytics/models.py`, `templates/founder/`, `static/founder.css`. Deploy dengan `python manage.py migrate` dan `python manage.py collectstatic --noinput`. Sertakan bukti dalam kebijakan backup database.
+- **Cara verifikasi** — Catat modal Rp100.000, pembelian stok Rp30.000 dan bahan terpakai Rp10.000. Arus kas bersih bertambah Rp70.000 dan profit berkurang Rp10.000. Batalkan ketiganya untuk mengembalikan angka awal. Jalankan `python manage.py test analytics`.
+
 ## E. URL Mapping & File
 
 **Akses** memakai definisi di [bagian B](#b-feature-mapping--role-access). **Staf** berarti ketiga role internal setelah login. **A/M** berarti `admin` atau `manager`. Ganti `<id>`, `<pk>`, dan `<phone>` dengan nilai sebenarnya saat membuka URL. Kolom HTML memakai path relatif terhadap `templates/`.
@@ -176,7 +186,7 @@ Pendaftaran dari tombol **Daftar Tim Shooties** pada profil Passport memakai tau
 | GET/POST `/member/pesanan/<checkout_id>/` | Cek status dan kirim referensi QRIS | Pemilik checkout | `customers.member_views.checkout_detail` | `members/checkout.html` |
 | GET/POST `/login/` | Login staf | Publik | Django `LoginView` | `login.html` |
 | POST `/logout/` | Keluar dan kembali ke login | Staf pada UI | Django `LogoutView` | Redirect |
-| GET `/pos/` | Beranda staf | Staf | `core.views.home` | `core/home.html` |
+| GET `/pos/` | Beranda staf | Staf | `core.views.home` | `founder/home.html` untuk admin, `core/home.html` untuk staf lain |
 | GET `/no-permission/` | Halaman penolakan | Publik | `core.views.no_permission` | `core/no_permission.html`, HTTP 403 |
 | `/admin/` dan subrute | Admin model dan autentikasi Django | Login admin publik, data admin memerlukan izin Django | Django `admin.site.urls` | Template bawaan Django |
 | GET `/static/<path>` | Aset CSS, gambar, dan file statis | Publik | Django staticfiles / WhiteNoise | File statis |
@@ -243,7 +253,11 @@ Pendaftaran dari tombol **Daftar Tim Shooties** pada profil Passport memakai tau
 | GET `/employee/payrolls/` | Daftar payroll | Staf, tautan dari absensi hanya A/M | `employee.views.payroll_list` | `employee/payroll_list.html` |
 | GET `/employee/payroll/<pk>/` | Rincian payroll dan absensi terkait | Staf | `employee.views.payroll_detail` | `employee/payroll_detail.html` |
 | POST `/employee/payroll/<pk>/pay/` | Tandai gaji dibayar | Staf. UI mengirim POST, tetapi view juga memproses GET | `employee.views.pay_salary` | Redirect ke detail payroll |
-| GET `/analytics/` | Dashboard penjualan | A/M | `analytics.views.analytics_dashboard` | `analytics/dashboard.html` |
+| GET `/analytics/` | Profit Founder atau penjualan Manager | A/M | `analytics.views.analytics_dashboard` → `analytics.founder.dashboard` untuk A | `founder/analytics.html` atau `analytics/dashboard.html` |
+| GET `/analytics/sales/` | Laporan Sales lama | A/M | `analytics.views.analytics_dashboard` | `analytics/dashboard.html` |
+| GET/POST `/finance/` | Arus kas dan tambah transaksi | A | `analytics.founder.dashboard` | `founder/finance.html` |
+| POST `/finance/<uuid>/` | Ganti talangan atau batalkan | A | `analytics.founder.change` | Redirect |
+| GET `/finance/<uuid>/bukti/` | Foto bukti privat | A | `analytics.founder.receipt` | Gambar |
 | GET `/analytics/operations/` | Dashboard durasi layanan dan snapshot stok | A/M | `analytics.views.operations_dashboard` | `analytics/operations_dashboard.html` |
 
 Sumber daftar rute adalah [`shooties_pos/urls.py`](shooties_pos/urls.py) dan `urls.py` tiap modul. Method GET pada halaman baca menunjukkan cara halaman dipakai. Pembatasan eksplisit seperti `@require_POST` dijelaskan pada aksi terkait. View `customers.views.customer_orders` sudah ada, tetapi belum didaftarkan sebagai URL. Rute internal yang dibuat Django Admin mengikuti model yang didaftarkan di `admin.py`.
