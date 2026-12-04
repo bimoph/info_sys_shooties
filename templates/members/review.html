@@ -10,10 +10,7 @@
 .options small{margin:10px 0 0}.tips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .tip-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;font-size:clamp(17px,4.6vw,19px)}
 .tip-heading em{font-size:13px;font-weight:400;color:#686460}
-.method-choice{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e6d8cb;border-radius:14px;margin-top:8px;cursor:pointer}
-.method-choice:has(:checked){background:#fff5e9;border-color:#ac450c}
-.method-choice input{width:20px;height:20px;margin:0;flex:none;accent-color:#ac450c}
-.method-choice small{font-weight:400;margin:2px 0 0}
+.method-select{display:block;width:100%;min-height:50px;padding:10px;border:1px solid #edc59c;border-radius:12px;background:#fff7ef;color:#522110;font:600 16px "Segoe UI",sans-serif}
 .tips button{min-height:46px;padding:8px;background:#fff;border:1px solid #e6d8cb;color:#6a3921}
 .tips button[aria-pressed=true]{background:#fff0df;border:2px solid #ad470c;color:#873200}
 .options input{margin-top:6px}.summary .pay-total{border-top:1px solid #eee;padding-top:12px;font-size:19px}
@@ -42,13 +39,14 @@
 </section>
 <form method="post" id="confirm-order">{% csrf_token %}{{ form.non_field_errors }}
 <section class="options">
-<h2 id="method-title">Metode pembayaran</h2>
-<p class="muted">Hanya QRIS atau Shooties Passport. Pilih satu, keduanya tidak bisa digabung.</p>
-<div role="radiogroup" aria-labelledby="method-title">
-<label class="method-choice"><input type="radio" name="method" value="QRIS" {% if form.method.value != 'Shooties Passport' %}checked{% endif %}><span>QRIS<small>Bayar seluruh pesanan, termasuk tip.</small></span></label>
-<label class="method-choice"><input id="reward-pay" type="radio" name="method" value="Shooties Passport" {% if form.method.value == 'Shooties Passport' %}checked{% endif %}><span>Shooties Passport<small>Tukar 5 stamp untuk 1 cup Rp20.000 per pesanan. Tanpa tip.</small>
-<small>{% if user.role == 'member' %}Stamp kamu · {{ reward.stamps|default:0 }}/5{% else %}Stamp dicek setelah masuk.{% endif %}</small></span></label>
-</div>
+<h2><label for="payment-method">Metode pembayaran</label></h2>
+<select id="payment-method" name="method" class="method-select" aria-describedby="passport-rule">
+  <option value="QRIS"{% if not passport_eligible or form.method.value != 'Shooties Passport' %} selected{% endif %}>QRIS</option>
+  <option value="Shooties Passport"{% if not passport_eligible %} disabled{% elif form.method.value == 'Shooties Passport' %} selected{% endif %}>Shooties Passport</option>
+</select>
+<small id="passport-rule"><strong>Shooties Passport · Khusus 1 pesanan</strong><br>
+Tukar 5 stamp untuk 1 cup Rp20.000. Tanpa tip dan tidak bisa digabung dengan QRIS.<br>
+{% if not passport_active %}Penukaran sedang tidak tersedia.{% elif not reward.can_claim %}Stamp kamu {{ reward.stamps|default:0 }}/5. Lengkapi dulu untuk menukar hadiah.{% elif not passport_eligible %}Ubah pesanan menjadi 1 cup Rp20.000 untuk memakai hadiah.{% else %}Stamp kamu 5/5. Hadiah siap ditukar.{% endif %}</small>
 {{ form.method.errors }}
 <small id="method-error" role="alert"></small>
 </section>
@@ -91,8 +89,8 @@ const confirmButton = document.getElementById('confirm');
   tip.addEventListener('focus', () => tip.select());
 function updateTotal() {
     const cups = {{ cups|stringformat:"d" }}, total = {{ subtotal|stringformat:"d" }};
-    const reward = document.getElementById('reward-pay');
-    const redeem = reward.checked;
+    const reward = document.getElementById('payment-method');
+    const redeem = reward.value === 'Shooties Passport';
     tip.disabled = document.getElementById('tip-card').hidden = redeem;
     let problem = '';
     if (redeem && (cups !== 1 || total !== 20000)) problem = 'Pilih tepat 1 cup Rp20.000 atau ganti ke QRIS.';

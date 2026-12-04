@@ -188,6 +188,8 @@ def review_cart(request, draft_id):
     cups = sum(i.quantity for i in items)
     customer = get_object_or_404(Customer, user=request.user)
     reward = customer.passports.filter(free_claimed=False).order_by('created_at').first()
+    passport_active = PaymentMethod.objects.filter(name__iexact='Shooties Passport', is_active=True).exists()
+    passport_eligible = bool(passport_active and reward and reward.can_claim and cups == 1 and subtotal == 20000)
     form = forms.Form(request.POST if request.method == 'POST' else None)
     form.fields['method'] = forms.ChoiceField(choices=[('QRIS','QRIS'), ('Shooties Passport','Shooties Passport')])
     form.fields['tip'] = forms.IntegerField(
@@ -204,7 +206,7 @@ def review_cart(request, draft_id):
             form.add_error('method', 'Pilih satu metode pembayaran.')
         elif not PaymentMethod.objects.filter(name__iexact=method, is_active=True).exists():
             form.add_error('method', f'{method} sedang tidak tersedia.')
-        elif redeem and (tip or cups != 1 or subtotal != 20000 or not reward or not reward.can_claim):
+        elif redeem and (tip or not passport_eligible):
             form.add_error('method', 'Perlu 5 stamp dan tepat 1 cup Rp20.000 tanpa tip.')
         elif subtotal + tip > 2147483647:
             form.add_error(None, 'Total terlalu besar. Kurangi tip atau jumlah cup.')
@@ -228,6 +230,7 @@ def review_cart(request, draft_id):
                 return redirect('member_checkout', checkout_id=draft_id)
     return render(request, 'members/review.html', {
         'branch':store, 'slot':slot, 'items':items, 'subtotal':subtotal, 'cups':cups,
+        'passport_active':passport_active, 'passport_eligible':passport_eligible,
         'form':form, 'reward':reward, 'demo':settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER,
     })
 

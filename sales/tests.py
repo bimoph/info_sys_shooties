@@ -32,6 +32,8 @@ class MemberOrderTests(TestCase):
         url = reverse('member_menu', args=[self.store.pk])
         draft = self.client.post(url, {f'menu_{self.menu.pk}':1}).url
         self.assertContains(self.client.get(draft), 'Ubah pesanan')
+        self.assertContains(self.client.get(draft), '<option value="QRIS" selected>')
+        self.assertContains(self.client.get(draft), '<option value="Shooties Passport" disabled>')
         self.assertFalse(MemberCheckout.objects.exists())
         self.menu.price = 18000
         self.menu.save()
@@ -62,6 +64,7 @@ class MemberOrderTests(TestCase):
             self.place(url, {**data, **bad})
         self.assertFalse(MemberCheckout.objects.exists())
         draft = self.client.post(url, data)
+        self.assertContains(self.client.get(draft.url), '<option value="Shooties Passport">')
         first = self.confirm(draft, data).url
         self.assertEqual(Order.objects.count(), 1)
         self.assertNotContains(self.client.get(first), 'id="countdown"')
