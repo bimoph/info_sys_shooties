@@ -165,14 +165,12 @@
       .card { padding: 28px 20px; }
     }
   </style>
+{% include 'members/nav_style.html' %}
 </head>
 <body>
 
-  <div class="brand">
-    <img class="brand-logo" src="{% static 'branding/shooties_logo.png' %}" alt="Shooties">
-    <div class="brand-name">Shooties</div>
-    <div class="brand-tagline">Fresh blends, every day</div>
-  </div>
+  {% include 'members/brand.html' %}
+  {% include 'members/nav.html' with passport_page=True %}
 
   <div class="card">
     <div class="card-title">Become a Member</div>

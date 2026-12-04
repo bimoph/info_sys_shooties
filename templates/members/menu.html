@@ -1,0 +1,117 @@
+{% extends 'members/base.html' %}
+{% load currency_filters static %}
+{% block title %}Home · Shooties{% endblock %}
+{% block styles %}
+<style>
+main{margin:16px auto 12px}
+.location{background:#f28f3a;border-radius:24px;padding:20px 20px 58px;color:#412300}
+.location label{font-size:14px}.location select{display:block;width:100%;margin:5px 0 20px;padding:10px;min-height:46px;border:0;border-radius:12px;font:600 16px "Segoe UI",sans-serif;color:#412300;background:white;text-overflow:ellipsis}
+.location h1,.location p{text-align:center;overflow-wrap:anywhere;margin:4px 0}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.product{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 4px 12px;margin:0;width:100%;min-width:0}
+.product label{font-size:16px;margin:8px 0 2px}.product .muted{margin-bottom:12px}
+.cup-art{width:96%;background:#fff0df;color:#f39925;border-radius:15px;padding:10px}
+.cup-art.berry{background:#fde8ec;color:#d95277}.cup-art.choco{background:#f4e6db;color:#965e43}
+.cup-art,.menu-photo{width:96%;aspect-ratio:1;border-radius:15px;display:grid;place-items:center}
+.menu-photo{display:block;height:auto;object-fit:contain;background:#fff7ef}
+.cup-art svg{display:block;height:68px;margin:auto}
+.product strong{margin:8px 0}.product .status{margin:auto 2px 0}
+.quantity{margin-top:auto;width:100%}.counter{justify-content:center;gap:0}
+.counter button{flex:0 0 44px;height:44px;font-size:20px;padding:0}.counter input{min-width:0;height:44px}
+.summary{position:static;padding:14px;margin-top:14px;border-radius:18px;box-shadow:0 4px 18px #4226000b}
+.summary .row{padding:0 0 12px;flex-wrap:wrap}
+</style>
+{% endblock %}
+{% block content %}
+{% if store %}
+<div class="location">
+<form method="get" action="{% url 'member_orders' %}">
+<label for="branch">Lokasi pengambilan</label>
+<select id="branch" name="branch" onchange="this.form.submit()">
+{% for branch in stores %}<option value="{{ branch.pk }}" {% if branch.pk == store.pk %}selected{% endif %}>{{ branch.member_name }}</option>{% endfor %}
+</select><noscript><button>Pilih cabang</button></noscript>
+</form>
+<p>Hai, {{ user.member_profile.name|default:"Tim Shooties" }} 👋</p>
+<h1>Mau smoothies apa hari ini?</h1>
+</div>
+{% include 'members/promos.html' %}
+<h2>Smoothies Menu</h2>
+<p class="muted">Ambil di {{ store.member_name }}{% if store.address %} · {{ store.address }}{% endif %}</p>
+<form method="post" id="menu-form" action="{% url 'member_menu' store.pk %}">
+{% csrf_token %}{{ form.non_field_errors }}
+{% else %}<section><h1>Belum ada cabang yang menyediakan menu.</h1></section>{% endif %}
+<div class="products">
+{% for menu, field, photo in menu_fields %}
+<section class="product"{% if field %} data-price="{{ menu.price|stringformat:'.0f' }}"{% endif %}>
+{% if menu.picture %}
+<img class="menu-photo" src="{{ menu.picture.url }}" alt="" width="1080" height="1080" loading="lazy"
+     data-fallback="{% if photo %}{% static photo %}{% else %}{% static 'branding/shooties_cup.svg' %}{% endif %}"
+     onerror="this.onerror=null;this.src=this.dataset.fallback">
+{% elif photo %}
+<img class="menu-photo" src="{% static photo %}" alt="" width="1080" height="1080" loading="lazy">
+{% else %}
+<div class="cup-art {% if 'choco' in menu.name|lower %}choco{% elif 'berry' in menu.name|lower %}berry{% endif %}">
+<svg viewBox="0 0 78 76" aria-hidden="true" fill="currentColor">
+<ellipse cx="39" cy="70" rx="24" ry="3" opacity=".2"/>
+<path d="m42 24 6-17 11-3" fill="none" stroke="#693921" stroke-width="4" stroke-linecap="round"/>
+<path d="M19 22h40l-6 43q-14 5-28 0z"/>
+<rect x="16" y="18" width="46" height="7" rx="3" fill="white"/>
+<circle cx="39" cy="44" r="11" fill="white"/>
+<path d="M34 46q5 6 10 0M36 41v1m6-1v1" fill="none" stroke="#693921" stroke-width="2" stroke-linecap="round"/>
+<path d="m10 35 2 5 4 2-4 2-2 5-2-5-4-2 4-2zm56-9 2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>
+</svg></div>
+{% endif %}
+{% if field %}
+<label for="{{ field.id_for_label }}">{{ menu.name }}</label><span class="muted">{{ menu.price|rupiah }}</span>
+<div class="quantity"><div class="counter"><button type="button" data-step="-1" aria-label="Kurangi {{ field.label }}">−</button>{{ field }}<button type="button" data-step="1" aria-label="Tambah {{ field.label }}">+</button></div>{{ field.errors }}</div>
+{% else %}
+<strong>{{ menu.name }}</strong><span class="status">Belum tersedia</span>
+{% endif %}
+</section>
+{% endfor %}
+</div>
+{% if form.fields %}<div class="summary">
+<div class="row"><span id="cup-count">Belum ada cup dipilih</span><strong id="cart-total" aria-live="polite">Rp 0</strong></div>
+{% if not user.is_authenticated %}<p class="muted">Masuk atau daftar untuk membayar. Pilihanmu akan tersimpan.</p>{% endif %}
+<button>Lanjut ke pembayaran</button>
+</div>{% endif %}
+{% if store %}</form>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+if(location.hash === '#history') location.replace("{% url 'member_history' %}");
+{% if store %}
+  const form = document.getElementById('menu-form');
+  const key = 'cups-{{ user.pk|default:"guest" }}-{{ store.pk }}';
+  const inputs = [...form.querySelectorAll('input[type=number]')];
+  {% if not form.is_bound %}
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) || '{}');
+    inputs.forEach(i => {if(i.name in saved) i.value = saved[i.name]});
+  } catch {}
+  {% endif %}
+  form.addEventListener('submit', () => {try { sessionStorage.removeItem(key) } catch {}});
+  form.addEventListener('click', event => {
+    const step = event.target.dataset.step;
+    if (!step) return;
+    event.target.parentElement.querySelector('input').stepUp(Number(step));
+    updateTotal();
+  });
+  function updateTotal() {
+    try {sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(i=>[i.name,i.value]))))} catch {}
+    let cups = 0;
+    let total = 0;
+    form.querySelectorAll('[data-price]').forEach(row => {
+      const quantity = Math.max(0, Number(row.querySelector('input').value) || 0);
+      cups += quantity;
+      total += quantity * Number(row.dataset.price);
+    });
+    const label = document.getElementById('cup-count');
+    if (!label) return;
+    label.textContent = cups ? cups + ' cup dipilih' : 'Belum ada cup dipilih';
+    document.getElementById('cart-total').textContent = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR', maximumFractionDigits: 0}).format(total);
+  }
+  form.addEventListener('input', updateTotal);
+  updateTotal();
+{% endif %}</script>
+{% endblock %}

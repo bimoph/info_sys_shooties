@@ -1,0 +1,26 @@
+{% extends 'members/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="account">
+  <p class="eyebrow">Tim Shooties</p>
+  <h1>{{ title }}</h1>
+  {% if request.session.smoothie_cart %}<p class="note">Pilihanmu tersimpan. Setelah masuk, kamu langsung lanjut ke pembayaran. <a href="{% url 'member_menu' request.session.smoothie_cart.store %}">Ubah menu</a></p>{% endif %}
+  {% if not form.phone.field.disabled %}<p>Punya stamp tapi belum punya akun? <a href="{% url 'passport_lookup_page' %}">Daftar lewat Passport</a></p>{% endif %}
+  {% if form.phone %}<p class="muted">{% if form.phone.field.disabled %}Passport-mu sudah ditemukan. Buat password untuk mulai memesan dengan akun ini.{% else %}Isi data diri dan buat password untuk mulai memesan.{% endif %}</p>
+  {% else %}<p class="muted">Masuk dengan nomor telepon untuk memesan dan melihat Passport-mu.</p>{% endif %}
+  {% if link_error %}<p role="alert">{{ link_error }}</p>{% else %}
+  <form method="post">
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="field">
+      {{ field.label_tag }}{{ field }}{{ field.errors }}
+      {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</small>{% endif %}
+    </div>{% endfor %}
+    <button type="submit">{{ title }}</button>
+  </form>
+  {% if form.phone %}<p>Sudah punya akun? <a href="{% url 'member_login' %}">Masuk</a></p>
+  {% else %}<p>Belum punya akun? <a href="{% url 'member_signup' %}">Daftar</a></p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

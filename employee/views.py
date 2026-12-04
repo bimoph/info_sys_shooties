@@ -6,14 +6,14 @@ from django.utils import timezone
 from datetime import datetime
 from datetime import date, timedelta
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth.decorators import login_required
+from core.decorators import staff_required
 from django.db.models import Min, Max
 import pytz
 
 from .forms import AttendanceCheckInForm, AttendanceCheckOutForm
 
 
-@login_required
+@staff_required
 def attendance_list(request):
     user = request.user
 
@@ -93,14 +93,14 @@ def attendance_list(request):
 
 
 # 2. Payroll List
-@login_required
+@staff_required
 def payroll_list(request):
     payrolls = Payroll.objects.select_related('employee').order_by('-period_start')
     return render(request, 'employee/payroll_list.html', {'payrolls': payrolls, 'role': request.user.role,})
 
 
 # 3. Payroll Detail
-@login_required
+@staff_required
 def payroll_detail(request, pk):
     payroll = get_object_or_404(Payroll, pk=pk)
     print(f"DEBUG: Payroll ID: {payroll.id}, Employee: {payroll.employee.name}")  # Debugging line
@@ -114,7 +114,7 @@ def payroll_detail(request, pk):
 
 
 # 4. Pay Salary
-@login_required
+@staff_required
 def pay_salary(request, pk):
     payroll = get_object_or_404(Payroll, pk=pk)
     if not payroll.is_paid:
@@ -129,7 +129,7 @@ def pay_salary(request, pk):
 
 
 
-@login_required
+@staff_required
 def check_in(request):
     jakarta_tz = pytz.timezone('Asia/Jakarta')
 
@@ -145,7 +145,7 @@ def check_in(request):
         form = AttendanceCheckInForm()
     return render(request, 'employee/check_in.html', {'form': form, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def check_out(request, attendance_id):
     jakarta_tz = pytz.timezone('Asia/Jakarta')
     attendance = get_object_or_404(Attendance, id=attendance_id)
@@ -171,7 +171,7 @@ def check_out(request, attendance_id):
 
     return render(request, 'employee/check_out.html', {'form': form, 'attendance': attendance, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def attendance_detail(request, pk):
     attendance = get_object_or_404(Attendance, pk=pk)
     return render(request, 'employee/attendance_detail.html', {'attendance': attendance, 'role': request.user.role,})

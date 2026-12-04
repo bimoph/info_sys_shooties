@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% load currency_filters %}
+{% block title %}Verifikasi QRIS Member{% endblock %}
+{% block content %}
+<h1>Verifikasi QRIS Member</h1>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% for checkout in checkouts %}
+  <article style="border: 1px solid #ddd; padding: 1rem; margin-bottom: 1rem;">
+    <h2>{{ checkout.store.name }} · {{ checkout.member.username }}</h2>
+    <p>Referensi {{ checkout.payment_reference }} · {{ checkout.total_price|rupiah }}</p>
+    <p>Cocokkan referensi dan nominal dengan catatan transaksi QRIS resmi outlet.</p>
+    <form method="post" action="{% url 'review_member_payment' checkout.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="reference" value="{{ checkout.payment_reference }}">
+      <label for="amount-{{ checkout.pk }}">Nominal yang masuk (Rp)</label>
+      <input id="amount-{{ checkout.pk }}" name="amount" type="number" min="1" step="1" required>
+      <button type="submit" name="decision" value="approve">Setujui pembayaran</button>
+      <button type="submit" name="decision" value="reject" formnovalidate>Minta koreksi</button>
+    </form>
+  </article>
+{% empty %}<p>Tidak ada pembayaran member yang menunggu verifikasi.</p>{% endfor %}
+{% endblock %}

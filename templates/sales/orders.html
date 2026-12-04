@@ -310,6 +310,7 @@
         <a href="{% url 'create_order' %}" class="btn-primary">➕ New Order</a>
         {% if role == 'admin' or role == 'manager' %}
         <a href="{% url 'order_list' %}" class="btn-outline">Order List</a>
+        <a href="{% url 'member_payment_queue' %}" class="btn-outline">Verifikasi QRIS Member</a>
         {% endif %}
     </div>
 </div>

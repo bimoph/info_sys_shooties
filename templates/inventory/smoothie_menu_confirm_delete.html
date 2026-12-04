@@ -5,7 +5,8 @@
 {% block content %}
 <div class="card" style="max-width:500px; margin:40px auto; background:#fff; padding:30px; border-radius:8px; box-shadow:0 4px 8px rgba(0,0,0,0.1);">
   <h1 style="color:#222; margin-bottom:16px;">Confirm Delete</h1>
-  <p>Are you sure you want to delete the smoothie <strong>{{ object.name }}</strong>?</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <p>Are you sure you want to delete the smoothie <strong>{{ smoothie.name }}</strong>?</p>
 
   <form method="post" style="margin-top:24px;">
     {% csrf_token %}

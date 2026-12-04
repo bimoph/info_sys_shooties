@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+from django.db.models.deletion import ProtectedError
+from core.decorators import staff_required
 # from django.db.models import F  # ✅ Import F from django.db.models
 from .models import Ingredient, StockEntry, SmoothieMenu, SmoothieIngredient
 
@@ -13,7 +14,7 @@ import pytz
 
 
 
-@login_required
+@staff_required
 def inventory_dashboard(request):
     ingredients = Ingredient.objects.filter(store=request.user.store)
     # low_stock = ingredients.filter(quantity_in_stock__lt=5)  # ✅ fixed threshold
@@ -22,7 +23,7 @@ def inventory_dashboard(request):
         'role': request.user.role,
     })
 
-@login_required
+@staff_required
 def add_stock(request):
     if request.method == 'POST':
         form = StockEntryForm(request.POST)
@@ -52,7 +53,7 @@ def add_stock(request):
 # def ingredient_list(request):
 #     ingredients = Ingredient.objects.all()
 #     return render(request, 'inventory/ingredient_list.html', {'ingredients': ingredients})
-@login_required
+@staff_required
 def ingredient_create(request):
     if request.method == 'POST':
         form = IngredientForm(request.POST)
@@ -65,7 +66,7 @@ def ingredient_create(request):
         form = IngredientForm()
     return render(request, 'inventory/ingredient_form.html', {'form': form, 'title': 'Add Ingredient', 'role': request.user.role,})
 
-@login_required
+@staff_required
 def ingredient_update(request, pk):
     ingredient = get_object_or_404(Ingredient, pk=pk)
     if request.method == 'POST':
@@ -77,7 +78,7 @@ def ingredient_update(request, pk):
         form = IngredientForm(instance=ingredient)
     return render(request, 'inventory/ingredient_form.html', {'form': form, 'title': 'Edit Ingredient', 'role': request.user.role,})
 
-@login_required
+@staff_required
 def ingredient_delete(request, pk):
     ingredient = get_object_or_404(Ingredient, pk=pk)
     if request.method == 'POST':
@@ -85,7 +86,7 @@ def ingredient_delete(request, pk):
         return redirect('inventory_dashboard')
     return render(request, 'inventory/ingredient_confirm_delete.html', {'ingredient': ingredient, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def stockentry_list(request):
     user = request.user
 
@@ -115,7 +116,7 @@ def stockentry_list(request):
 
     return render(request, 'inventory/stockentry_list.html', {'entries': entries, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def stockentry_edit(request, pk):
     entry = get_object_or_404(StockEntry, pk=pk)
 
@@ -129,7 +130,7 @@ def stockentry_edit(request, pk):
 
     return render(request, 'inventory/stockentry_edit.html', {'form': form, 'entry': entry, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def stockentry_delete(request, pk):
     entry = get_object_or_404(StockEntry, pk=pk)
 
@@ -141,21 +142,27 @@ def stockentry_delete(request, pk):
 
 
 # Smoothie Menu Views
-@login_required
+@staff_required
 def smoothie_menu_list(request):
     smoothies = SmoothieMenu.objects.filter(stores=request.user.store)
     return render(request, 'inventory/smoothie_menu_list.html', {'smoothies': smoothies, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def smoothie_menu_delete(request, pk):
     smoothie = get_object_or_404(SmoothieMenu, pk=pk)
     if request.method == 'POST':
-        smoothie.delete()
+        try:
+            smoothie.delete()
+        except ProtectedError:
+            return render(request, 'inventory/smoothie_menu_confirm_delete.html', {
+                'smoothie': smoothie, 'role': request.user.role,
+                'error': 'Menu terhubung dengan pesanan member. Lepas menu dari outlet lewat Django Admin untuk menghentikan penjualan.',
+            }, status=409)
         return redirect('smoothie_menu_list')
     return render(request, 'inventory/smoothie_menu_confirm_delete.html', {'smoothie': smoothie, 'role': request.user.role,})
 
 # menu & ingredient creation/editing views
-@login_required
+@staff_required
 def create_smoothie_menu(request):
     if request.method == 'POST':
         form = SmoothieMenuForm(request.POST)
@@ -176,7 +183,7 @@ def create_smoothie_menu(request):
         {'form': form, 'role': request.user.role}
     )
 
-@login_required
+@staff_required
 def smoothie_detail(request, pk):
     smoothie = get_object_or_404(SmoothieMenu, pk=pk)
     ingredients = SmoothieIngredient.objects.filter(smoothie=smoothie)
@@ -195,7 +202,7 @@ def smoothie_detail(request, pk):
         'role': request.user.role,
     })
 
-@login_required
+@staff_required
 def add_smoothie_ingredient(request, pk):
     smoothie = get_object_or_404(SmoothieMenu, pk=pk)
 
@@ -215,7 +222,7 @@ def add_smoothie_ingredient(request, pk):
         'role': request.user.role,
     })
 
-@login_required
+@staff_required
 def edit_smoothie_ingredient(request, pk):
     ingredient = get_object_or_404(SmoothieIngredient, pk=pk)
     if request.method == 'POST':
@@ -233,7 +240,7 @@ def edit_smoothie_ingredient(request, pk):
         'role': request.user.role,
     })
 
-@login_required
+@staff_required
 def delete_smoothie_ingredient(request, pk):
     ingredient = get_object_or_404(SmoothieIngredient, pk=pk)
     smoothie_pk = ingredient.smoothie.pk

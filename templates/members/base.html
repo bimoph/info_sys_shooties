@@ -1,0 +1,40 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Shooties Smoothies!{% endblock %}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf8;color:#242424;font:16px/1.5 "Segoe UI",sans-serif}
+main{width:min(100% - 32px,480px);margin:clamp(28px,7vh,76px) auto 60px}
+.steps,.row,.counter{display:flex;align-items:center;justify-content:space-between;gap:10px}
+a{color:#a84300;font-weight:600;text-underline-offset:3px}
+section,.card{display:block;margin:14px auto;background:white;border-radius:20px;padding:clamp(20px,5vw,32px);box-shadow:0 4px 24px #0000000b;border:1px solid #efefeb;overflow-wrap:anywhere}
+.account,.welcome{max-width:420px}.welcome,.pickup{text-align:center}
+h1,h2,p{margin:0 0 12px}h1{font-size:25px;line-height:1.25;letter-spacing:-.6px}h2{font-size:19px}
+.muted,small{font-size:14px;color:#686460}.eyebrow{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:#a84300;font-weight:700}
+button,.button{display:block;text-align:center;width:100%;border:0;border-radius:12px;padding:13px;background:linear-gradient(135deg,#ff8c00,#ff6000);color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{filter:brightness(.95)}:focus-visible{outline:3px solid #a84300;outline-offset:3px}
+.secondary,.counter button{background:#fff4e8;color:#994000;border:1px solid #ffdbb5}
+.welcome .button,form+p,.section-heading{margin-top:18px}
+.row{padding:14px 0;border-bottom:1px solid #efefeb}.row strong:last-child{white-space:nowrap}
+label{font-weight:600}.field{margin:16px 0}.field label,small{display:block;margin:6px 0}
+input{width:100%;padding:12px;border:1.5px solid #e8e8e8;border-radius:10px;font:inherit;background:#fafaf8}
+input:focus{border-color:#ff8c00;background:white}
+.counter{gap:2px}.counter button{width:40px;padding:8px 0}.counter input{width:42px;text-align:center;padding:8px 0;appearance:textfield;border:none;background:white}
+.counter input::-webkit-inner-spin-button{appearance:none}
+.summary{position:sticky;bottom:0;background:white;padding-bottom:10px}.summary .row{border:0}
+.steps{padding:0;list-style:none;font-size:13px;color:#686460}.steps li{flex:1;text-align:center;padding:8px 0;border-bottom:3px solid #eee}.steps .active{color:#994000;border-color:#ff8c00;font-weight:700}
+.status,.note{display:inline-block;background:#fff4e8;color:#914000;padding:6px 12px;border-radius:12px;font-size:14px}
+.success,.ready{background:#edf9ef;color:#186638}.errorlist,[role=alert]{color:#aa2532}
+.order-link{color:inherit;text-decoration:none}.order-link:hover{border-color:#ff8c00}
+.qr{display:block;max-width:min(100%,280px);margin:16px auto}.back{font-size:14px}.checkout-total{margin-bottom:20px}
+.pickup h2{font-size:32px}
+</style>{% include 'members/nav_style.html' %}{% block styles %}{% endblock %}</head>
+<body>
+{% include 'members/brand.html' %}
+{% include 'members/nav.html' %}
+<main>
+{% block content %}{% endblock %}
+</main>{% block scripts %}{% endblock %}</body></html>

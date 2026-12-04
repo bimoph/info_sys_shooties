@@ -1,3 +1,6 @@
+import uuid
+
+from django.conf import settings
 from django.db import models
 from inventory.models import SmoothieMenu
 from django.utils import timezone
@@ -63,4 +66,45 @@ class OrderItemAddOn(models.Model):
 
     def __str__(self):
         return f"{self.addon.name} for {self.order_item}"
+
+
+class MemberCheckout(models.Model):
+    @property
+    def member_status(self):
+        if self.order_id:
+            if self.order.is_served:
+                return 'Sudah diambil'
+            return 'Siap diambil' if self.order.is_ready else 'Sedang disiapkan'
+        if self.payment_needs_correction:
+            return 'Perlu koreksi pembayaran'
+        return 'Menunggu verifikasi' if self.payment_reference else 'Menunggu pembayaran'
+
+    is_simulated = models.BooleanField(default=False)
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='checkouts')
+    store = models.ForeignKey(Store, on_delete=models.PROTECT)
+    order = models.OneToOneField(Order, null=True, blank=True, on_delete=models.PROTECT, related_name='member_checkout')
+    total_price = models.PositiveIntegerField()
+    payment_reference = models.CharField(max_length=80, blank=True)
+    payment_needs_correction = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['store', 'payment_reference'], condition=models.Q(order__isnull=False),
+            name='unique_verified_member_payment',
+        )]
+
+
+class MemberCheckoutItem(models.Model):
+    checkout = models.ForeignKey(MemberCheckout, on_delete=models.CASCADE, related_name='items')
+    smoothie = models.ForeignKey(SmoothieMenu, on_delete=models.PROTECT)
+    unit_price = models.PositiveIntegerField()
+    quantity = models.PositiveIntegerField()
+
+    @property
+    def subtotal(self):
+        return self.unit_price * self.quantity
 

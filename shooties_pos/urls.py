@@ -17,8 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
-from core.views import home, no_permission
+from core.views import StaffAuthenticationForm, home, no_permission
 from customers import views as views_customers
+from customers import member_views
+from customers.forms import MemberAuthenticationForm
 from django.conf import settings
 from django.conf.urls.static import static
 
@@ -28,13 +30,25 @@ urlpatterns = [
     path('pos/', home, name='home'),
     path('no-permission/', no_permission, name='no_permission'),
     path("admin/", admin.site.urls),
-    path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
+    path('login/', auth_views.LoginView.as_view(template_name='login.html', authentication_form=StaffAuthenticationForm), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
     path('inventory/', include('inventory.urls')),
     path('customers/', include('customers.urls')),
     path('employee/', include('employee.urls')),
     path('sales/', include('sales.urls')),
     path('analytics/', include('analytics.urls')),
+    path('member/', member_views.home, name='member_orders'),
+    path('member/pesanan/', member_views.orders, name='member_history'),
+    path('member/profil/', member_views.profile, name='member_account'),
+    path('member/daftar/', member_views.signup, name='member_signup'),
+    path('passport/', views_customers.member_lookup, name='passport_lookup_page'),
+    path('member/masuk/', member_views.MemberLoginView.as_view(
+        template_name='members/account.html', authentication_form=MemberAuthenticationForm,
+        next_page='member_orders', extra_context={'title': 'Masuk Tim Shooties'},
+    ), name='member_login'),
+    path('member/keluar/', auth_views.LogoutView.as_view(next_page='member_lookup'), name='member_logout'),
+    path('member/menu/<int:store_id>/', member_views.create_checkout, name='member_menu'),
+    path('member/pesanan/<uuid:checkout_id>/', member_views.checkout_detail, name='member_checkout'),
     path('register/', views_customers.register_customer, name='customer_register'),
     path('<str:phone>/passport/claim/', views_customers.passport_claim, name='passport_claim'),
     path('<str:phone>/', views_customers.member_profile, name='member_profile'),

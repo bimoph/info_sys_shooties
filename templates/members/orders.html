@@ -1,0 +1,15 @@
+{% extends 'members/base.html' %}
+{% load currency_filters %}
+{% block content %}
+<h1>Pesanan saya</h1>
+{% for checkout in checkouts %}
+<a class="card order-link" href="{% url 'member_checkout' checkout.pk %}">
+<p class="status {% if checkout.order.is_ready %}success{% endif %}">{% if checkout.order_id %}#{{ checkout.order_id }} · {% endif %}{{ checkout.member_status }}</p>
+<h2>{{ checkout.store.member_name }}</h2>
+<p class="muted">{{ checkout.created_at|date:'d M Y, H:i' }}</p>
+{% for item in checkout.items.all %}<div class="row"><span>{{ item.smoothie.name }}</span><strong>{{ item.quantity }} cup</strong></div>{% endfor %}
+<div class="row"><strong>Total</strong><strong>{{ checkout.total_price|rupiah }}</strong></div>
+<small>Lihat detail →</small>
+</a>
+{% empty %}<section><p>Belum ada pesanan.</p><a class="button" href="{% url 'member_orders' %}">Pesan Smoothie</a></section>{% endfor %}
+{% endblock %}

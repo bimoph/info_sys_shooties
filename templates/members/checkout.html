@@ -1,0 +1,89 @@
+{% extends 'members/base.html' %}
+{% load currency_filters %}
+{% block title %}Pesanan {{ checkout.store.member_name }} · Shooties{% endblock %}
+{% block content %}
+{% if checkout.order_id %}
+<section class="pickup {% if checkout.order.is_ready %}ready{% endif %}">
+<p class="eyebrow">{% if checkout.is_simulated %}Pembayaran simulasi{% else %}Lunas{% endif %}</p>
+<h1>{{ checkout.member_status }}</h1><h2>#{{ checkout.order_id }}</h2>
+<strong>{{ checkout.store.member_name }}</strong>
+<p>{{ checkout.store.address|default:"" }}</p>
+{% if checkout.order.is_served %}Terima kasih sudah menikmati Shooties!{% elif checkout.order.is_ready %}Pesanan siap diambil. Sebutkan nomor ini kepada Blendist.{% else %}Tunggu hingga status berubah menjadi Siap diambil.{% endif %}
+</section>
+{% endif %}
+<a class="back" href="{% url 'member_history' %}">Kembali ke pesanan saya</a>
+<ol class="steps" aria-label="Langkah pemesanan"><li>Pilih menu</li><li class="{% if not checkout.order_id %}active{% endif %}">Bayar QRIS</li><li class="{% if checkout.order_id %}active{% endif %}">Ambil pesanan</li></ol>
+<section>
+  <p class="eyebrow">Ringkasan pesanan</p>
+  {% if not checkout.order_id %}<h1>Ambil di {{ checkout.store.member_name }}</h1>{% endif %}
+  {% for item in items %}<div class="row"><span>{{ item.smoothie.name }} × {{ item.quantity }}</span><strong>{{ item.subtotal|rupiah }}</strong></div>{% endfor %}
+  <div class="row checkout-total"><strong>Total</strong><strong>{{ checkout.total_price|rupiah }}</strong></div>
+  {% if payment_error %}<p class="note" role="alert">{{ payment_error }}</p>{% endif %}
+  {% if checkout.order_id %}
+  {% elif placeholder_payment %}
+    <h2>Bayar via QRIS</h2>
+    <p class="status">Mode demo · Tanpa transfer uang</p>
+    <div style="margin: 1.5rem auto; max-width: 17rem; aspect-ratio: 1; display: grid; place-content: center; text-align: center; border: 2px dashed #ffd39f; border-radius: 1rem; background: #fafaf8;" role="img" aria-label="Placeholder QRIS, belum dapat dipindai">
+      <strong style="font-size: 1.7rem;">QRIS</strong>
+      <span>Placeholder pembayaran</span>
+      <small>Kode pembayaran akan tampil di sini</small>
+    </div>
+    <p>Total {{ checkout.total_price|rupiah }}. Tekan tombol di bawah untuk mencoba alur pesanan sampai ke outlet.</p>
+    <form method="post" id="demo-payment-form">{% csrf_token %}
+      <input type="hidden" name="action" value="check_payment">
+      <button type="submit" id="check-payment-button">I already paid</button>
+    </form>
+  {% elif can_submit %}
+    <h2>Bayar via QRIS</h2>
+    <p class="muted">Selesaikan pembayaran, lalu kirim referensinya agar tim outlet bisa memverifikasi.</p>
+    {% if checkout.payment_needs_correction %}<p class="note">Pembayaran perlu dicek lagi. Cocokkan nominal dan referensi transaksi yang sudah kamu bayar sebelum mengirim ulang.</p>{% endif %}
+    {% if checkout.store.qris_image_url %}<a href="{{ checkout.store.qris_image_url }}" rel="noreferrer"><img class="qr" src="{{ checkout.store.qris_image_url }}" alt="Buka gambar QRIS {{ checkout.store.member_name }}" referrerpolicy="no-referrer"></a>
+    {% else %}<p>Minta kode QRIS resmi dari outlet {{ checkout.store.member_name }}.</p>{% endif %}
+    <p>Bayar {{ checkout.total_price|rupiah }}, lalu masukkan nomor referensi dari bukti transaksi.</p>
+    <form method="post">{% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+      <p class="muted">Nomor referensi ada di detail transaksi aplikasi pembayaranmu.</p>
+      <button type="submit">Kirim untuk verifikasi</button>
+    </form>
+  {% else %}
+    <h2>Menunggu verifikasi</h2>
+    <p>Referensi {{ checkout.payment_reference }} sudah dikirim. Outlet akan menerima pesanan setelah pembayaran dikonfirmasi.</p>
+    <p class="muted">Kamu bisa cek status dari halaman ini.</p>
+  {% endif %}
+  {% if not checkout.order.is_served %}<small id="sync" aria-live="polite"></small>
+  <a class="button secondary" href="{% url 'member_checkout' checkout.pk %}" style="margin-top: 1rem;">{% if checkout.order_id %}Perbarui status{% else %}Cek pembayaran{% endif %}</a>{% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  const sync = document.getElementById('sync');
+  const detailUrl = "{% url 'member_checkout' checkout.pk %}";
+  async function checkStatus() {
+    if (!document.hidden) {
+      try {
+        const response = await fetch(detailUrl + '?status=1', {cache:'no-store', signal:AbortSignal.timeout(10000)});
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (data.status !== '{{ checkout.member_status|escapejs }}') {
+          location.replace(detailUrl);
+          return;
+        }
+        sync.textContent = 'Status diperbarui otomatis.';
+      } catch {
+        sync.textContent = 'Belum bisa mengecek status. Coba perbarui secara manual.';
+      }
+    }
+    setTimeout(checkStatus, 8000);
+  }
+  if (sync) checkStatus();
+  const paymentForm = document.getElementById('demo-payment-form');
+  if (paymentForm) {
+    paymentForm.addEventListener('submit', () => {
+      const button = document.getElementById('check-payment-button');
+      button.disabled = true;
+      button.textContent = 'Memeriksa pembayaran…';
+    });
+  }
+</script>
+{% endblock %}

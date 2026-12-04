@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+from core.decorators import staff_required
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
@@ -8,7 +8,7 @@ from customers.models import Customer  # import at the top
 from django.db import transaction
 import pytz
 from datetime import datetime, time
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from django.utils.dateparse import parse_date
 
@@ -18,10 +18,11 @@ import json
 from inventory.models import SmoothieMenu, SmoothieIngredient, StockEntry, AddOn
 from .forms import OrderForm
 from .models import Order, OrderItem, OrderItemAddOn
+from .services import deduct_recipe_stock
 
 from customers.utils import find_customer_by_phone, normalize_phone  # import helper
 
-@login_required
+@staff_required
 def view_order(request):
     # Today's date in the project timezone (Asia/Jakarta).
     # Using __date with timezone.localdate() avoids the pytz LMT-offset bug that
@@ -29,35 +30,27 @@ def view_order(request):
     # which was hiding orders created near midnight.
     today = timezone.localdate()
 
-    # If user is Admin → do NOT filter by store
-    if request.user.role == "admin":
-        base_filter = {
-            "created_at__date": today
-        }
-    else:
-        base_filter = {
-            "store": request.user.store,
-            "created_at__date": today
-        }
+    # Paid member orders remain on the board until served, including after midnight.
+    board_date = Q(created_at__date=today) | Q(member_checkout__isnull=False, is_served=False)
+    board_orders = Order.objects.filter(board_date)
+    if request.user.role != 'admin':
+        board_orders = board_orders.filter(store=request.user.store)
 
-    _addon_prefetch = ('orderitem_set__smoothie', 'orderitem_set__addons__addon')
+    _board_prefetch = ('member_checkout', 'orderitem_set__smoothie', 'orderitem_set__addons__addon')
 
-    pending_orders = Order.objects.filter(
+    pending_orders = board_orders.filter(
         is_ready=False,
         is_served=False,
-        **base_filter
-    ).order_by('created_at').prefetch_related(*_addon_prefetch)
+    ).order_by('created_at').prefetch_related(*_board_prefetch)
 
-    ready_orders = Order.objects.filter(
+    ready_orders = board_orders.filter(
         is_ready=True,
         is_served=False,
-        **base_filter
-    ).order_by('ready_at').prefetch_related(*_addon_prefetch)
+    ).order_by('ready_at').prefetch_related(*_board_prefetch)
 
-    served_orders = Order.objects.filter(
+    served_orders = board_orders.filter(
         is_served=True,
-        **base_filter
-    ).order_by('served_at').prefetch_related(*_addon_prefetch)
+    ).order_by('served_at').prefetch_related(*_board_prefetch)
     # --- New: Aggregate pending quantities per menu ---
     pending_items_summary = (
         OrderItem.objects
@@ -76,24 +69,31 @@ def view_order(request):
     })
 
 
+def order_for_status_update(request, order_id):
+    orders = Order.objects.all()
+    if request.user.role != 'admin':
+        orders = orders.filter(Q(member_checkout__isnull=True) | Q(store=request.user.store))
+    return get_object_or_404(orders, id=order_id)
+
+
 @require_POST
-@login_required
+@staff_required
 def mark_ready(request, order_id):
-    order = get_object_or_404(Order, id=order_id)
+    order = order_for_status_update(request, order_id)
     order.mark_ready()
     return HttpResponse(status=204)
 
 @require_POST
-@login_required
+@staff_required
 def mark_served(request, order_id):
-    order = get_object_or_404(Order, id=order_id)
+    order = order_for_status_update(request, order_id)
     order.mark_served()
     return HttpResponse(status=204)
 
 @require_POST
-@login_required
+@staff_required
 def move_to_pending(request, order_id):
-    order = get_object_or_404(Order, id=order_id)
+    order = order_for_status_update(request, order_id)
     order.is_ready = False
     order.is_served = False
     order.ready_at = None
@@ -102,9 +102,9 @@ def move_to_pending(request, order_id):
     return HttpResponse(status=204)
 
 @require_POST
-@login_required
+@staff_required
 def move_to_ready(request, order_id):
-    order = get_object_or_404(Order, id=order_id)
+    order = order_for_status_update(request, order_id)
     jakarta_tz = pytz.timezone("Asia/Jakarta")
     # now_jakarta = timezone.now().astimezone(jakarta_tz)
     order.is_ready = True
@@ -114,7 +114,7 @@ def move_to_ready(request, order_id):
     order.save()
     return HttpResponse(status=204)
 
-@login_required
+@staff_required
 def order_list(request):
     # Get filter params from GET
     start_date_str = request.GET.get('start_date')
@@ -149,9 +149,11 @@ def order_list(request):
     return render(request, 'sales/order_list.html', context)
 
 @require_POST
-@login_required
+@staff_required
 def delete_order(request, order_id):
     order = get_object_or_404(Order, id=order_id)
+    if hasattr(order, 'member_checkout'):
+        return HttpResponse('Order member yang sudah dibayar tidak dapat dihapus dari POS.', status=409)
 
     with transaction.atomic():
         for item in order.orderitem_set.all():
@@ -175,7 +177,7 @@ def delete_order(request, order_id):
     return HttpResponse(status=204)
 
 
-@login_required
+@staff_required
 def create_order(request):
     smoothies = SmoothieMenu.objects.filter(stores=request.user.store)
     if request.method == 'POST':
@@ -273,16 +275,7 @@ def create_order(request):
                     except (AddOn.DoesNotExist, TypeError, ValueError):
                         pass
 
-                # Deduct ingredients
-                for si in SmoothieIngredient.objects.filter(smoothie=smoothie):
-                    total_deduction = qty * si.amount
-                    si.ingredient.quantity_in_stock -= total_deduction
-                    si.ingredient.save()
-                    StockEntry.objects.create(
-                        ingredient=si.ingredient,
-                        quantity=-total_deduction,
-                        reason='sale_deduct'
-                    )
+                deduct_recipe_stock(smoothie, qty)
 
             # ── Shooties Passport handling ──────────────────────────────
             pm_name = (order.payment_method.name if order.payment_method else '')

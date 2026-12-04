@@ -31,6 +31,8 @@ class StockEntry(models.Model):
 
 class SmoothieMenu(models.Model):
     stores = models.ManyToManyField(Store, related_name='smoothie_menus')
+    picture = models.ImageField(upload_to='smoothies/', blank=True, default='',
+                                help_text='Opsional. Gunakan foto persegi. Kosongkan untuk memakai gambar bawaan.')
 
     name = models.CharField(max_length=100)
     price = models.DecimalField(max_digits=8, decimal_places=2)

@@ -22,7 +22,7 @@
             {% elif table_type == "served" %}{{ order.served_at|date:"H:i" }}
             {% endif %}
         </td>
-        <td class="td-name">{{ order.name }}</td>
+        <td class="td-name">{{ order.name }}{% if order.member_checkout %}<br><small>Tim Shooties · Lunas{% if order.member_checkout.is_simulated %} · Simulasi{% endif %}</small>{% endif %}</td>
         <td class="td-total">{{ order.total_price|rupiah }}</td>
         <td>
             <ul class="menu-list">
@@ -52,7 +52,7 @@
                 <div class="dropdown">
                     <button class="btn-more">⋯</button>
                     <div class="dropdown-menu">
-                        <button class="btn-danger btn-delete" data-id="{{ order.id }}">🗑️ Delete</button>
+                        {% if not order.member_checkout %}<button class="btn-danger btn-delete" data-id="{{ order.id }}">🗑️ Delete</button>{% endif %}
                         {% if table_type == "ready" %}
                         <button class="btn-move-to-pending" data-id="{{ order.id }}">↩️ Back to Pending</button>
                         {% elif table_type == "served" %}

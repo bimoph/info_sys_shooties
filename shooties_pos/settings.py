@@ -27,6 +27,7 @@ if env_path.exists():
 # ---------------------------
 SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-temp-key")
 DEBUG = os.environ.get("DEBUG", "True").lower() in ("true", "1", "yes")
+MEMBER_PAYMENT_PLACEHOLDER = os.environ.get('MEMBER_PAYMENT_PLACEHOLDER', str(DEBUG)).lower() in ('true', '1', 'yes')
 USE_SQLITE = os.environ.get("USE_SQLITE", "True").lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 
