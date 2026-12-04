@@ -7,6 +7,9 @@ main{margin:10px auto 16px}
 .back{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 .receipt{margin:4px 0;padding:clamp(16px,4.6vw,24px);font-variant-numeric:tabular-nums}
 .receipt h1{font-size:22px;margin-bottom:14px}
+.timer{position:sticky;top:var(--brand-height);z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:14px;background:#532c19;color:white;padding:10px 14px;font-size:14px}
+.timer strong{font-size:21px;font-variant-numeric:tabular-nums}
+.cancel{margin-top:12px;background:white;color:#a52836;border:1px solid #efccd1}
 .destination{background:#fff5e9;border-radius:14px;padding:12px 14px;color:#512c17}
 .destination small,.line-item small{display:block;margin:0}
 .destination small{color:#79482a}
@@ -36,9 +39,13 @@ main{margin:10px auto 16px}
 </section>
 {% endif %}
 <a class="back" href="{% url 'member_history' %}">← Pesanan saya</a>
+{% if can_submit and checkout.payment_deadline %}
+<div class="timer"><span>{% if checkout.passport_id %}Tukar hadiah dalam{% else %}Selesaikan pembayaran dalam{% endif %}</span>
+<strong role="timer" id="countdown" data-ms="{{ remaining_ms|stringformat:'d' }}">—</strong></div>
+{% endif %}
 <section class="receipt">
   {% if not checkout.order_id %}
-  <h1>Ringkasan pesanan</h1>
+  <h1>{% if checkout.closed %}{{ checkout.member_status }}{% else %}Ringkasan pesanan{% endif %}</h1>
   <div class="destination">
     <small>Cabang pengambilan</small>
     <strong>{{ checkout.store.member_name }}</strong>
@@ -57,16 +64,19 @@ main{margin:10px auto 16px}
   {% endfor %}
   <div class="bill">
     <div class="bill-line"><span>Subtotal smoothie</span><span>{{ checkout.subtotal|rupiah }}</span></div>
-    <div class="bill-line"><span>Tip Blendist</span><span>{{ checkout.tip|rupiah }}</span></div>
-    <div class="grand-total"><span>{% if checkout.order_id %}Total dibayar{% else %}Total bayar{% endif %}</span><strong>{{ checkout.total_price|rupiah }}</strong></div>
+    {% if checkout.passport_id %}<div class="bill-line"><span>Shooties Passport</span><span>− {{ checkout.subtotal|rupiah }}</span></div>
+    {% else %}<div class="bill-line"><span>Tip Blendist</span><span>{{ checkout.tip|rupiah }}</span></div>{% endif %}
+    <div class="grand-total"><span>{% if checkout.order_id %}Total dibayar{% elif checkout.closed %}Total pesanan{% else %}Total bayar{% endif %}</span><strong>{{ checkout.amount_due|rupiah }}</strong></div>
   </div>
-  {% if checkout.pickup_at and not checkout.order_id and not checkout.pickup_expired %}<p class="muted">Pembayaran perlu dikonfirmasi sebelum <strong>{{ checkout.pickup_at|date:"H.i" }} WIB</strong>.</p>{% endif %}
   {% if payment_error %}<p class="note" role="alert">{{ payment_error }}</p>{% endif %}
   {% if checkout.order_id %}
-  {% elif checkout.pickup_expired %}
-    <h2>Waktu pengambilan lewat</h2>
-    <p>Jangan transfer untuk pesanan ini. Kalau sudah bayar, hubungi outlet dengan bukti pembayaran. Kalau belum bayar, pilih jadwal baru di Home.</p>
+  {% elif checkout.closed %}
+    <p>{% if checkout.passport_id %}Stamp tidak digunakan untuk pesanan ini.{% else %}Jangan transfer untuk pesanan ini. Kalau sudah bayar, hubungi outlet dengan bukti pembayaran.{% endif %}</p>
     <a class="button" href="{% url 'member_orders' %}">Kembali ke Home</a>
+  {% elif checkout.passport_id %}
+    <h2>Tukar hadiah Passport</h2>
+    <p>Gunakan 5 stamp untuk 1 cup gratis. Setelah dikonfirmasi, pesanan langsung masuk ke Blendist.</p>
+    <form method="post">{% csrf_token %}<button name="action" value="redeem">Tukar 5 stamp</button></form>
   {% elif placeholder_payment %}
     <h2>Bayar via QRIS</h2>
     <div class="demo-note"><strong>Mode demo · Jangan transfer uang</strong><br>Kode QRIS belum aktif. Ketuk tombol di bawah untuk mencoba mengirim pesanan ke Blendist.</div>
@@ -76,6 +86,7 @@ main{margin:10px auto 16px}
     </form>
   {% elif can_submit %}
     <h2>Bayar via QRIS</h2>
+    <p>Kirim referensi sebelum waktu habis. Staf harus memverifikasi sebelum jam pengambilan.</p>
     {% if checkout.payment_needs_correction %}<p class="note">Pembayaran perlu dicek lagi. Cocokkan nominal dan referensi transaksi yang sudah kamu bayar sebelum mengirim ulang.</p>{% endif %}
     {% if checkout.store.qris_image_url %}<a href="{{ checkout.store.qris_image_url }}" rel="noreferrer"><img class="qr" src="{{ checkout.store.qris_image_url }}" alt="Buka gambar QRIS {{ checkout.store.member_name }}" referrerpolicy="no-referrer"></a>
     {% else %}<p>Minta kode QRIS resmi dari outlet {{ checkout.store.member_name }}.</p>{% endif %}
@@ -91,13 +102,29 @@ main{margin:10px auto 16px}
     <p>Referensi {{ checkout.payment_reference }} sudah dikirim. Outlet akan menerima pesanan setelah pembayaran dikonfirmasi.</p>
     <p class="muted">Kamu bisa cek status dari halaman ini.</p>
   {% endif %}
-  {% if not checkout.order.is_served and not checkout.pickup_expired %}<small id="sync" aria-live="polite"></small>
+  {% if can_submit and not checkout.payment_reference %}
+  <form method="post" onsubmit="return confirm('Batalkan pesanan ini? Jika sudah transfer, jangan batalkan.')" >{% csrf_token %}
+    <button class="cancel" name="action" value="cancel">Batalkan pesanan</button>
+  </form>
+  {% endif %}
+  {% if not checkout.order.is_served and not checkout.closed %}<small id="sync" aria-live="polite"></small>
   <a class="button secondary" href="{% url 'member_checkout' checkout.pk %}" style="margin-top: 1rem;">{% if checkout.order_id %}Perbarui status{% else %}Cek pembayaran{% endif %}</a>{% endif %}
 </section>
 {% endblock %}
 {% block scripts %}
 <script>
   const sync = document.getElementById('sync');
+  const timer = document.getElementById('countdown');
+  if (timer) {
+    const end = Date.now() + Number(timer.dataset.ms);
+    function tick() {
+      const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      timer.textContent = [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+      if (!seconds) location.replace("{% url 'member_checkout' checkout.pk %}");
+      else setTimeout(tick,250);
+    }
+    tick();
+  }
   const detailUrl = "{% url 'member_checkout' checkout.pk %}";
   async function checkStatus() {
     if (!document.hidden) {

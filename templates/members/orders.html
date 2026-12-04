@@ -10,7 +10,7 @@
 <p class="muted">{{ checkout.created_at|date:'d M Y, H:i' }}</p>
 {% for item in checkout.items.all %}<div class="row"><span>{{ item.smoothie.name }}</span><strong>{{ item.quantity }} cup</strong></div>{% endfor %}
 {% if checkout.tip %}<div class="row"><span>Tip</span><strong>{{ checkout.tip|rupiah }}</strong></div>{% endif %}
-<div class="row"><strong>Total</strong><strong>{{ checkout.total_price|rupiah }}</strong></div>
+<div class="row"><strong>{% if checkout.passport_id %}Shooties Passport{% else %}QRIS{% endif %}</strong><strong>{{ checkout.amount_due|rupiah }}</strong></div>
 <small>Lihat detail →</small>
 </a>
 {% empty %}<section><p>Belum ada pesanan.</p><a class="button" href="{% url 'member_orders' %}">Pesan Smoothie</a></section>{% endfor %}

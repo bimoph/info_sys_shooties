@@ -2,6 +2,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from unittest.mock import patch
 from . import pickup
+from datetime import timedelta
+from django.utils import timezone
 
 from core.models import Store, User
 from customers.models import Customer
@@ -11,6 +13,61 @@ from .models import MemberCheckout, Order
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage', MEMBER_PAYMENT_PLACEHOLDER=False)
 class MemberOrderTests(TestCase):
+    @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
+    def test_passport_payment_once(self):
+        self.client.force_login(self.member)
+        url = reverse('member_menu', args=[self.store.pk])
+        data = {f'menu_{self.menu.pk}':1, 'method':'Shooties Passport'}
+        self.client.post(url, data)
+        self.menu.price = 20000
+        self.menu.save()
+        self.client.post(url, data)
+        self.customer.add_stamps(5)
+        reward = self.customer.active_passport()
+        for bad in ({'tip':1}, {f'menu_{self.menu.pk}':2}, {'method':['QRIS','Shooties Passport']}):
+            self.client.post(url, {**data, **bad})
+        self.assertFalse(MemberCheckout.objects.exists())
+        first = self.client.post(url, data).url
+        second = self.client.post(url, data).url
+        cancelled = self.client.post(url, data).url
+        self.client.post(cancelled, {'action':'cancel'})
+        self.client.post(cancelled, {'action':'redeem'})
+        self.client.post(first, {'action':'check_payment'})
+        self.assertFalse(Order.objects.exists())
+        self.assertContains(self.client.get(first), 'Tukar 5 stamp')
+        for detail in (first, first, second):
+            self.client.post(detail, {'action':'redeem'})
+        reward.refresh_from_db()
+        self.assertEqual(reward.claim_order, Order.objects.get())
+        self.assertEqual(reward.claim_order.member_checkout.amount_due, 0)
+        self.assertEqual(self.customer.active_passport().stamps, 0)
+        self.assertEqual(StockEntry.objects.count(), 1)
+
+    @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
+    def test_cancel_and_expiry_block_payment(self):
+        self.client.force_login(self.member)
+        for cancel in (True, False):
+            detail = self.client.post(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}':1}).url
+            checkout = MemberCheckout.objects.latest('created_at')
+            self.assertAlmostEqual((checkout.payment_deadline-checkout.created_at).total_seconds(),300,delta=1)
+            self.assertContains(self.client.get(detail), 'id="countdown"')
+            if cancel:
+                self.client.post(detail, {'action':'cancel'})
+            else:
+                MemberCheckout.objects.filter(pk=checkout.pk).update(payment_deadline=timezone.now())
+            self.client.post(detail, {'action':'check_payment'})
+            self.assertContains(self.client.get(detail), 'Pesanan dibatalkan' if cancel else 'Waktu pembayaran habis')
+        self.assertFalse(Order.objects.exists())
+        self.assertFalse(StockEntry.objects.exists())
+
+    def test_reference_stops_timer_and_blocks_cancellation(self):
+        checkout, detail = self.submit_checkout()
+        MemberCheckout.objects.filter(pk=checkout.pk).update(payment_deadline=timezone.now()-timedelta(seconds=1))
+        self.client.post(detail, {'action':'cancel'})
+        checkout.refresh_from_db()
+        self.assertFalse(checkout.closed)
+        self.assertTrue(checkout.awaiting_review)
+
     def setUp(self):
         self.morning = pickup.now().replace(hour=9, minute=2, second=0, microsecond=0)
         clock = patch('sales.pickup.now', return_value=self.morning)

@@ -3,7 +3,8 @@ from django.db.models import F
 from django.utils import timezone
 
 from inventory.models import Ingredient, SmoothieIngredient, StockEntry
-from customers.models import Customer
+from customers.models import Customer, Passport
+from django.core.exceptions import ValidationError
 from .models import MemberCheckout, Order, OrderItem, PaymentMethod
 from .pickup import PickupExpired
 
@@ -18,7 +19,7 @@ def deduct_recipe_stock(smoothie, quantity):
 
 
 @transaction.atomic
-def complete_member_checkout(checkout, *, reviewer=None, simulated=False):
+def complete_member_checkout(checkout, *, reviewer=None, simulated=False, redeem=False):
     # The conditional write serializes retries before any order or stock is changed.
     claimed = MemberCheckout.objects.filter(pk=checkout.pk, order__isnull=True, verified_at__isnull=True)
     if reviewer:
@@ -26,21 +27,34 @@ def complete_member_checkout(checkout, *, reviewer=None, simulated=False):
     if not claimed.update(verified_at=timezone.now(), verified_by=reviewer):
         return MemberCheckout.objects.get(pk=checkout.pk).order
     checkout.refresh_from_db()
-    if checkout.pickup_expired:
+    if checkout.closed:
         raise PickupExpired
+    if redeem != bool(checkout.passport_id) or (redeem and (reviewer or simulated)):
+        raise ValidationError('Metode pembayaran tidak sesuai.')
     customer = Customer.objects.select_for_update().get(user=checkout.member)
-    qris = PaymentMethod.objects.get(name__iexact='QRIS', is_active=True)
+    method = PaymentMethod.objects.get(name__iexact='Shooties Passport' if redeem else 'QRIS', is_active=True)
+    items = list(checkout.items.select_related('smoothie'))
+    if redeem:
+        passport = Passport.objects.select_for_update().filter(pk=checkout.passport_id, customer=customer).first()
+        if not passport or not passport.can_claim:
+            raise ValidationError('Hadiah Passport tidak tersedia lagi. Batalkan pesanan ini untuk memesan ulang.')
+        if (checkout.tip or checkout.total_price != 20000 or len(items) != 1
+                or items[0].quantity != 1 or items[0].unit_price != 20000):
+            raise ValidationError('Passport hanya untuk 1 cup Rp20.000 tanpa tip.')
     order = Order.objects.create(
         customer=customer, store=checkout.store, name=customer.name[:20],
-        total_price=checkout.subtotal, payment_method=qris,
+        total_price=checkout.subtotal, payment_method=method,
     )
-    items = list(checkout.items.select_related('smoothie'))
     OrderItem.objects.bulk_create([
         OrderItem(order=order, smoothie=item.smoothie, quantity=item.quantity) for item in items
     ])
     for item in items:
         deduct_recipe_stock(item.smoothie, item.quantity)
-    customer.add_stamps(sum(item.quantity for item in items))
+    if redeem:
+        passport.redeem(order)
+        checkout.payment_reference = f'PASSPORT-{checkout.pk}'
+    else:
+        customer.add_stamps(sum(item.quantity for item in items))
     checkout.order = order
     checkout.is_simulated = simulated
     if simulated:

@@ -15,7 +15,8 @@ payment_reviewer_required = role_required(('admin', 'manager'))
 
 
 def pending_checkouts(user):
-    checkouts = MemberCheckout.objects.filter(order__isnull=True, payment_needs_correction=False).exclude(payment_reference='')
+    checkouts = MemberCheckout.objects.filter(order__isnull=True, cancelled_at__isnull=True,
+        passport__isnull=True, payment_needs_correction=False).exclude(payment_reference='')
     if user.role == 'manager':
         checkouts = checkouts.filter(store=user.store)
     return checkouts

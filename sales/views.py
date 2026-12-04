@@ -178,6 +178,7 @@ def delete_order(request, order_id):
 
 
 @staff_required
+@transaction.atomic
 def create_order(request):
     smoothies = SmoothieMenu.objects.filter(stores=request.user.store)
     if request.method == 'POST':
@@ -242,6 +243,15 @@ def create_order(request):
                     'error': 'A Shooties Passport order must contain exactly 1 cup.',
                 })
 
+            if pm_name_check == 'shooties passport' and request.POST.get('passport_claim_uuid'):
+                from customers.models import Passport
+                reward = Passport.objects.select_for_update().filter(
+                    customer=selected_customer, claim_uuid=request.POST['passport_claim_uuid']).first()
+                if not reward or not reward.can_claim:
+                    return render(request, 'sales/create_order.html', {
+                        'form': form, 'smoothies': smoothies, 'customers': Customer.objects.all(),
+                        'role': request.user.role, 'error': 'Hadiah Passport tidak tersedia lagi.',
+                    })
             jakarta_tz = pytz.timezone("Asia/Jakarta")
             order.created_at = timezone.now().astimezone(jakarta_tz)
             order.store = request.user.store

@@ -69,6 +69,27 @@ class OrderItemAddOn(models.Model):
 
 
 class MemberCheckout(models.Model):
+    passport = models.ForeignKey('customers.Passport', null=True, blank=True, on_delete=models.PROTECT)
+    payment_deadline = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def awaiting_review(self):
+        return bool(self.payment_reference and not self.payment_needs_correction and not self.order_id)
+
+    @property
+    def payment_expired(self):
+        return bool(not self.order_id and not self.awaiting_review and self.payment_deadline
+                    and timezone.now() >= self.payment_deadline)
+
+    @property
+    def closed(self):
+        return bool(self.cancelled_at or self.payment_expired or self.pickup_expired)
+
+    @property
+    def amount_due(self):
+        return 0 if self.passport_id else self.total_price
+
     pickup_at = models.DateTimeField(null=True, blank=True)
     tip = models.PositiveIntegerField(default=0)
 
@@ -87,6 +108,10 @@ class MemberCheckout(models.Model):
             if self.order.is_served:
                 return 'Sudah diambil'
             return 'Siap diambil' if self.order.is_ready else 'Sedang disiapkan'
+        if self.cancelled_at:
+            return 'Pesanan dibatalkan'
+        if self.payment_expired:
+            return 'Waktu pembayaran habis'
         if self.pickup_expired:
             return 'Waktu pengambilan lewat'
         if self.payment_needs_correction:

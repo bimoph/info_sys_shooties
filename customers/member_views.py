@@ -1,4 +1,7 @@
 from django import forms
+from datetime import timedelta
+from django.utils import timezone
+from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
@@ -119,6 +122,11 @@ def create_checkout(request, store_id, cart=None):
         form.fields[f'menu_{menu.pk}'] = forms.IntegerField(
             required=False, min_value=0, max_value=30, initial=0, label=menu.name,
         )
+    reward = None
+    if getattr(request.user, 'role', None) == 'member' and hasattr(request.user, 'member_profile'):
+        reward = request.user.member_profile.passports.filter(free_claimed=False).order_by('created_at').first()
+    form.fields['method'] = forms.ChoiceField(required=False, initial='QRIS',
+        choices=[('QRIS','QRIS'), ('Shooties Passport','Shooties Passport')])
     current = pickup.now()
     day = current.date().isoformat()
     times = {t.strftime('%H:%M'): t for t in pickup.slots(current)}
@@ -138,6 +146,8 @@ def create_checkout(request, store_id, cart=None):
                  for menu in menus if form.cleaned_data[f'menu_{menu.pk}']]
         prices = {str(item.smoothie_id): item.unit_price for item in items}
         tip = form.cleaned_data['tip'] or 0
+        method = form.cleaned_data['method'] or 'QRIS'
+        redeem = method == 'Shooties Passport'
         total = sum(item.subtotal for item in items) + tip
         if not times:
             form.add_error(None, 'Pemesanan hari ini sudah ditutup.')
@@ -147,8 +157,14 @@ def create_checkout(request, store_id, cart=None):
             form.add_error('tip', 'Total terlalu besar. Kurangi tip atau jumlah cup.')
         elif cart and prices != cart['prices']:
             form.add_error(None, 'Menu atau harga berubah. Periksa pilihanmu sebelum melanjutkan.')
-        elif not PaymentMethod.objects.filter(name__iexact='QRIS', is_active=True).exists():
-            form.add_error(None, 'Pembayaran QRIS sedang tidak tersedia.')
+        elif not cart and len(request.POST.getlist('method')) > 1:
+            form.add_error('method', 'Pilih satu metode pembayaran.')
+        elif not PaymentMethod.objects.filter(name__iexact=method, is_active=True).exists():
+            form.add_error('method', f'{method} sedang tidak tersedia.')
+        elif redeem and (tip or total != 20000 or sum(i.quantity for i in items) != 1):
+            form.add_error('method', 'Passport hanya untuk 1 cup Rp20.000 tanpa tip.')
+        elif redeem and request.user.is_authenticated and not (reward and reward.can_claim):
+            form.add_error('method', 'Kumpulkan 5 stamp untuk memakai Passport atau pilih QRIS.')
         elif not items:
             form.add_error(None, 'Pilih minimal satu cup.')
         elif not request.user.is_authenticated:
@@ -164,6 +180,8 @@ def create_checkout(request, store_id, cart=None):
                 checkout, created = MemberCheckout.objects.get_or_create(
                     pk=cart['id'] if cart else uuid4(), member=request.user,
                     defaults={'store': store, 'total_price': total, 'tip': tip,
+                              'passport': reward if redeem else None,
+                              'payment_deadline': timezone.now() + timedelta(minutes=5),
                               'pickup_at': times[form.cleaned_data['pickup_time'] or next(iter(times))]},
                 )
                 if created:
@@ -176,32 +194,45 @@ def create_checkout(request, store_id, cart=None):
         'store': store, 'stores': branches(), 'form': form, 'menu_fields': menu_cards(menus, form),
         'pickup_day': day, 'has_slots': bool(times), 'has_menus': bool(menus),
         'server_time': current.isoformat(),
+        'reward': reward,
     })
 
 
 @member_required
 @never_cache
+@transaction.atomic
 def checkout_detail(request, checkout_id):
+    if request.method == 'POST':
+        get_object_or_404(MemberCheckout.objects.select_for_update(), pk=checkout_id, member=request.user)
     checkout = get_object_or_404(MemberCheckout.objects.select_related('store', 'order'), pk=checkout_id, member=request.user)
     if request.method == 'GET' and request.GET.get('status') == '1':
         return JsonResponse({'status': checkout.member_status})
-    placeholder = settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER
+    placeholder = settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER and not checkout.passport_id and not checkout.awaiting_review
     payment_error = ''
-    if checkout.pickup_expired and request.method == 'POST':
+    action = request.POST.get('action')
+    if (checkout.closed or checkout.order_id) and request.method == 'POST':
         return redirect('member_checkout', checkout_id=checkout.pk)
-    if placeholder and request.method == 'POST' and request.POST.get('action') == 'check_payment':
+    if request.method == 'POST' and action == 'cancel':
+        if not checkout.payment_reference:
+            checkout.cancelled_at = timezone.now()
+            checkout.save(update_fields=['cancelled_at'])
+        return redirect('member_checkout', checkout_id=checkout.pk)
+    if request.method == 'POST' and ((placeholder and action == 'check_payment') or
+                                     (checkout.passport_id and action == 'redeem')):
         try:
-            complete_member_checkout(checkout, simulated=True)
+            complete_member_checkout(checkout, simulated=placeholder, redeem=bool(checkout.passport_id))
+        except ValidationError as error:
+            payment_error = error.messages[0]
         except pickup.PickupExpired:
             return redirect('member_checkout', checkout_id=checkout.pk)
         except (IntegrityError, Customer.DoesNotExist, PaymentMethod.DoesNotExist, PaymentMethod.MultipleObjectsReturned):
             payment_error = 'Pesanan belum berhasil dibuat. Coba lagi atau hubungi tim outlet.'
         else:
             return redirect('member_checkout', checkout_id=checkout.pk)
-    can_submit = checkout.order_id is None and (not checkout.payment_reference or checkout.payment_needs_correction)
+    can_submit = not checkout.order_id and not checkout.closed and not checkout.awaiting_review
     form = forms.Form(request.POST if request.method == 'POST' else None)
     form.fields['reference'] = forms.CharField(max_length=80, label='Nomor referensi QRIS')
-    if not placeholder and request.method == 'POST' and can_submit and form.is_valid():
+    if not placeholder and not checkout.passport_id and not action and request.method == 'POST' and can_submit and form.is_valid():
         reference = ''.join(form.cleaned_data['reference'].split()).upper()
         if len(reference) > 80:
             form.add_error('reference', 'Nomor referensi maksimal 80 karakter.')
@@ -215,4 +246,6 @@ def checkout_detail(request, checkout_id):
         'checkout': checkout, 'items': checkout.items.select_related('smoothie'),
         'form': form, 'can_submit': can_submit,
         'placeholder_payment': placeholder, 'payment_error': payment_error,
+        'remaining_ms': max(0, int((checkout.payment_deadline-timezone.now()).total_seconds()*1000))
+                        if checkout.payment_deadline else None,
     })

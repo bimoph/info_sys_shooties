@@ -34,6 +34,10 @@ main{margin:16px auto 12px}
 .pickup-rules p{margin:14px 0}
 .tip-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;font-size:clamp(17px,4.6vw,19px)}
 .tip-heading em{font-size:13px;font-weight:400;color:#686460}
+.method-choice{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e6d8cb;border-radius:14px;margin-top:8px;cursor:pointer}
+.method-choice:has(:checked){background:#fff5e9;border-color:#ac450c}
+.method-choice input{width:20px;height:20px;margin:0;flex:none;accent-color:#ac450c}
+.method-choice small{font-weight:400;margin:2px 0 0}
 .tips button{min-height:46px;padding:8px;background:#fff;border:1px solid #e6d8cb;color:#6a3921}
 .tips button[aria-pressed=true]{background:#fff0df;border:2px solid #ad470c;color:#873200}
 .options input{margin-top:6px}.summary .pay-total{border-top:1px solid #eee;padding-top:12px;font-size:19px}
@@ -115,6 +119,18 @@ main{margin:16px auto 12px}
 {% else %}<strong>Jadwal hari ini sudah ditutup.</strong>{% endif %}
 </section>
 <section class="options">
+<h2 id="method-title">Metode pembayaran</h2>
+<p class="muted">Hanya QRIS atau Shooties Passport. Pilih satu, keduanya tidak bisa digabung.</p>
+<div role="radiogroup" aria-labelledby="method-title">
+<label class="method-choice"><input type="radio" name="method" value="QRIS" {% if form.method.value != 'Shooties Passport' %}checked{% endif %}><span>QRIS<small>Bayar seluruh pesanan, termasuk tip.</small></span></label>
+<label class="method-choice"><input id="reward-pay" type="radio" name="method" value="Shooties Passport" {% if form.method.value == 'Shooties Passport' %}checked{% endif %}><span>Shooties Passport<small>Tukar 5 stamp untuk 1 cup Rp20.000 per pesanan. Tanpa tip.</small>
+<small>{% if user.role == 'member' %}Stamp kamu · {{ reward.stamps|default:0 }}/5{% else %}Stamp dicek setelah masuk.{% endif %}</small></span></label>
+</div>
+{{ form.method.errors }}
+<small id="method-error" role="alert"></small>
+<small>Selesaikan pembayaran atau penukaran dalam 5 menit setelah checkout.</small>
+</section>
+<section class="options" id="tip-card">
 <h2 class="tip-heading">Tip untuk Blendist <em>(Opsional)</em></h2>
 <p class="muted">Ayo bantu Blendist kita survive today's economy</p>
 <div class="tips" role="group" aria-label="Pilihan tip" hidden>
@@ -129,7 +145,7 @@ main{margin:16px auto 12px}
 <div class="summary">
 <div id="amounts" hidden>
 <div class="row"><span id="cup-count"></span><span id="subtotal"></span></div>
-<div class="row"><span>Tip</span><span id="tip-total"></span></div>
+<div class="row"><span id="adjustment">Tip</span><span id="tip-total"></span></div>
 <div class="row pay-total"><strong>Total bayar</strong><strong id="cart-total" aria-live="polite"></strong></div>
 </div>
 {% if not user.is_authenticated %}<p class="muted">Masuk atau daftar untuk membayar. Pilihanmu akan tersimpan.</p>{% endif %}
@@ -243,6 +259,23 @@ if(location.hash === '#history') location.replace("{% url 'member_history' %}");
     const label = document.getElementById('cup-count');
     if (!label) return;
     label.textContent = cups ? cups + ' cup dipilih' : 'Belum ada cup dipilih';
+    const reward = document.getElementById('reward-pay');
+    const redeem = reward.checked;
+    tip.disabled = document.getElementById('tip-card').hidden = redeem;
+    let problem = '';
+    if (redeem && (cups !== 1 || total !== 20000)) problem = 'Pilih tepat 1 cup Rp20.000 atau ganti ke QRIS.';
+    {% if user.role == 'member' and not reward.can_claim %}
+    if (redeem) problem = 'Stamp belum lengkap. Pilih QRIS untuk melanjutkan.';
+    {% endif %}
+    reward.setCustomValidity(problem);
+    document.getElementById('method-error').textContent = problem;
+    document.getElementById('adjustment').textContent = redeem ? 'Hadiah Passport' : 'Tip';
+    document.getElementById('subtotal').textContent = money(total);
+    if (redeem) {
+      document.getElementById('tip-total').textContent = problem ? '—' : '− ' + money(total);
+      document.getElementById('cart-total').textContent = problem ? '—' : money(0);
+      return;
+    }
     const extra = Number(tip.value) || 0;
     const valid = tip.validity.valid && Number.isInteger(extra);
     tips.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', valid && Number(b.dataset.tip) === extra));
