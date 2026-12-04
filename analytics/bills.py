@@ -22,6 +22,9 @@ from core.models import Store
 from .founder import founder
 from .models import Bill, Entry
 from .receipt_parser import classify, parse
+from . import vision
+from urllib.error import HTTPError
+from http.client import HTTPException
 
 
 def image(file):
@@ -75,6 +78,16 @@ def upload(request):
         if unified and len(images)==2 and images[0][0]==images[1][0]:
             raise ValueError('Kedua foto identik. Pilih nota dan bukti yang berbeda.')
         if data.get('action')=='scan':
+            if unified and data.get('reader')=='openai':
+                try:
+                    key = vision.api_key()
+                    if not key:
+                        return JsonResponse({'error':'Atur OPENAI_API_KEY di server atau pilih OCR lokal.'},status=503)
+                    return JsonResponse(vision.read(images,ingredients,key))
+                except HTTPError as exc:
+                    return JsonResponse({'error':f'OpenAI menolak permintaan ({exc.code}). Periksa akses dan kuota API.'},status=502)
+                except (OSError, HTTPException, ValueError, KeyError, TypeError):
+                    return JsonResponse({'error':'Hasil OpenAI belum tersedia atau tidak lengkap. Coba OCR lokal atau isi sendiri.'},status=502)
             try:
                 rows = scan([content for content,mime in images])
                 if len(rows)!=len(images):

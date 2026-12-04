@@ -33,6 +33,11 @@
 {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:'s' == selected %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
 <label class="paper">Nota belanja & bukti bayar<input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
 <p>Pilih dua foto sekaligus, urutannya bebas. Untuk tunai, cukup nota. Maksimal 3 MB per foto.</p>
+<label>Pembaca nota<select name="reader">
+<option value="local">OCR lokal · Gratis</option>
+<option value="openai">OpenAI · Pakai kredit API</option>
+</select></label>
+<p>Jika memilih OpenAI, setiap scan mengirim foto dan daftar bahan ke OpenAI. Tutupi nomor rekening dan data pribadi yang tidak diperlukan.</p>
 <button type="button" class="accent" id="scan">Baca & isi otomatis</button>
 <button type="button" id="manual">Isi sendiri</button>
 </section></fieldset>

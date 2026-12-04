@@ -50,6 +50,22 @@ class FounderTests(TestCase):
         with patch('analytics.bills.scan',return_value=[proof,proof]):
             self.assertIsNone(unified(action='scan').json()['receipt_index'])
         self.assertEqual(unified().status_code,400)
+        with patch('analytics.vision.api_key',return_value=''), patch('analytics.vision.urlopen') as api:
+            self.assertEqual(unified(action='scan',reader='openai').status_code,503)
+            api.assert_not_called()
+        documents = [dict(kind=k,name='Buah',date='',total=230000,warnings=[],
+                           lines=json.loads(data['lines']) if k=='receipt' else [])
+                     for k in ('proof','receipt')]
+        response = dict(status='completed',usage=dict(input_tokens=6000,output_tokens=1000),
+                        output=[dict(content=[dict(type='output_text',text=json.dumps(dict(documents=documents)))])])
+        with patch('analytics.vision.api_key',return_value='test'), patch(
+                'analytics.vision.urlopen',return_value=BytesIO(json.dumps(response).encode())) as api:
+            result = unified(action='scan',reader='openai').json()
+            self.assertEqual(result['receipt_index'],1)
+            self.assertEqual(result['drafts'][1]['lines'][0]['qty'],7000)
+            self.assertIn('0.00900',result['drafts'][1]['warnings'][0])
+            self.assertFalse(json.loads(api.call_args[0][0].data)['store'])
+            self.assertFalse(Bill.objects.exists())
         self.assertEqual(unified(receipt_index=1).status_code,200)
         self.assertEqual(unified(receipt_index=1,token=uuid.uuid4()).status_code,409)
         summary=report(self.month,self.store)
