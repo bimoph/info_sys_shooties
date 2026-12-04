@@ -1,4 +1,6 @@
 from calendar import monthrange
+from decimal import Decimal
+from inventory.models import Ingredient
 from collections import Counter
 from datetime import date
 from statistics import median
@@ -33,7 +35,7 @@ def report(period, branch):
     today = timezone.localdate()
     orders = Order.objects.exclude(member_checkout__is_simulated=True).filter(
         created_at__year=year, created_at__date__lte=today)
-    entries = Entry.objects.filter(Q(date__year=year) | Q(settled__year=year)).select_related('store').defer('receipt')
+    entries = Entry.objects.filter(Q(date__year=year) | Q(settled__year=year)).select_related('store','ingredient').defer('receipt')
     if branch:
         orders = orders.filter(store=branch)
         entries = entries.filter(store=branch)
@@ -136,6 +138,9 @@ def dashboard(request, page='analytics'):
             data = form.cleaned_data
             photo = data['photo']
             fields = {key:data[key] for key in ('store','date','name','amount','pic','advanced','category')}
+            if data['price_source']:
+                fields.update(ingredient=data['ingredient'], purchased_qty=data['purchased_qty'],
+                              purchased_unit=data['ingredient'].unit)
             if photo:
                 fields.update(receipt=photo.read(),receipt_type=photo.content_type)
             entry, _ = Entry.objects.get_or_create(pk=data['token'],defaults=dict(created_by=request.user,**fields))
@@ -158,6 +163,42 @@ def change(request,pk):
     else:
         return HttpResponseBadRequest()
     return redirect(reverse('finance')+f'?period={entry.date:%Y-%m}&branch={entry.store_id}')
+
+
+@founder
+@never_cache
+def hpp(request):
+    stores = Store.objects.order_by('name')
+    key = request.GET.get('branch')
+    if key and not key.isdecimal():
+        return HttpResponseBadRequest()
+    branch = get_object_or_404(stores,pk=key) if key else request.user.store or stores.first()
+    prices, recipes = {}, []
+    if branch:
+        latest = {}
+        purchases = Entry.objects.filter(store=branch,category='stock',ingredient__isnull=False,
+            voided_at__isnull=True,purchased_qty__gt=0,date__lte=timezone.localdate())
+        for e in purchases.defer('receipt').order_by('-date','-created_at','-pk').iterator():
+            latest.setdefault(e.ingredient_id,e)
+        for i in Ingredient.objects.filter(Q(store=branch)|Q(store=None)).order_by('name'):
+            e = latest.get(i.pk)
+            rate = Decimal(e.amount)/e.purchased_qty if e and e.purchased_unit == i.unit else None
+            prices[i.pk] = dict(ingredient=i,entry=e,rate=rate)
+        for menu in branch.smoothie_menus.order_by('name').prefetch_related('smoothieingredient_set__ingredient'):
+            lines = []
+            for part in menu.smoothieingredient_set.all():
+                if not part.amount:
+                    continue
+                rate = prices.get(part.ingredient_id,{}).get('rate')
+                qty = Decimal(str(part.amount))
+                cost = rate*qty if rate is not None and qty > 0 else None
+                lines.append(dict(ingredient=part.ingredient,qty=qty,rate=rate,cost=cost))
+            complete = lines and all(line['cost'] is not None for line in lines)
+            total = sum(line['cost'] for line in lines) if complete else None
+            margin = (menu.price-total)*100/menu.price if complete and menu.price > 0 else None
+            recipes.append(dict(menu=menu,lines=lines,total=total,margin=margin))
+    return render(request,'founder/hpp.html',dict(page='hpp',stores=stores,branch=branch,
+                  prices=prices.values(),recipes=recipes))
 
 
 @founder

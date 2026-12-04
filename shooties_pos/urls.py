@@ -30,6 +30,7 @@ urlpatterns = [
     path('', views_customers.member_lookup, name='member_lookup'),
     path('pos/', home, name='home'),
     path('finance/', founder.dashboard, {'page':'finance'}, name='finance'),
+    path('hpp/', founder.hpp, name='hpp'),
     path('finance/<uuid:pk>/', founder.change, name='finance_change'),
     path('finance/<uuid:pk>/bukti/', founder.receipt, name='finance_receipt'),
     path('no-permission/', no_permission, name='no_permission'),

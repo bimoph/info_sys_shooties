@@ -5,6 +5,7 @@ from .models import Entry
 
 
 class EntryForm(forms.ModelForm):
+    price_source = forms.BooleanField(required=False, label='Gunakan pembelian ini untuk harga HPP')
     token = forms.UUIDField(initial=uuid.uuid4, widget=forms.HiddenInput)
     kind = forms.ChoiceField(label='Jenis catatan', choices=[
         ('out','Uang keluar'), ('in','Uang masuk'), ('usage','Bahan terpakai · tanpa arus kas')])
@@ -15,10 +16,18 @@ class EntryForm(forms.ModelForm):
 
     class Meta:
         model = Entry
-        fields = ['kind','category','store','date','name','amount','pic','advanced','photo','token']
+        fields = ['kind','category','store','date','name','amount','price_source','ingredient','purchased_qty','pic','advanced','photo','token']
         labels = {'category':'Kategori', 'store':'Cabang', 'date':'Tanggal transaksi',
-                  'name':'Keterangan', 'pic':'Penanggung jawab', 'advanced':'Ditalangi pribadi, perlu diganti'}
+                  'name':'Keterangan', 'pic':'Penanggung jawab', 'advanced':'Ditalangi pribadi, perlu diganti',
+                  'ingredient':'Bahan baku', 'purchased_qty':'Jumlah dibeli dalam satuan Stock'}
         widgets = {'date': forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields['ingredient']
+        field.queryset = field.queryset.select_related('store').order_by('name')
+        field.label_from_instance = lambda i: f"{i.name} ({i.unit}) · {i.store or 'Semua cabang'}"
+        self.fields['purchased_qty'].help_text = 'Contoh 1 kg ditulis 1000 jika satuannya gram. Pisahkan catatan untuk tiap bahan.'
 
     def clean_date(self):
         value = self.cleaned_data['date']
@@ -34,6 +43,16 @@ class EntryForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        ingredient = data.get('ingredient')
+        if data.get('price_source'):
+            if data.get('category') != 'stock':
+                self.add_error('category', 'Harga HPP hanya dari pembelian stok.')
+            if not ingredient or (ingredient.store_id and ingredient.store != data.get('store')):
+                self.add_error('ingredient','Pilih bahan milik cabang ini atau bahan bersama.')
+            if not data.get('purchased_qty') or data['purchased_qty'] <= 0:
+                self.add_error('purchased_qty','Jumlah harus lebih dari nol.')
+        elif ingredient or data.get('purchased_qty') is not None:
+            self.add_error('price_source','Centang sumber harga HPP untuk mencatat bahan.')
         if data.get('category') not in Entry.CATEGORIES.get(data.get('kind'), {}):
             self.add_error('category','Kategori tidak sesuai jenis catatan.')
         if data.get('advanced') and data.get('kind') != 'out':

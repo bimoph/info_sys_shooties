@@ -9,14 +9,14 @@
 <div class="line"><span>Penjualan dibayar</span><strong>{{ selected.sales|rupiah }}</strong></div>
 <div class="line"><span>Tip diterima</span><strong>{{ selected.tips|rupiah }}</strong></div>
 <p>Sudah termasuk dalam uang masuk. Jangan catat ulang. Tip dipisahkan dari pendapatan.</p></section>
-<section><h2>Catatan manual</h2>
+<section><div class="row"><h2>Catatan manual</h2><a href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}">Harga bahan & HPP →</a></div>
 <p>Talangan bulan ini yang belum diganti · <strong>{{ selected.pending|rupiah }}</strong></p>
 {% if request.GET.saved %}<p class="badge" role="status">Catatan tersimpan.</p>{% endif %}
 {% if records %}
 <table><thead><tr><th>Transaksi</th><th>Kategori</th><th>Nominal</th><th>Penanggung jawab</th><th>Status & tindakan</th></tr></thead>
 <tbody>{% for e in records %}<tr>
 <td><strong>{{ e.name }}</strong><small>{{ e.date|date:"d M Y" }} · {{ e.store.member_name }}</small></td>
-<td>{{ e.get_category_display }}</td><td class="amount">{{ e.amount|rupiah }}<small>{% if e.kind == 'in' %}Uang masuk{% elif e.kind == 'usage' %}Tanpa arus kas{% else %}Uang keluar{% endif %}</small></td>
+<td>{{ e.get_category_display }}{% if e.ingredient_id %}<small>HPP · {{ e.ingredient.name }} · {{ e.purchased_qty|floatformat:"-4" }} {{ e.purchased_unit }}</small>{% endif %}</td><td class="amount">{{ e.amount|rupiah }}<small>{% if e.kind == 'in' %}Uang masuk{% elif e.kind == 'usage' %}Tanpa arus kas{% else %}Uang keluar{% endif %}</small></td>
 <td>{{ e.pic }}{% if e.receipt_type %}<small><a href="{% url 'finance_receipt' e.pk %}" target="_blank" rel="noopener">Lihat bukti ↗</a></small>{% endif %}</td>
 <td>{% if e.voided_at %}<strong>Dibatalkan</strong>{% else %}
 {% if e.advanced %}{% if e.settled %}Diganti {{ e.settled|date:"d M Y" }}{% else %}<span class="badge">Belum diganti</span>{% endif %}{% else %}Tercatat{% endif %}
@@ -32,7 +32,7 @@
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.token }}{{ form.token.errors }}{{ form.non_field_errors }}
 {% for field in form.visible_fields %}
 <div class="field" id="field-{{ field.name }}">
-{% if field.name == 'advanced' %}<label>{{ field }} {{ field.label }}</label>
+{% if field.name == 'advanced' or field.name == 'price_source' %}<label>{{ field }} {{ field.label }}</label>
 {% else %}{{ field.label_tag }}{{ field }}{% endif %}
 {% if field.name == 'category' %}<small id="effect" aria-live="polite"></small>{% endif %}
 {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
@@ -44,6 +44,11 @@ const editor=document.getElementById('editor'), fields=editor.querySelector('for
 const categories=JSON.parse(document.getElementById('categories').textContent);
 function effect(){
  const c=fields.category.value;
+ for(const key of ['price_source','ingredient','purchased_qty']){
+   const show=c==='stock' && (key==='price_source' || fields.price_source.checked);
+   fields[key].disabled=document.getElementById('field-'+key).hidden=!show;
+   fields[key].required=show && key!=='price_source';
+ }
  document.getElementById('effect').textContent= !c ? 'Pilih kategori untuk melihat dampaknya.' :
  c==='cogs' ? 'Mengurangi profit tanpa mengubah kas. Sertakan bahan untuk cup gratis.' :
  c==='income' ? 'Menambah kas dan pendapatan. Penjualan dari Sales sudah dicatat otomatis.' :
@@ -57,7 +62,11 @@ function update(){
  fields.advanced.disabled=document.getElementById('field-advanced').hidden=kind!=='out';
  effect();
 }
-fields.kind.onchange=update;fields.category.onchange=effect;update();
+fields.kind.onchange=update;fields.category.onchange=fields.price_source.onchange=effect;
+{% if request.GET.new == 'stock' and not form.is_bound %}
+fields.kind.value='out';fields.category.value='stock';fields.price_source.checked=true;
+{% endif %}
+update();
 {% if form.errors or request.GET.new %}editor.showModal();{% endif %}
 </script>
 {% endblock %}

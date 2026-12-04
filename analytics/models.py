@@ -20,6 +20,9 @@ class Entry(models.Model):
     category = models.CharField(max_length=16, choices=[
         item for group in CATEGORIES.values() for item in group.items()])
     amount = models.PositiveBigIntegerField()
+    ingredient = models.ForeignKey('inventory.Ingredient', null=True, blank=True, on_delete=models.PROTECT)
+    purchased_qty = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
+    purchased_unit = models.CharField(max_length=50, blank=True, default='')
     pic = models.CharField(max_length=100)
     advanced = models.BooleanField(default=False)
     settled = models.DateField(null=True, db_index=True)

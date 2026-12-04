@@ -1,0 +1,33 @@
+{% extends 'founder/base.html' %}
+{% load currency_filters %}
+{% block content %}
+<div class="heading"><div><div class="kicker">Shooties! / Founder</div><h1>Harga pokok per cup</h1></div>
+{% if branch %}<form class="filters"><label>Cabang<select name="branch" onchange="this.form.submit()">
+{% for s in stores %}<option value="{{ s.pk }}" {% if s == branch %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}
+</select></label><noscript><button>Terapkan</button></noscript></form>{% endif %}</div>
+<section><div class="row"><h2>Harga bahan baku</h2>
+{% if prices %}<a class="button accent" href="{% url 'finance' %}?branch={{ branch.pk }}&amp;new=stock">+ Catat pembelian</a>{% endif %}</div>
+<p>Harga satuan mengikuti tanggal pembelian terbaru di Finance untuk cabang ini.</p>
+{% if prices %}
+<table><thead><tr><th>Bahan</th><th>Pembelian</th><th>Harga satuan</th><th>Tanggal transaksi</th></tr></thead>
+<tbody>{% for p in prices %}<tr>
+<td><strong>{{ p.ingredient.name }}</strong>{% if p.entry %}<small>{{ p.entry.name }}</small>{% endif %}</td>
+<td>{% if p.entry %}{{ p.entry.amount|rupiah }} / {{ p.entry.purchased_qty|floatformat:"-4" }} {{ p.entry.purchased_unit }}{% endif %}</td>
+<td class="amount">{% if p.rate != None %}{{ p.rate|unit_rupiah }} / {{ p.ingredient.unit }}{% elif p.entry %}Satuan berubah. Catat harga baru.{% else %}Belum ada harga{% endif %}</td>
+<td>{{ p.entry.date|date:"d M Y" }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p class="notice">Belum ada bahan di cabang ini. <a href="/inventory/">Tambahkan bahan dan resep di Stock →</a></p>{% endif %}
+</section>
+<h2>HPP per menu</h2><p>Estimasi dari resep Stock. Margin kotor dihitung terhadap harga jual. Angka ini tidak mengubah laporan profit.</p>
+<div class="pair">{% for r in recipes %}
+<section><h2>{{ r.menu.name }}</h2>
+<div class="line">Harga jual<strong>{{ r.menu.price|rupiah }}</strong></div>
+{% if r.total != None %}
+<div class="line">HPP per cup<strong>{{ r.total|floatformat:"0u"|rupiah }}</strong></div>
+{% if r.margin != None %}<div class="line">Margin kotor<strong class="badge">{{ r.margin|floatformat:1 }}%</strong></div>{% endif %}
+{% else %}<p class="notice">{% if r.lines %}Harga atau takaran belum lengkap.{% else %}Belum ada resep.{% endif %} HPP belum bisa dihitung.</p>{% endif %}
+{% if r.lines %}<details><summary>Rincian bahan · {{ r.lines|length }}</summary>
+{% for line in r.lines %}<div class="line"><div>{{ line.ingredient.name }}<small>{{ line.qty|floatformat:"-4" }} {{ line.ingredient.unit }} × {{ line.rate|unit_rupiah }}</small></div>
+<strong>{% if line.cost != None %}{{ line.cost|floatformat:"0u"|rupiah }}{% else %}Periksa bahan{% endif %}</strong></div>{% endfor %}
+<small>Total dihitung sebelum pembulatan rupiah.</small></details>{% endif %}</section>
+{% empty %}<section>Belum ada menu di cabang ini.</section>{% endfor %}</div>
+{% endblock %}

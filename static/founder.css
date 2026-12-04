@@ -59,7 +59,7 @@ dialog nav{display:grid;grid-template-columns:1fr 1fr;margin:12px 0}
 dialog nav a{background:#faf6f1}.close{float:right;font-size:22px;padding:0;width:44px}
 .field{margin:16px 0}input[type=checkbox]{display:inline;width:20px;vertical-align:middle;margin:0 5px 0 0}
 .full{width:100%}
-@media(max-width:920px){
+@media(max-width:1000px){
 .desktop{display:none}.mobile{display:flex}
 header .shell{min-height:52px}
 .primary{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 20px));padding:6px;background:white;border:1px solid var(--line);border-radius:22px;box-shadow:0 5px 26px #442c1624}

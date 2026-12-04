@@ -73,3 +73,27 @@ class FounderTests(TestCase):
         for change in ({'amount':0},{'kind':'in'},{'date':self.today+timedelta(days=1)}):
             self.assertEqual(self.client.post('/finance/',dict(self.data,**change)).status_code,200)
         self.assertFalse(Entry.objects.exists())
+
+    def test_latest_purchase_and_recipe(self):
+        from inventory.models import Ingredient, SmoothieMenu, SmoothieIngredient
+        ingredient = Ingredient.objects.create(store=self.store,name='Pisang',unit='gram')
+        menu = SmoothieMenu.objects.create(name='Demo',price=20000)
+        menu.stores.add(self.store)
+        SmoothieIngredient.objects.create(smoothie=menu,ingredient=ingredient,amount=50)
+        data = dict(self.data, category='stock',price_source=True,ingredient=ingredient.pk,
+                    purchased_qty=500,amount=18900)
+        self.client.post('/finance/',dict(data,purchased_qty=0))
+        other = Store.objects.create(name='ZZ')
+        self.client.post('/finance/',dict(data,store=other.pk))
+        self.assertFalse(Entry.objects.exists())
+        self.client.post('/finance/',data)
+        latest = Entry.objects.get()
+        self.client.post('/finance/',dict(data,token=uuid.uuid4(),date=self.today-timedelta(days=1),amount=10000))
+        page = self.client.get('/hpp/')
+        self.assertContains(page,'Rp 37,8')
+        self.assertContains(page,'Rp 1.890')
+        self.assertEqual(page.context['recipes'][0]['total'],1890)
+        self.client.post(reverse('finance_change',args=[latest.pk]),{'action':'void'})
+        self.assertEqual(self.client.get('/hpp/').context['recipes'][0]['total'],1000)
+        self.client.force_login(User.objects.create_user(username='manager',role='manager'))
+        self.assertEqual(self.client.get('/hpp/').status_code,302)

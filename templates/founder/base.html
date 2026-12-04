@@ -12,11 +12,12 @@
 <a href="{% url 'finance' %}{% include 'founder/query.html' %}" {% if page == 'finance' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M20 7H4V5l14-2v4M4 7v13h16V7m0 5h-5v4h5"/></svg>Finance</a>
 <button class="mobile" onclick="document.querySelector('#more').showModal()"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lainnya</button>
 </nav>
-<nav class="desktop">{% include 'founder/links.html' %}</nav>
+<nav class="desktop"><a href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}" {% if page == 'hpp' %}aria-current="page"{% endif %}>HPP</a>{% include 'founder/links.html' %}</nav>
 <button class="profile" onclick="document.querySelector('#more').showModal()">Founder ▾</button>
 </div></header>
 <dialog id="more" aria-label="Menu Founder"><form method="dialog"><button class="close" aria-label="Tutup">×</button></form>
 <h2>{{ user.get_full_name|default:user.username }}</h2><p>Founder</p>
+<a class="button full" href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}">Harga bahan & HPP</a>
 <nav>{% include 'founder/links.html' %}<a href="{% url 'attendance_list' %}">Kehadiran</a><a href="{% url 'operations_dashboard' %}">Analisis operasional</a><a href="{% url 'legacy_analytics' %}">Laporan Sales lama</a></nav>
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Keluar</button></form></dialog>
 <main class="shell">

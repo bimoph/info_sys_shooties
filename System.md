@@ -162,7 +162,18 @@ Pendaftaran dari tombol **Daftar Tim Shooties** pada profil Passport memakai tau
 - **Source code** — `analytics/founder.py`, `analytics/forms.py`, `analytics/models.py`, `templates/founder/`, `static/founder.css`. Deploy dengan `python manage.py migrate` dan `python manage.py collectstatic --noinput`. Sertakan bukti dalam kebijakan backup database.
 - **Cara verifikasi** — Catat modal Rp100.000, pembelian stok Rp30.000 dan bahan terpakai Rp10.000. Arus kas bersih bertambah Rp70.000 dan profit berkurang Rp10.000. Batalkan ketiganya untuk mengembalikan angka awal. Jalankan `python manage.py test analytics`.
 
+### D10. HPP per cabang
+
+- **Success Criteria** — Founder melihat harga bahan terbaru, biaya per cup dan margin kotor dari resep Stock.
+- **Flow & Access** — Finance → Uang keluar → Pembelian stok → Gunakan pembelian ini untuk harga HPP → pilih bahan dan jumlah menurut satuan Stock. Satu catatan per bahan. Buka HPP melalui navigasi desktop atau Lainnya di HP.
+- **Business Rule** — Tanggal transaksi terbaru menang. Jika sama, gunakan waktu input terbaru. Pembatalan mengembalikan acuan ke pembelian sebelumnya. Harga satuan = nominal ÷ jumlah. HPP = jumlah biaya seluruh bahan resep. Margin = (harga jual − HPP) ÷ harga jual. Harga yang hilang atau satuan berubah menghalangi perhitungan. Tidak ada penambahan stok atau pembebanan biaya otomatis ke profit.
+- **Data & Relational** — Entry menyimpan Ingredient, jumlah dan satuan pembelian. SmoothieIngredient menyediakan takaran. Estimasi mengikuti resep dan harga terkini. COGS periode di Analytics masih dicatat manual.
+- **Source code** — GET `/hpp/?branch=<id>` → `analytics.founder.hpp` → `templates/founder/hpp.html`. Input melalui `EntryForm`. Jalankan migrasi `analytics.0002_ingredient_purchase`.
+- **Cara verifikasi** — Pisang Rp18.900 untuk 500 gram menghasilkan Rp37,80 per gram. Resep 50 gram memakai Rp1.890. Input struk lebih lama dan cek harga tetap.
+
 ## E. URL Mapping & File
+
+Founder dapat membuka [HPP per cabang](#d10-hpp-per-cabang) di `/hpp/`.
 
 **Akses** memakai definisi di [bagian B](#b-feature-mapping--role-access). **Staf** berarti ketiga role internal setelah login. **A/M** berarti `admin` atau `manager`. Ganti `<id>`, `<pk>`, dan `<phone>` dengan nilai sebenarnya saat membuka URL. Kolom HTML memakai path relatif terhadap `templates/`.
 
