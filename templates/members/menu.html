@@ -51,7 +51,7 @@ main{margin:16px auto 12px}
 {% include 'members/promos.html' %}
 <h2>Smoothies Menu</h2>
 <p class="note" id="closed" {% if has_slots %}hidden{% endif %}>Pemesanan hari ini sudah ditutup. Kembali besok pagi untuk memesan.</p>
-<p class="muted">Ambil di {{ store.member_name }}{% if store.address %} · {{ store.address }}{% endif %}</p>
+<!-- <p class="muted">Ambil di {{ store.member_name }}{% if store.address %} · {{ store.address }}{% endif %}</p> -->
 <form method="post" id="menu-form" action="{% url 'member_menu' store.pk %}">
 {% csrf_token %}{{ form.non_field_errors }}
 {% else %}<section><h1>Belum ada cabang yang menyediakan menu.</h1></section>{% endif %}
@@ -94,9 +94,11 @@ main{margin:16px auto 12px}
 </div>
 <dialog id="pickup-rules" class="pickup-rules" aria-labelledby="rules-title" open>
   <h2 id="rules-title">Waktu pengambilan</h2>
-  <p>Paling cepat <strong>10 menit setelah pesan</strong>. Pilih setiap 5 menit sampai <strong>17.30 WIB</strong>.</p>
-  <p>Pesanan di aplikasi hanya bisa diambil <strong>hari ini</strong>. Mau pesan untuk besok? Kembali ke aplikasi besok pagi.</p>
-  <button type="button" class="secondary" hidden>Mengerti</button>
+  <p>Paling cepat <strong>10 menit setelah pesan</strong></p>
+  <p>Pesanan di aplikasi hanya bisa diambil <strong>hari ini</strong></p>
+  <p>Maksimal ambil di jam <strong>17.30 WIB</strong></p>
+  <p>Mau pesan untuk besok? balik lagi ke sini besok pagi yaa 🙌🏻</p>
+  <button type="button" class="secondary" hidden>Okay</button>
 </dialog>
 <input type="hidden" name="pickup_day" value="{{ pickup_day }}">
 {% if has_slots %}
