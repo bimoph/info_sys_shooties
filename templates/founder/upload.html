@@ -1,0 +1,74 @@
+{% extends 'founder/base.html' %}
+{% load static %}
+{% block content %}
+<style>
+#bill{max-width:840px;margin:auto}
+#bill section{margin:14px 0}
+#bill label{display:block;min-width:0}
+#bill .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+#bill [hidden]{display:none!important}
+#bill fieldset{border:none;padding:0;margin:0;min-width:0}
+#bill .paper{background:#fff6eb;padding:12px;border-radius:12px}
+#bill button:not(.accent){color:#993700;background:#fff4e8}
+#bill button:disabled{color:#625955;background:#eee;cursor:wait}
+#bill .review-bar{position:sticky;top:calc(68px + env(safe-area-inset-top,0px));background:#fafaf8;z-index:2;padding:6px 0;display:flex;gap:8px}
+#bill .review-bar button{flex:1}
+#bill .mismatch{color:#a92337;font-weight:700}
+#bill .incomplete{border:2px solid #bc5912}
+#viewer{width:min(760px,96%)}#viewer img{width:100%;display:block}
+#viewer form{position:sticky;top:0;text-align:right}
+@media(max-width:1000px){#bill .review-bar{top:calc(52px + env(safe-area-inset-top,0px))}}
+@media(max-width:600px){#bill .fields{grid-template-columns:1fr}}
+#bill input,#bill select{scroll-margin-top:66px}
+</style>
+<form id="bill" method="post" enctype="multipart/form-data">
+{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<a href="{% url 'finance' %}?branch={{ selected }}">← Finance</a>
+<h1>Scan nota</h1><p>Satu transaksi untuk semua barang dan ongkir. Belum ada yang dicatat sampai kamu setujui.</p>
+<fieldset id="source"><section>
+<label>Cabang<select name="branch" required><option value="">Pilih cabang</option>
+{% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:'s' == selected %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
+<div class="fields">
+<label class="paper">Foto nota belanja<input name="receipt" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+<label class="paper">Bukti pembayaran (opsional)<input name="proof" type="file" accept="image/jpeg,image/png,image/webp"></label>
+</div><p>Maksimal 3 MB per foto. Pilih gambar yang menampilkan semua barang dan total.</p>
+<button type="button" class="accent" id="scan">Baca & isi otomatis</button>
+<button type="button" id="manual">Isi sendiri</button>
+</section></fieldset>
+<p id="status" role="status"></p>
+<div id="draft" hidden>
+<div class="row"><h2 id="branch-title"></h2><button type="button" id="restart">Ganti foto / cabang</button></div>
+<div class="review-bar"><button type="button" data-view="receipt">Lihat nota</button><button type="button" data-view="proof">Lihat bukti bayar</button></div>
+<section><h2>Periksa transaksi</h2><div id="warnings"></div>
+<div class="fields">
+<label>Nama transaksi<input name="name" required maxlength="140"></label>
+<label>Penanggung jawab<input name="pic" required maxlength="100" value="{{ user.get_full_name|default:user.username }}"></label>
+<label>Tanggal belanja<input name="date" type="date" required></label>
+<label>Total nota (Rp)<input name="total" type="number" min="1" required inputmode="numeric"></label>
+<label>Tanggal bayar<input name="paid_on" type="date"></label>
+<label>Nominal bukti bayar (Rp)<input name="paid" type="number" min="1" inputmode="numeric"></label>
+</div>
+<button type="button" id="same">Tanggal belanja sama dengan pembayaran</button>
+<label><input type="checkbox" name="advanced"> Ditalangi pribadi, perlu diganti</label>
+</section>
+<h2>Rincian belanja</h2><p>Nominal per baris sudah termasuk diskon. Pilih bahan Stock untuk memperbarui HPP.</p>
+<div id="lines"></div><button id="add" type="button">+ Tambah baris</button>
+<section><div class="row"><h2>Total baris</h2><strong id="sum"></strong></div>
+<p id="difference" aria-live="polite"></p>
+<label><input type="checkbox" name="checked" required> Saya sudah memeriksa tanggal, nominal, kategori dan jumlah bahan.</label>
+<p id="error" role="alert"></p><button class="accent full" id="approve">Setujui & simpan transaksi</button></section>
+</div></form>
+<dialog id="viewer" aria-label="Foto transaksi"><form method="dialog"><button>Tutup ×</button></form><img alt="Foto yang dipilih"></dialog>
+<template id="line">
+<section><div class="row"><strong class="number"></strong><button type="button" class="remove">Hapus</button></div>
+<div class="fields">
+<label>Barang atau biaya<input class="name" maxlength="140" required></label>
+<label>Kategori<select class="category" required><option value="">Pilih kategori</option>{% for k,v in categories.items %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+<label>Total baris (Rp)<input class="price" type="number" min="1" required inputmode="numeric"></label>
+<label>Bahan untuk HPP<select class="ingredient"><option value="">Pilih bahan</option><option value="-">Tanpa pembaruan HPP</option></select></label>
+<label>Jumlah dibeli <span class="unit"></span><input class="qty" type="number" step="any" min="0.0000001" inputmode="decimal"></label>
+</div><p class="rate"></p><button type="button" class="suggest" hidden></button></section>
+</template>
+{{ ingredients|json_script:'ingredients' }}
+<script src="{% static 'bill.js' %}" defer></script>
+{% endblock %}

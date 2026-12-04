@@ -4,15 +4,28 @@ from django.db import models
 from django.utils import timezone
 
 
+class Bill(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=140)
+    total = models.PositiveBigIntegerField()
+    paid_on = models.DateField(null=True)
+    receipt = models.BinaryField()
+    receipt_type = models.CharField(max_length=20)
+    proof = models.BinaryField(null=True)
+    proof_type = models.CharField(max_length=20, blank=True)
+    digest = models.CharField(max_length=64, unique=True, null=True)
+
+
 class Entry(models.Model):
+    bill = models.ForeignKey(Bill, null=True, on_delete=models.PROTECT)
     CATEGORIES = {
         'in': {'income':'Pendapatan lain', 'capital':'Setoran modal', 'loan':'Pinjaman masuk'},
-        'out': {'stock':'Pembelian stok', 'salary':'Gaji & bonus', 'rent':'Sewa',
+        'out': {'stock':'Pembelian stok', 'delivery':'Ongkir / delivery fee', 'salary':'Gaji & bonus', 'rent':'Sewa',
                 'power':'Listrik & air', 'operation':'Operasional lain', 'tips':'Penyaluran tip',
                 'draw':'Penarikan modal', 'debt':'Pelunasan pokok pinjaman'},
         'usage': {'cogs':'Bahan terpakai (COGS)'},
     }
-    COSTS = {'salary', 'rent', 'power', 'operation', 'cogs'}
+    COSTS = {'salary', 'rent', 'power', 'operation', 'cogs', 'delivery'}
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store = models.ForeignKey('core.Store', on_delete=models.PROTECT)
     date = models.DateField(default=timezone.localdate, db_index=True)

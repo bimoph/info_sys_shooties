@@ -14,6 +14,45 @@ from .founder import report
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
 class FounderTests(TestCase):
+    def test_mixed_bill(self):
+        import json
+        from inventory.models import Ingredient
+        from .models import Bill
+        from unittest.mock import patch
+        i = Ingredient.objects.create(store=self.store,name='Stroberi',unit='gram')
+        image = BytesIO()
+        Image.new('RGB',(2,2)).save(image,format='PNG')
+        data = dict(branch=self.store.pk,date=self.today,paid_on=self.today,paid=230000,total=230000,
+            action='approve',checked='on',token=uuid.uuid4(),pic='Founder',name='Buah',
+            lines=json.dumps([dict(name='Berry',category='stock',ingredient=i.pk,unit='gram',qty=7000,amount=210000),
+                              dict(name='Ongkir',category='delivery',amount=20000)]))
+        def send(**changes):
+            return self.client.post('/finance/nota/',dict(data,**changes,
+                receipt=SimpleUploadedFile('r.png',image.getvalue()),proof=SimpleUploadedFile('p.png',image.getvalue())))
+        self.assertContains(self.client.get('/finance/nota/'),'Baca & isi otomatis')
+        with patch('analytics.bills.scan',return_value=[[[0,10,10,'7 Bery',1],[90,10,10,'210',1],
+                [0,30,10,'Ongkir',1],[90,30,10,'20',1],[90,50,10,'230',1]],[[0,0,10,'IDR230,000.00',1]]]):
+            draft = send(action='scan').json()
+            self.assertEqual(draft['lines'][0]['qty'],'7000')
+            self.assertEqual(draft['lines'][1]['category'],'delivery')
+        for changes in ({'checked':''},{'paid':220000},{'total':1,'paid':1}):
+            self.assertEqual(send(**changes).status_code,400)
+        self.assertFalse(Bill.objects.exists())
+        self.assertEqual(send().status_code,200)
+        self.assertEqual(send(token=uuid.uuid4()).status_code,409)
+        summary=report(self.month,self.store)
+        self.assertEqual(len(summary['records']),1)
+        self.assertEqual((summary['selected']['outflow'],summary['selected']['cost']),(230000,20000))
+        self.assertContains(self.client.get('/finance/'),'2 baris')
+        self.assertContains(self.client.get('/hpp/'),'Rp 30 / gram')
+        url=reverse('bill_attachment',args=[Bill.objects.get().pk,'proof'])
+        self.assertEqual(self.client.get(url).content,image.getvalue())
+        self.client.post(reverse('finance_change',args=[Entry.objects.first().pk]),{'action':'void'})
+        self.assertEqual(report(self.month,self.store)['selected']['outflow'],0)
+        self.assertFalse(Entry.objects.filter(voided_at__isnull=True).exists())
+        self.client.force_login(User.objects.create_user(username='manager',role='manager'))
+        self.assertEqual(self.client.get(url).status_code,302)
+
     def setUp(self):
         self.store = Store.objects.create(name='UI')
         self.admin = User.objects.create_user(username='founder',role='admin')

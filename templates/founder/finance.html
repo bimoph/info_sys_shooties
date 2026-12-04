@@ -1,7 +1,7 @@
 {% extends 'founder/base.html' %}
 {% load currency_filters %}
 {% block content %}
-<div class="row"><h2>Arus kas · {{ selected.label }} {{ period.year }}</h2><button class="accent" onclick="document.querySelector('#editor').showModal()">+ Catat transaksi</button></div>
+<div class="row"><h2>Arus kas · {{ selected.label }} {{ period.year }}</h2><div class="row"><button onclick="document.querySelector('#editor').showModal()">+ Catat transaksi</button><a class="button accent" href="{% url 'finance_upload' %}?branch={{ branch.pk|default:'' }}">Scan nota</a></div></div>
 <div class="metrics"><section class="hero">Kas bersih bulan ini<b>{{ selected.net|rupiah }}</b></section>
 <section>Uang masuk<b>{{ selected.inflow|rupiah }}</b></section><section>Uang keluar<b>{{ selected.outflow|rupiah }}</b></section></div>
 <section><div class="row"><h2>Otomatis dari Sales</h2><a href="{% url 'view_order' %}">Buka Sales →</a></div>
@@ -15,10 +15,20 @@
 {% if records %}
 <table><thead><tr><th>Transaksi</th><th>Kategori</th><th>Nominal</th><th>Penanggung jawab</th><th>Status & tindakan</th></tr></thead>
 <tbody>{% for e in records %}<tr>
+{% if e.bill_id %}
+<td><strong>{{ e.bill.name }}</strong><small>{{ e.date|date:"d M Y" }} · {{ e.store.member_name }}</small>
+<details><summary>{{ e.parts|length }} baris · Rincian</summary>{% for part in e.parts %}<p><strong>{{ part.name }} · {{ part.amount|rupiah }}</strong><br>{{ part.get_category_display }}{% if part.ingredient_id %}<br>{{ part.ingredient.name }} · {{ part.purchased_qty|floatformat:"-4" }} {{ part.purchased_unit }}{% endif %}</p>{% endfor %}</details></td>
+<td>Nota belanja<small>Dibayar {{ e.bill.paid_on|date:"d M Y" }}</small></td>
+<td class="amount">{{ e.bill.total|rupiah }}<small>Uang keluar</small></td>
+<td>{{ e.pic }}<small><a href="{% url 'bill_attachment' e.bill_id 'receipt' %}" target="_blank" rel="noopener">Nota ↗</a>
+{% if e.bill.proof_type %} · <a href="{% url 'bill_attachment' e.bill_id 'proof' %}" target="_blank" rel="noopener">Bukti bayar ↗</a>{% endif %}</small></td>
+{% else %}
 <td><strong>{{ e.name }}</strong><small>{{ e.date|date:"d M Y" }} · {{ e.store.member_name }}</small></td>
 <td>{{ e.get_category_display }}{% if e.ingredient_id %}<small>HPP · {{ e.ingredient.name }} · {{ e.purchased_qty|floatformat:"-4" }} {{ e.purchased_unit }}</small>{% endif %}</td><td class="amount">{{ e.amount|rupiah }}<small>{% if e.kind == 'in' %}Uang masuk{% elif e.kind == 'usage' %}Tanpa arus kas{% else %}Uang keluar{% endif %}</small></td>
 <td>{{ e.pic }}{% if e.receipt_type %}<small><a href="{% url 'finance_receipt' e.pk %}" target="_blank" rel="noopener">Lihat bukti ↗</a></small>{% endif %}</td>
+{% endif %}
 <td>{% if e.voided_at %}<strong>Dibatalkan</strong>{% else %}
+{% if e.bill_id %}<small>Tindakan berlaku untuk seluruh nota.</small>{% endif %}
 {% if e.advanced %}{% if e.settled %}Diganti {{ e.settled|date:"d M Y" }}{% else %}<span class="badge">Belum diganti</span>{% endif %}{% else %}Tercatat{% endif %}
 <details><summary>Tindakan</summary><form action="{% url 'finance_change' e.pk %}" method="post">{% csrf_token %}
 {% if e.advanced and not e.settled %}<button name="action" value="settle" onclick="return confirm('Sudah diganti dari kas bisnis hari ini?')">Sudah diganti hari ini</button>{% endif %}

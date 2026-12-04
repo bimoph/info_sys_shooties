@@ -20,7 +20,7 @@ from django.contrib.auth import views as auth_views
 from core.views import StaffAuthenticationForm, home, no_permission
 from customers import views as views_customers
 from customers import member_views
-from analytics import founder
+from analytics import founder, bills
 from customers.forms import MemberAuthenticationForm
 from django.conf import settings
 from django.conf.urls.static import static
@@ -30,6 +30,8 @@ urlpatterns = [
     path('', views_customers.member_lookup, name='member_lookup'),
     path('pos/', home, name='home'),
     path('finance/', founder.dashboard, {'page':'finance'}, name='finance'),
+    path('finance/nota/', bills.upload, name='finance_upload'),
+    path('finance/nota/<uuid:pk>/<str:kind>/', bills.attachment, name='bill_attachment'),
     path('hpp/', founder.hpp, name='hpp'),
     path('finance/<uuid:pk>/', founder.change, name='finance_change'),
     path('finance/<uuid:pk>/bukti/', founder.receipt, name='finance_receipt'),

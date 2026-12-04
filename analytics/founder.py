@@ -18,7 +18,8 @@ from core.decorators import role_required
 from core.models import Store
 from sales.models import Order, OrderItem
 from .forms import EntryForm
-from .models import Entry
+from .models import Entry, Bill
+from django.db import transaction
 
 founder = role_required(['admin'])
 MONTHS = 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split()
@@ -34,7 +35,8 @@ def report(period, branch):
     today = timezone.localdate()
     orders = Order.objects.exclude(member_checkout__is_simulated=True).filter(
         created_at__year=year, created_at__date__lte=today)
-    entries = Entry.objects.filter(Q(date__year=year) | Q(settled__year=year)).select_related('store','ingredient').defer('receipt')
+    entries = Entry.objects.filter(Q(date__year=year) | Q(settled__year=year) | Q(bill__paid_on__year=year)).select_related(
+        'store','ingredient','bill').defer('receipt','bill__receipt','bill__proof')
     if branch:
         orders = orders.filter(store=branch)
         entries = entries.filter(store=branch)
@@ -74,11 +76,19 @@ def report(period, branch):
     if months[month-1]['auto']:
         costs['HPP otomatis dari Sales'] = months[month-1]['auto']
     records = []
+    bills = {}
     for entry in entries.order_by('-date','-created_at'):
         booked = entry.date.replace(day=1)
-        paid = entry.settled if entry.advanced else entry.date
+        paid = entry.settled if entry.advanced else (entry.bill.paid_on if entry.bill_id else entry.date)
         if booked == period or (paid and paid.replace(day=1) == period):
-            records.append(entry)
+            if not entry.bill_id:
+                records.append(entry)
+            else:
+                if entry.bill_id not in bills:
+                    records.append(entry)
+                    entry.parts = []
+                    bills[entry.bill_id] = entry.parts
+                bills[entry.bill_id].append(entry)
         if entry.voided_at:
             continue
         if booked.year == year:
@@ -164,13 +174,18 @@ def dashboard(request, page='analytics'):
 
 @founder
 @require_POST
+@transaction.atomic
 def change(request,pk):
     entry = get_object_or_404(Entry.objects.defer('receipt'),pk=pk)
     active = Entry.objects.filter(pk=pk,voided_at__isnull=True)
+    if entry.bill_id:
+        active = Entry.objects.filter(bill_id=entry.bill_id,voided_at__isnull=True)
     if request.POST.get('action') == 'settle':
         active.filter(advanced=True,settled__isnull=True).update(settled=timezone.localdate(),settled_by=request.user)
     elif request.POST.get('action') == 'void':
         active.update(voided_at=timezone.now(),voided_by=request.user)
+        if entry.bill_id:
+            Bill.objects.filter(pk=entry.bill_id).update(digest=None)
     else:
         return HttpResponseBadRequest()
     return redirect(reverse('finance')+f'?period={entry.date:%Y-%m}&branch={entry.store_id}')

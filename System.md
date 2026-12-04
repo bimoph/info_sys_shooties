@@ -171,6 +171,16 @@ Pendaftaran dari tombol **Daftar Tim Shooties** pada profil Passport memakai tau
 - **Source code** — GET `/hpp/?branch=<id>` → `analytics.founder.hpp` → `templates/founder/hpp.html`. Input melalui `EntryForm`. Jalankan migrasi `analytics.0002_ingredient_purchase`.
 - **Cara verifikasi** — Pisang Rp18.900 untuk 500 gram menghasilkan Rp37,80 per gram. Resep 50 gram memakai Rp1.890. Input struk lebih lama dan cek harga tetap.
 
+### D11. Scan nota belanja
+
+- **Success Criteria** — Founder mengubah hasil baca foto menjadi satu transaksi dengan banyak bahan dan kategori.
+- **Flow & Access** — Finance → Scan nota → pilih cabang, foto nota dan bukti bayar opsional → Baca & isi otomatis → periksa tanggal, berat dan nominal → Setujui & simpan. Draf hanya di halaman browser. Refresh membuang draf. Jika OCR gagal, pilih Isi sendiri.
+- **Business Rule** — Jumlah semua baris harus sama dengan total nota dan nominal bukti jika dilampirkan. Berry dipadankan dengan stroberi. Berat kg dikonversi ke gram untuk bahan dengan satuan gram. Tanggal belanja menentukan acuan harga, tanggal bayar menentukan kas keluar. Tanpa bukti, tanggal bayar mengikuti tanggal belanja. Talangan mengurangi kas saat diganti. Ongkir masuk biaya terpisah. Pembatalan dan penggantian talangan berlaku untuk seluruh nota.
+- **Data & Relational** — Bill menyimpan dua foto privat dan total. Entry menyimpan baris. Hanya baris dihitung dalam laporan. Stok fisik dan HPP order lama tidak diubah. Foto nota identik diblokir selama transaksi aktif. Foto ulang atau gambar yang dikompresi bisa lolos pemeriksaan duplikat.
+- **Source code** — GET/POST `/finance/nota/` → `analytics.bills.upload`, `templates/founder/upload.html`, `static/bill.js`. GET `/finance/nota/<uuid>/<receipt|proof>/` → `analytics.bills.attachment`. Keduanya khusus Founder. Parser `analytics/receipt_parser.py` memakai aturan untuk nota sederhana dan screenshot Shopee satu produk. Diskon dan ongkir lain perlu diperiksa manual.
+- **Setup** — Jalankan migrate dan collectstatic. Pasang `requirements-ocr.txt` pada Python terpisah dan atur `OCR_PYTHON` ke executable-nya. Demo Windows otomatis memakai `../ocr-test/Scripts/python.exe`. Worker CPU RapidOCR menjalankan PaddleOCR PP-OCRv4 di server aplikasi, tanpa API eksternal. Sediakan waktu proses hingga 90 detik dan batas upload lebih dari 6 MB pada server.
+- **Cara verifikasi** — Dua baris stok dan ongkir harus muncul sebagai satu nota. Ubah satu nominal dan pastikan selisih memblokir simpan. Batalkan nota dan pastikan semua baris keluar dari laporan serta acuan HPP.
+
 ## E. URL Mapping & File
 
 Founder dapat membuka [HPP per cabang](#d10-hpp-per-cabang) di `/hpp/`.
