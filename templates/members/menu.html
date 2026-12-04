@@ -23,6 +23,8 @@ main{margin:16px auto 12px}
 .options{padding:18px;margin:14px 0}.options h2{margin-bottom:6px}
 .options select{width:100%;min-height:50px;padding:10px;font:600 16px "Segoe UI",sans-serif;color:#522110;background:#fff7ef;border:1px solid #edc59c;border-radius:12px}
 .options small{margin:10px 0 0}.tips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.pickup-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pickup-pair label{display:block;font-size:14px}.pickup-pair select{display:block;margin-top:5px}
 .tips button{min-height:46px;padding:8px;background:#fff;border:1px solid #e6d8cb;color:#6a3921}
 .tips button[aria-pressed=true]{background:#fff0df;border:2px solid #ad470c;color:#873200}
 .options input{margin-top:6px}.summary .pay-total{border-top:1px solid #eee;padding-top:12px;font-size:19px}
@@ -81,10 +83,17 @@ main{margin:16px auto 12px}
 </div>
 {% if has_menus %}
 <section class="options">
-<h2><label for="id_pickup_time">Ambil jam berapa?</label></h2>
+<h2 id="pickup-title">Ambil jam berapa?</h2>
 <p class="muted">Hari ini · {{ store.member_name }}</p>
 <input type="hidden" name="pickup_day" value="{{ pickup_day }}">
-{% if has_slots %}{{ form.pickup_time }}{{ form.pickup_time.errors }}
+{% if has_slots %}
+<label id="single-time">Waktu (WIB){{ form.pickup_time }}</label>
+<div id="pickup-pair" class="pickup-pair" role="group" aria-labelledby="pickup-title" hidden>
+  <label>Jam (WIB)<select id="pickup-hour"></select></label>
+  <label>Menit<select id="pickup-minute"></select></label>
+</div>
+<small id="pickup-feedback" aria-live="polite"></small>
+{{ form.pickup_time.errors }}
 <small>Paling cepat 10 menit setelah pesan. Pilih setiap 5 menit sampai 17.30 WIB.</small>
 {% else %}<strong>Jadwal hari ini sudah ditutup.</strong>{% endif %}
 <small>Pesanan di aplikasi hanya bisa diambil hari ini. Mau pesan untuk besok? Kembali ke aplikasi besok pagi.</small>
@@ -133,25 +142,54 @@ if(location.hash === '#history') location.replace("{% url 'member_history' %}");
   const picker = form.elements.pickup_time;
   if (picker) {
     const offset = Date.parse('{{ server_time|escapejs }}') - Date.now();
+    const hour = document.getElementById('pickup-hour');
+    const minute = document.getElementById('pickup-minute');
+    const feedback = document.getElementById('pickup-feedback');
+    const slots = [...picker.options].slice(1).map(o => o.value);
+    let valid = [];
+    function fill(select, values, selected) {
+      select.replaceChildren(...values.map(v => new Option(v,v)));
+      if (values.includes(selected)) select.value = selected;
+    }
+    function minutes(selected) {
+      fill(minute, valid.filter(t => t.startsWith(hour.value + ':')).map(t => t.slice(3)), selected);
+    }
+    function choose() {
+      picker.value = hour.value + ':' + minute.value;
+      feedback.textContent = 'Jadwal ambil · ' + picker.value + ' WIB';
+    }
+    hour.addEventListener('change', () => { minutes(minute.value); choose(); });
+    minute.addEventListener('change', choose);
     const refreshTimes = () => {
       const earliest = Date.now() + offset + 600000;
-      let first;
-      for (const option of [...picker.options].slice(1)) {
-        option.disabled = Date.parse('{{ pickup_day }}T' + option.value + ':00+07:00') < earliest;
-        if (!first && !option.disabled) first = option;
-      }
-      if (!first) {
-        picker.disabled = true;
+      const available = slots.filter(t => Date.parse('{{ pickup_day }}T' + t + ':00+07:00') >= earliest);
+      if (!available.length) {
+        hour.disabled = minute.disabled = true;
+        feedback.textContent = 'Jadwal hari ini ditutup.';
         document.getElementById('closed').hidden = false;
         const pay = document.getElementById('pay');
         pay.disabled = true;
         pay.textContent = 'Jadwal hari ini ditutup';
-      } else {
-        picker.options[0].text = 'Paling cepat · ' + first.text;
-        picker.setCustomValidity(picker.selectedOptions[0]?.disabled ? 'Jam ini sudah lewat. Pilih jam baru.' : '');
+        return;
       }
+      if (available[0] === valid[0]) return;
+      valid = available;
+      const selected = picker.value || valid[0];
+      const [h,m] = selected.split(':');
+      fill(hour, [...new Set(valid.map(t => t.slice(0,2)))], h);
+      minutes(m);
+      if (!valid.includes(selected)) {
+        minute.prepend(new Option('Pilih', ''));
+        minute.options[0].disabled = true;
+        minute.value = '';
+        feedback.textContent = 'Jadwal sebelumnya sudah lewat. Pilih menit baru.';
+      } else if (picker.value) choose();
+      else feedback.textContent = 'Paling cepat · ' + selected + ' WIB';
     };
-    picker.addEventListener('change', refreshTimes);
+    refreshTimes();
+    minute.required = true;
+    document.getElementById('single-time').hidden = true;
+    document.getElementById('pickup-pair').hidden = false;
     window.addEventListener('pageshow', refreshTimes);
     setInterval(refreshTimes, 15000);
   }
