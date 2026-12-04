@@ -6,8 +6,10 @@
 <a class="card order-link" href="{% url 'member_checkout' checkout.pk %}">
 <p class="status {% if checkout.order.is_ready %}success{% endif %}">{% if checkout.order_id %}#{{ checkout.order_id }} · {% endif %}{{ checkout.member_status }}</p>
 <h2>{{ checkout.store.member_name }}</h2>
+{% if checkout.pickup_at %}<p>Ambil {{ checkout.pickup_at|date:"d M, H.i" }} WIB</p>{% endif %}
 <p class="muted">{{ checkout.created_at|date:'d M Y, H:i' }}</p>
 {% for item in checkout.items.all %}<div class="row"><span>{{ item.smoothie.name }}</span><strong>{{ item.quantity }} cup</strong></div>{% endfor %}
+{% if checkout.tip %}<div class="row"><span>Tip</span><strong>{{ checkout.tip|rupiah }}</strong></div>{% endif %}
 <div class="row"><strong>Total</strong><strong>{{ checkout.total_price|rupiah }}</strong></div>
 <small>Lihat detail →</small>
 </a>

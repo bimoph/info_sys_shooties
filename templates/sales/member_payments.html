@@ -8,6 +8,8 @@
   <article style="border: 1px solid #ddd; padding: 1rem; margin-bottom: 1rem;">
     <h2>{{ checkout.store.name }} · {{ checkout.member.username }}</h2>
     <p>Referensi {{ checkout.payment_reference }} · {{ checkout.total_price|rupiah }}</p>
+    {% if checkout.pickup_at %}<p>Ambil {{ checkout.pickup_at|date:"d M, H.i" }} WIB · Termasuk tip {{ checkout.tip|rupiah }}</p>{% endif %}
+    {% if checkout.pickup_expired %}<strong>Jadwal lewat. Hubungi pelanggan untuk menyelesaikan pembayaran.</strong>{% endif %}
     <p>Cocokkan referensi dan nominal dengan catatan transaksi QRIS resmi outlet.</p>
     <form method="post" action="{% url 'review_member_payment' checkout.pk %}">
       {% csrf_token %}

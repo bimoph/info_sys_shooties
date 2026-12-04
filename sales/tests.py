@@ -1,5 +1,7 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from unittest.mock import patch
+from . import pickup
 
 from core.models import Store, User
 from customers.models import Customer
@@ -9,6 +11,54 @@ from .models import MemberCheckout, Order
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage', MEMBER_PAYMENT_PLACEHOLDER=False)
 class MemberOrderTests(TestCase):
+    def setUp(self):
+        self.morning = pickup.now().replace(hour=9, minute=2, second=0, microsecond=0)
+        clock = patch('sales.pickup.now', return_value=self.morning)
+        self.clock = clock.start()
+        self.addCleanup(clock.stop)
+
+    @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
+    def test_tip_and_default_pickup(self):
+        self.client.force_login(self.member)
+        self.client.post(reverse('member_menu', args=[self.store.pk]),
+                         {f'menu_{self.menu.pk}': 2, 'tip': 3456, 'total_price': 1})
+        checkout = MemberCheckout.objects.get()
+        self.assertEqual(checkout.pickup_at, self.morning.replace(minute=15))
+        self.assertEqual(checkout.total_price, 33456)
+        self.client.post(reverse('member_checkout', args=[checkout.pk]), {'action':'check_payment'})
+        self.assertEqual(Order.objects.get().total_price, 30000)
+        self.assertEqual(self.customer.active_passport().stamps, 2)
+
+    @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
+    def test_pickup_cutoff_and_invalid_inputs(self):
+        self.client.force_login(self.member)
+        url = reverse('member_menu', args=[self.store.pk])
+        cart = {f'menu_{self.menu.pk}': 1}
+        for invalid in ({'pickup_time':'09:10'}, {'pickup_time':'10:02'}, {'pickup_time':'17:35'},
+                        {'pickup_day':'2099-01-01'}, {'tip':'-5'}, {'tip':'1.5'}):
+            self.client.post(url, {**cart, **invalid})
+        self.assertFalse(MemberCheckout.objects.exists())
+        self.clock.return_value = self.morning.replace(hour=17, minute=20)
+        self.client.post(url, cart)
+        checkout = MemberCheckout.objects.get()
+        self.assertEqual(checkout.pickup_at, self.morning.replace(hour=17, minute=30))
+        self.clock.return_value = self.morning.replace(hour=17, minute=20, second=1)
+        self.assertContains(self.client.post(url, cart), 'ditutup')
+        self.assertEqual(MemberCheckout.objects.count(), 1)
+        self.clock.return_value = self.morning.replace(hour=17, minute=31)
+        self.client.post(reverse('member_checkout', args=[checkout.pk]), {'action':'check_payment'})
+        self.assertFalse(Order.objects.exists())
+
+    def test_guest_stale_slot_requires_confirmation(self):
+        self.client.post(reverse('member_menu', args=[self.store.pk]),
+                         {f'menu_{self.menu.pk}':1, 'pickup_time':'09:15', 'tip':5000})
+        self.clock.return_value = self.morning.replace(minute=6)
+        response = self.client.post(reverse('member_signup'), {'name':'Demo','phone':'080000000444',
+            'password1':'Random-test-pass-743!', 'password2':'Random-test-pass-743!'})
+        self.assertContains(response, 'Pilih waktu baru')
+        self.assertContains(response, 'value="5000"')
+        self.assertFalse(MemberCheckout.objects.exists())
+
     @classmethod
     def setUpTestData(cls):
         cls.store = Store.objects.create(name='Shooties UI')

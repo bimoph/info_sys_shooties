@@ -22,8 +22,8 @@
             {% elif table_type == "served" %}{{ order.served_at|date:"H:i" }}
             {% endif %}
         </td>
-        <td class="td-name">{{ order.name }}{% if order.member_checkout %}<br><small>Tim Shooties · Lunas{% if order.member_checkout.is_simulated %} · Simulasi{% endif %}</small>{% endif %}</td>
-        <td class="td-total">{{ order.total_price|rupiah }}</td>
+        <td class="td-name">{{ order.name }}{% if order.member_checkout %}<br><small>Tim Shooties · Lunas{% if order.member_checkout.is_simulated %} · Simulasi{% endif %}</small>{% endif %}{% if order.member_checkout.pickup_at %}<br><strong>Ambil {{ order.member_checkout.pickup_at|date:"d M, H.i" }} WIB</strong>{% endif %}</td>
+        <td class="td-total">{{ order.total_price|rupiah }}{% if order.member_checkout.tip %}<br>+ tip {{ order.member_checkout.tip|rupiah }}<br>Dibayar {{ order.member_checkout.total_price|rupiah }}{% endif %}</td>
         <td>
             <ul class="menu-list">
                 {% for item in order.orderitem_set.all %}

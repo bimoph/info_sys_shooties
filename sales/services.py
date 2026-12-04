@@ -5,6 +5,7 @@ from django.utils import timezone
 from inventory.models import Ingredient, SmoothieIngredient, StockEntry
 from customers.models import Customer
 from .models import MemberCheckout, Order, OrderItem, PaymentMethod
+from .pickup import PickupExpired
 
 
 def deduct_recipe_stock(smoothie, quantity):
@@ -25,11 +26,13 @@ def complete_member_checkout(checkout, *, reviewer=None, simulated=False):
     if not claimed.update(verified_at=timezone.now(), verified_by=reviewer):
         return MemberCheckout.objects.get(pk=checkout.pk).order
     checkout.refresh_from_db()
+    if checkout.pickup_expired:
+        raise PickupExpired
     customer = Customer.objects.select_for_update().get(user=checkout.member)
     qris = PaymentMethod.objects.get(name__iexact='QRIS', is_active=True)
     order = Order.objects.create(
         customer=customer, store=checkout.store, name=customer.name[:20],
-        total_price=checkout.total_price, payment_method=qris,
+        total_price=checkout.subtotal, payment_method=qris,
     )
     items = list(checkout.items.select_related('smoothie'))
     OrderItem.objects.bulk_create([

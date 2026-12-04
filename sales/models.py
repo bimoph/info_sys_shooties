@@ -69,12 +69,26 @@ class OrderItemAddOn(models.Model):
 
 
 class MemberCheckout(models.Model):
+    pickup_at = models.DateTimeField(null=True, blank=True)
+    tip = models.PositiveIntegerField(default=0)
+
+    @property
+    def subtotal(self):
+        return self.total_price - self.tip
+
+    @property
+    def pickup_expired(self):
+        from .pickup import now
+        return bool(not self.order_id and self.pickup_at and now() > self.pickup_at)
+
     @property
     def member_status(self):
         if self.order_id:
             if self.order.is_served:
                 return 'Sudah diambil'
             return 'Siap diambil' if self.order.is_ready else 'Sedang disiapkan'
+        if self.pickup_expired:
+            return 'Waktu pengambilan lewat'
         if self.payment_needs_correction:
             return 'Perlu koreksi pembayaran'
         return 'Menunggu verifikasi' if self.payment_reference else 'Menunggu pembayaran'

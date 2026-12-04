@@ -20,6 +20,14 @@ main{margin:16px auto 12px}
 .counter button{flex:0 0 44px;height:44px;font-size:20px;padding:0}.counter input{min-width:0;height:44px}
 .summary{position:static;padding:14px;margin-top:14px;border-radius:18px;box-shadow:0 4px 18px #4226000b}
 .summary .row{padding:0 0 12px;flex-wrap:wrap}
+.options{padding:18px;margin:14px 0}.options h2{margin-bottom:6px}
+.options select{width:100%;min-height:50px;padding:10px;font:600 16px "Segoe UI",sans-serif;color:#522110;background:#fff7ef;border:1px solid #edc59c;border-radius:12px}
+.options small{margin:10px 0 0}.tips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.tips button{min-height:46px;padding:8px;background:#fff;border:1px solid #e6d8cb;color:#6a3921}
+.tips button[aria-pressed=true]{background:#fff0df;border:2px solid #ad470c;color:#873200}
+.options input{margin-top:6px}.summary .pay-total{border-top:1px solid #eee;padding-top:12px;font-size:19px}
+.summary button:disabled{background:#eee;color:#625b55;cursor:default}
+[hidden]{display:none!important}
 </style>
 {% endblock %}
 {% block content %}
@@ -36,6 +44,7 @@ main{margin:16px auto 12px}
 </div>
 {% include 'members/promos.html' %}
 <h2>Smoothies Menu</h2>
+<p class="note" id="closed" {% if has_slots %}hidden{% endif %}>Pemesanan hari ini sudah ditutup. Kembali besok pagi untuk memesan.</p>
 <p class="muted">Ambil di {{ store.member_name }}{% if store.address %} · {{ store.address }}{% endif %}</p>
 <form method="post" id="menu-form" action="{% url 'member_menu' store.pk %}">
 {% csrf_token %}{{ form.non_field_errors }}
@@ -70,20 +79,82 @@ main{margin:16px auto 12px}
 </section>
 {% endfor %}
 </div>
-{% if form.fields %}<div class="summary">
-<div class="row"><span id="cup-count">Belum ada cup dipilih</span><strong id="cart-total" aria-live="polite">Rp 0</strong></div>
+{% if has_menus %}
+<section class="options">
+<h2><label for="id_pickup_time">Ambil jam berapa?</label></h2>
+<p class="muted">Hari ini · {{ store.member_name }}</p>
+<input type="hidden" name="pickup_day" value="{{ pickup_day }}">
+{% if has_slots %}{{ form.pickup_time }}{{ form.pickup_time.errors }}
+<small>Paling cepat 10 menit setelah pesan. Pilih setiap 5 menit sampai 17.30 WIB.</small>
+{% else %}<strong>Jadwal hari ini sudah ditutup.</strong>{% endif %}
+<small>Pesanan di aplikasi hanya bisa diambil hari ini. Mau pesan untuk besok? Kembali ke aplikasi besok pagi.</small>
+</section>
+<section class="options">
+<h2>Tip untuk Blendist</h2>
+<p class="muted">Opsional. Pilih nominal atau isi sendiri.</p>
+<div class="tips" role="group" aria-label="Pilihan tip" hidden>
+<button type="button" data-tip="0">Tanpa tip</button>
+<button type="button" data-tip="2000">Rp2.000</button>
+<button type="button" data-tip="5000">Rp5.000</button>
+<button type="button" data-tip="10000">Rp10.000</button>
+</div>
+<label for="id_tip">Nominal tip (Rp)</label>
+{{ form.tip }}{{ form.tip.errors }}
+</section>
+<div class="summary">
+<div id="amounts" hidden>
+<div class="row"><span id="cup-count"></span><span id="subtotal"></span></div>
+<div class="row"><span>Tip</span><span id="tip-total"></span></div>
+<div class="row pay-total"><strong>Total bayar</strong><strong id="cart-total" aria-live="polite"></strong></div>
+</div>
 {% if not user.is_authenticated %}<p class="muted">Masuk atau daftar untuk membayar. Pilihanmu akan tersimpan.</p>{% endif %}
-<button>Lanjut ke pembayaran</button>
+<button id="pay" {% if not has_slots %}disabled{% endif %}>{% if has_slots %}Lanjut ke pembayaran{% else %}Kembali besok pagi{% endif %}</button>
 </div>{% endif %}
 {% if store %}</form>{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
 if(location.hash === '#history') location.replace("{% url 'member_history' %}");
-{% if store %}
+{% if has_menus %}
   const form = document.getElementById('menu-form');
   const key = 'cups-{{ user.pk|default:"guest" }}-{{ store.pk }}';
-  const inputs = [...form.querySelectorAll('input[type=number]')];
+  const inputs = [...form.querySelectorAll('.counter input')];
+  const tip = form.elements.tip;
+  const tips = form.querySelector('.tips');
+  tips.hidden = false;
+  document.getElementById('amounts').hidden = false;
+  const money = n => new Intl.NumberFormat('id-ID', {style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+  tips.addEventListener('click', e => {
+    if (!e.target.dataset.tip) return;
+    tip.value = e.target.dataset.tip;
+    updateTotal();
+  });
+  tip.addEventListener('focus', () => tip.select());
+  const picker = form.elements.pickup_time;
+  if (picker) {
+    const offset = Date.parse('{{ server_time|escapejs }}') - Date.now();
+    const refreshTimes = () => {
+      const earliest = Date.now() + offset + 600000;
+      let first;
+      for (const option of [...picker.options].slice(1)) {
+        option.disabled = Date.parse('{{ pickup_day }}T' + option.value + ':00+07:00') < earliest;
+        if (!first && !option.disabled) first = option;
+      }
+      if (!first) {
+        picker.disabled = true;
+        document.getElementById('closed').hidden = false;
+        const pay = document.getElementById('pay');
+        pay.disabled = true;
+        pay.textContent = 'Jadwal hari ini ditutup';
+      } else {
+        picker.options[0].text = 'Paling cepat · ' + first.text;
+        picker.setCustomValidity(picker.selectedOptions[0]?.disabled ? 'Jam ini sudah lewat. Pilih jam baru.' : '');
+      }
+    };
+    picker.addEventListener('change', refreshTimes);
+    window.addEventListener('pageshow', refreshTimes);
+    setInterval(refreshTimes, 15000);
+  }
   {% if not form.is_bound %}
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) || '{}');
@@ -109,7 +180,12 @@ if(location.hash === '#history') location.replace("{% url 'member_history' %}");
     const label = document.getElementById('cup-count');
     if (!label) return;
     label.textContent = cups ? cups + ' cup dipilih' : 'Belum ada cup dipilih';
-    document.getElementById('cart-total').textContent = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR', maximumFractionDigits: 0}).format(total);
+    const extra = Number(tip.value) || 0;
+    const valid = tip.validity.valid && Number.isInteger(extra);
+    tips.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', valid && Number(b.dataset.tip) === extra));
+    document.getElementById('subtotal').textContent = money(total);
+    document.getElementById('tip-total').textContent = valid ? money(extra) : 'Periksa tip';
+    document.getElementById('cart-total').textContent = valid ? money(total + extra) : '—';
   }
   form.addEventListener('input', updateTotal);
   updateTotal();

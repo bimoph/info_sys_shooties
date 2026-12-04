@@ -8,6 +8,7 @@ from core.decorators import role_required
 from customers.models import Customer
 from .models import MemberCheckout, PaymentMethod
 from .services import complete_member_checkout
+from .pickup import PickupExpired
 
 
 payment_reviewer_required = role_required(('admin', 'manager'))
@@ -51,6 +52,8 @@ def review(request, checkout_id):
 
     try:
         complete_member_checkout(checkout, reviewer=request.user)
+    except PickupExpired:
+        messages.error(request, 'Jadwal sudah lewat. Hubungi pelanggan untuk menyelesaikan pembayaran secara manual.')
     except (Customer.DoesNotExist, PaymentMethod.DoesNotExist, PaymentMethod.MultipleObjectsReturned):
         messages.error(request, 'Profil pelanggan atau metode QRIS belum siap. Tidak ada order yang dibuat.')
     except IntegrityError:

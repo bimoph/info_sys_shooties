@@ -19,6 +19,7 @@ from sales.models import MemberCheckout, MemberCheckoutItem, PaymentMethod
 from .forms import MemberSignupForm
 from .models import Customer
 from sales.services import complete_member_checkout
+from sales import pickup
 
 
 class MemberLoginView(LoginView):
@@ -118,11 +119,33 @@ def create_checkout(request, store_id, cart=None):
         form.fields[f'menu_{menu.pk}'] = forms.IntegerField(
             required=False, min_value=0, max_value=30, initial=0, label=menu.name,
         )
+    current = pickup.now()
+    day = current.date().isoformat()
+    times = {t.strftime('%H:%M'): t for t in pickup.slots(current)}
+    form.fields['pickup_time'] = forms.ChoiceField(
+        required=False, choices=[('', 'Paling cepat · ' + next(iter(times), '—') + ' WIB')]
+        + [(t, t + ' WIB') for t in times],
+        error_messages={'invalid_choice': 'Jam ini tidak tersedia lagi. Pilih waktu baru.'},
+    )
+    form.fields['tip'] = forms.IntegerField(
+        required=False, min_value=0, max_value=2147483647,
+        widget=forms.NumberInput(attrs={'inputmode': 'numeric', 'placeholder': '0'}),
+        error_messages={'invalid': 'Masukkan rupiah bulat tanpa pemisah.', 'min_value': 'Tip tidak boleh negatif.',
+                        'max_value': 'Nominal tip terlalu besar.'},
+    )
     if request.method == 'POST' and form.is_valid():
         items = [MemberCheckoutItem(smoothie=menu, unit_price=int(menu.price), quantity=form.cleaned_data[f'menu_{menu.pk}'])
                  for menu in menus if form.cleaned_data[f'menu_{menu.pk}']]
         prices = {str(item.smoothie_id): item.unit_price for item in items}
-        if cart and prices != cart['prices']:
+        tip = form.cleaned_data['tip'] or 0
+        total = sum(item.subtotal for item in items) + tip
+        if not times:
+            form.add_error(None, 'Pemesanan hari ini sudah ditutup.')
+        elif data.get('pickup_day', day) != day:
+            form.add_error(None, 'Hari sudah berganti. Konfirmasi ulang waktu pengambilan hari ini.')
+        elif total > 2147483647:
+            form.add_error('tip', 'Total terlalu besar. Kurangi tip atau jumlah cup.')
+        elif cart and prices != cart['prices']:
             form.add_error(None, 'Menu atau harga berubah. Periksa pilihanmu sebelum melanjutkan.')
         elif not PaymentMethod.objects.filter(name__iexact='QRIS', is_active=True).exists():
             form.add_error(None, 'Pembayaran QRIS sedang tidak tersedia.')
@@ -130,7 +153,7 @@ def create_checkout(request, store_id, cart=None):
             form.add_error(None, 'Pilih minimal satu cup.')
         elif not request.user.is_authenticated:
             request.session['smoothie_cart'] = {
-                'store': store_id, 'quantities': form.cleaned_data,
+                'store': store_id, 'quantities': dict(form.cleaned_data, pickup_day=day),
                 'prices': prices, 'id': str(uuid4()),
             }
             return redirect('member_login')
@@ -140,7 +163,8 @@ def create_checkout(request, store_id, cart=None):
             with transaction.atomic():
                 checkout, created = MemberCheckout.objects.get_or_create(
                     pk=cart['id'] if cart else uuid4(), member=request.user,
-                    defaults={'store': store, 'total_price': sum(item.subtotal for item in items)},
+                    defaults={'store': store, 'total_price': total, 'tip': tip,
+                              'pickup_at': times[form.cleaned_data['pickup_time'] or next(iter(times))]},
                 )
                 if created:
                     for item in items:
@@ -150,6 +174,8 @@ def create_checkout(request, store_id, cart=None):
             return redirect('member_checkout', checkout_id=checkout.pk)
     return render(request, 'members/menu.html', {
         'store': store, 'stores': branches(), 'form': form, 'menu_fields': menu_cards(menus, form),
+        'pickup_day': day, 'has_slots': bool(times), 'has_menus': bool(menus),
+        'server_time': current.isoformat(),
     })
 
 
@@ -161,9 +187,13 @@ def checkout_detail(request, checkout_id):
         return JsonResponse({'status': checkout.member_status})
     placeholder = settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER
     payment_error = ''
+    if checkout.pickup_expired and request.method == 'POST':
+        return redirect('member_checkout', checkout_id=checkout.pk)
     if placeholder and request.method == 'POST' and request.POST.get('action') == 'check_payment':
         try:
             complete_member_checkout(checkout, simulated=True)
+        except pickup.PickupExpired:
+            return redirect('member_checkout', checkout_id=checkout.pk)
         except (IntegrityError, Customer.DoesNotExist, PaymentMethod.DoesNotExist, PaymentMethod.MultipleObjectsReturned):
             payment_error = 'Pesanan belum berhasil dibuat. Coba lagi atau hubungi tim outlet.'
         else:

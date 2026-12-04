@@ -6,6 +6,7 @@
 <section class="pickup {% if checkout.order.is_ready %}ready{% endif %}">
 <p class="eyebrow">{% if checkout.is_simulated %}Pembayaran simulasi{% else %}Lunas{% endif %}</p>
 <h1>{{ checkout.member_status }}</h1><h2>#{{ checkout.order_id }}</h2>
+{% if checkout.pickup_at %}<p>Jadwal ambil · {{ checkout.pickup_at|date:"d M, H.i" }} WIB</p>{% endif %}
 <strong>{{ checkout.store.member_name }}</strong>
 <p>{{ checkout.store.address|default:"" }}</p>
 {% if checkout.order.is_served %}Terima kasih sudah menikmati Shooties!{% elif checkout.order.is_ready %}Pesanan siap diambil. Sebutkan nomor ini kepada Blendist.{% else %}Tunggu hingga status berubah menjadi Siap diambil.{% endif %}
@@ -17,9 +18,17 @@
   <p class="eyebrow">Ringkasan pesanan</p>
   {% if not checkout.order_id %}<h1>Ambil di {{ checkout.store.member_name }}</h1>{% endif %}
   {% for item in items %}<div class="row"><span>{{ item.smoothie.name }} × {{ item.quantity }}</span><strong>{{ item.subtotal|rupiah }}</strong></div>{% endfor %}
-  <div class="row checkout-total"><strong>Total</strong><strong>{{ checkout.total_price|rupiah }}</strong></div>
+  {% if checkout.pickup_at and not checkout.order_id %}<p class="note">Ambil {{ checkout.pickup_at|date:"d M, H.i" }} WIB</p>{% endif %}
+  <div class="row"><span>Subtotal smoothie</span><strong>{{ checkout.subtotal|rupiah }}</strong></div>
+  <div class="row"><span>Tip</span><strong>{{ checkout.tip|rupiah }}</strong></div>
+  <div class="row checkout-total"><strong>Total bayar</strong><strong>{{ checkout.total_price|rupiah }}</strong></div>
+  {% if checkout.pickup_at and not checkout.order_id and not checkout.pickup_expired %}<p class="muted">Selesaikan pembayaran segera. Konfirmasi harus masuk sebelum jam pengambilan.</p>{% endif %}
   {% if payment_error %}<p class="note" role="alert">{{ payment_error }}</p>{% endif %}
   {% if checkout.order_id %}
+  {% elif checkout.pickup_expired %}
+    <h2>Waktu pengambilan lewat</h2>
+    <p>Jangan transfer untuk pesanan ini. Kalau sudah bayar, hubungi outlet dengan bukti pembayaran. Kalau belum bayar, pilih jadwal baru di Home.</p>
+    <a class="button" href="{% url 'member_orders' %}">Kembali ke Home</a>
   {% elif placeholder_payment %}
     <h2>Bayar via QRIS</h2>
     <p class="status">Mode demo · Tanpa transfer uang</p>
@@ -51,7 +60,7 @@
     <p>Referensi {{ checkout.payment_reference }} sudah dikirim. Outlet akan menerima pesanan setelah pembayaran dikonfirmasi.</p>
     <p class="muted">Kamu bisa cek status dari halaman ini.</p>
   {% endif %}
-  {% if not checkout.order.is_served %}<small id="sync" aria-live="polite"></small>
+  {% if not checkout.order.is_served and not checkout.pickup_expired %}<small id="sync" aria-live="polite"></small>
   <a class="button secondary" href="{% url 'member_checkout' checkout.pk %}" style="margin-top: 1rem;">{% if checkout.order_id %}Perbarui status{% else %}Cek pembayaran{% endif %}</a>{% endif %}
 </section>
 {% endblock %}
