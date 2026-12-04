@@ -1,12 +1,11 @@
 from calendar import monthrange
-from decimal import Decimal
-from inventory.models import Ingredient
+from .costing import catalog
 from collections import Counter
 from datetime import date
 from statistics import median
 
 from django.core.paginator import Paginator
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -40,16 +39,14 @@ def report(period, branch):
         orders = orders.filter(store=branch)
         entries = entries.filter(store=branch)
     months = [dict(label=label, period=date(year,n,1), sales=0, income=0, cost=0, tips=0,
-                   inflow=0, outflow=0, count=0, cogs=0, gifts=0, pending=0, active=False)
+                   inflow=0, outflow=0, count=0, cogs=0, auto=0, unknown=0, gifts=0, pending=0, active=False)
               for n,label in enumerate(MONTHS,1)]
     daily, methods, costs = Counter(), Counter(), Counter()
-    needs_cost = set()
     groups = orders.order_by().annotate(day=TruncDate('created_at')).values(
         'day','store_id','payment_method__name','member_checkout__passport_id'
     ).annotate(n=Count('pk'), amount=Sum('total_price'), tips=Sum('member_checkout__tip'))
     for row in groups:
         day = row['day']
-        needs_cost.add((day.month, row['store_id']))
         m = months[day.month-1]
         method = row['payment_method__name'] or 'Tidak tercatat'
         gift = method.strip().lower() == 'shooties passport' or row['member_checkout__passport_id']
@@ -65,6 +62,17 @@ def report(period, branch):
             daily[day.day] += sale
             methods['Shooties Passport' if gift else method] += row['n']
 
+    # Aggregate items separately so a multi-menu order never multiplies sales or tips.
+    totals = OrderItem.objects.filter(order__in=orders).order_by().values(
+        'order__created_at__month').annotate(
+        value=Sum(F('unit_cost')*F('quantity')),
+        unknown=Sum('quantity',filter=Q(unit_cost__isnull=True)))
+    for row in totals:
+        m = months[row['order__created_at__month']-1]
+        m['auto'] = m['cost'] = int(row['value'] or 0)
+        m['unknown'] = row['unknown'] or 0
+    if months[month-1]['auto']:
+        costs['HPP otomatis dari Sales'] = months[month-1]['auto']
     records = []
     for entry in entries.order_by('-date','-created_at'):
         booked = entry.date.replace(day=1)
@@ -81,10 +89,9 @@ def report(period, branch):
             if entry.category in Entry.COSTS:
                 m['cost'] += entry.amount
                 if booked == period:
-                    costs[entry.get_category_display()] += entry.amount
+                    costs['COGS manual' if entry.category == 'cogs' else entry.get_category_display()] += entry.amount
             if entry.category == 'cogs':
                 m['cogs'] += entry.amount
-                needs_cost.discard((booked.month, entry.store_id))
             if entry.advanced and not paid:
                 m['pending'] += entry.amount
         if paid and paid.year == year and entry.kind != 'usage':
@@ -97,7 +104,7 @@ def report(period, branch):
         m['revenue'] = m['sales'] + m['income']
         m['profit'] = m['revenue'] - m['cost']
         m['net'] = m['inflow'] - m['outflow']
-        if any(number == m['period'].month for number, _ in needs_cost):
+        if m['unknown']:
             missing.append(m['label'])
     scale = max(abs(m['profit']) for m in months) or 1
     for m in months:
@@ -109,6 +116,8 @@ def report(period, branch):
     menus = OrderItem.objects.filter(order__in=orders.filter(created_at__month=month)).order_by().values(
         'smoothie__name').annotate(cups=Sum('quantity'))
     return dict(months=months, selected=selected, missing=', '.join(missing), records=records,
+        sales_orders=orders.filter(created_at__month=month).select_related('payment_method','store','member_checkout')
+            .prefetch_related('orderitem_set__smoothie').order_by('-created_at','-pk'),
         annual={k:sum(m[k] for m in months) for k in ('profit','revenue','cost')},
         scale=scale, has_data=any(m['active'] for m in months),
         daily=[(i+1,v,round(100*v/peak) if peak else 0) for i,v in enumerate(values)],
@@ -147,6 +156,8 @@ def dashboard(request, page='analytics'):
             return redirect(reverse('finance')+f'?period={entry.date:%Y-%m}&branch={entry.store_id}&saved=1')
         context.update(form=form, categories=Entry.CATEGORIES)
     context.update(report(period,branch))
+    if page == 'analytics':
+        context['sales_orders'] = Paginator(context['sales_orders'],20).get_page(request.GET.get('orders'))
     context['records'] = Paginator(context['records'],30).get_page(request.GET.get('p'))
     return render(request,'founder/'+page+'.html',context)
 
@@ -175,28 +186,7 @@ def hpp(request):
     branch = get_object_or_404(stores,pk=key) if key else request.user.store or stores.first()
     prices, recipes = {}, []
     if branch:
-        latest = {}
-        purchases = Entry.objects.filter(store=branch,category='stock',ingredient__isnull=False,
-            voided_at__isnull=True,purchased_qty__gt=0,date__lte=timezone.localdate())
-        for e in purchases.defer('receipt').order_by('-date','-created_at','-pk').iterator():
-            latest.setdefault(e.ingredient_id,e)
-        for i in Ingredient.objects.filter(Q(store=branch)|Q(store=None)).order_by('name'):
-            e = latest.get(i.pk)
-            rate = Decimal(e.amount)/e.purchased_qty if e and e.purchased_unit == i.unit else None
-            prices[i.pk] = dict(ingredient=i,entry=e,rate=rate)
-        for menu in branch.smoothie_menus.order_by('name').prefetch_related('smoothieingredient_set__ingredient'):
-            lines = []
-            for part in menu.smoothieingredient_set.all():
-                if not part.amount:
-                    continue
-                rate = prices.get(part.ingredient_id,{}).get('rate')
-                qty = Decimal(str(part.amount))
-                cost = rate*qty if rate is not None and qty > 0 else None
-                lines.append(dict(ingredient=part.ingredient,qty=qty,rate=rate,cost=cost))
-            complete = lines and all(line['cost'] is not None for line in lines)
-            total = sum(line['cost'] for line in lines) if complete else None
-            margin = (menu.price-total)*100/menu.price if complete and menu.price > 0 else None
-            recipes.append(dict(menu=menu,lines=lines,total=total,margin=margin))
+        prices, recipes = catalog(branch, timezone.now(), branch.smoothie_menus.order_by('name'))
     return render(request,'founder/hpp.html',dict(page='hpp',stores=stores,branch=branch,
                   prices=prices.values(),recipes=recipes))
 

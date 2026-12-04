@@ -1,4 +1,5 @@
 from django.db import transaction
+from analytics.costing import record_costs
 from django.db.models import F
 from django.utils import timezone
 
@@ -48,6 +49,7 @@ def complete_member_checkout(checkout, *, reviewer=None, simulated=False, redeem
     OrderItem.objects.bulk_create([
         OrderItem(order=order, smoothie=item.smoothie, quantity=item.quantity) for item in items
     ])
+    record_costs(order)
     for item in items:
         deduct_recipe_stock(item.smoothie, item.quantity)
     if redeem:

@@ -5,7 +5,7 @@
 <div class="metrics"><section class="hero">Profit tercatat<b>{{ annual.profit|rupiah }}</b></section>
 <section>Pendapatan<b>{{ annual.revenue|rupiah }}</b></section><section>Biaya<b>{{ annual.cost|rupiah }}</b></section></div>
 <section><h2>Profit per bulan</h2><p>Pendapatan dikurangi biaya tercatat. Pilih bulan untuk melihat rinciannya.</p>
-{% if missing %}<div class="notice">Ada cabang tanpa catatan COGS pada {{ missing }}. Profit masih sementara. <a href="{% url 'finance' %}{% include 'founder/query.html' %}">Buka Finance →</a></div>{% endif %}
+{% if missing %}<div class="notice">HPP per cup belum lengkap pada {{ missing }}. Profit masih sementara. <a href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}">Periksa HPP →</a></div>{% endif %}
 {% if has_data %}
 <div class="row legend"><span>🟠 Laba　<span class="loss">● Rugi</span></span><small>Skala ± {{ scale|rupiah }}</small></div>
 <div class="year">{% for m in months %}
@@ -26,8 +26,25 @@
 <small>Termasuk hari tanpa penjualan hingga akhir periode.</small>{% else %}<p>Belum ada penjualan berbayar.</p>{% endif %}
 <div class="line">Pendapatan lain<strong>{{ selected.income|rupiah }}</strong></div></section>
 <section><h2>Biaya · {{ selected.cost|rupiah }}</h2><p>Bahan terpakai dan biaya operasional</p>{% include 'founder/rank.html' with rows=costs unit="Rp" %}
-<details><summary>Cara menghitung profit</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − bahan terpakai. Catat gaji dan bahan terpakai di Finance. Pembelian stok, modal, pokok pinjaman, dan tip hanya memengaruhi kas. Cup Passport bernilai Rp0. Simulasi dikecualikan.</p></details></section>
+{% if selected.unknown %}<p class="notice">{{ selected.unknown }} cup belum memiliki HPP tersimpan.</p>{% endif %}
+{% if selected.cogs %}<p class="notice">COGS manual ditambahkan ke HPP otomatis. Pastikan biaya yang sama tidak dicatat dua kali.</p>{% endif %}
+<details><summary>Cara menghitung profit</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − HPP tersimpan − COGS manual. Pembelian stok dan tip hanya memengaruhi kas. Passport bernilai Rp0 dengan biaya resep tetap dihitung. Simulasi dikecualikan.</p></details></section>
 <section><h2>Menu favorit</h2><p>Jumlah cup, termasuk hadiah Passport</p>{% include 'founder/rank.html' with rows=menus unit="cup" %}</section>
 <section><h2>Metode pembayaran</h2><p>{{ selected.count }} pesanan · {{ selected.gifts }} hadiah Passport</p>{% include 'founder/rank.html' with rows=methods unit="pesanan" %}</section>
 </div>
+<section id="orders"><h2>Laba kotor per pesanan</h2>
+<p>Penjualan tanpa tip dikurangi HPP resep saat order masuk. Biaya add-on dan operasional belum termasuk.</p>
+{% for o in sales_orders %}
+<details><summary>#{{ o.pk }} · {{ o.created_at|date:"d M" }} · {% with profit=o.gross_profit %}{% if profit != None %}{{ profit|rupiah }}{% else %}HPP belum lengkap{% endif %}{% endwith %}</summary>
+<p>{{ o.store.member_name }} · {{ o.payment_method.name }}</p>
+{% for item in o.orderitem_set.all %}<div class="line"><span>{{ item.smoothie.name }} × {{ item.quantity }}</span><strong>{% if item.unit_cost != None %}HPP {{ item.unit_cost|rupiah }}/cup{% elif item.cost_snapshot %}Resep atau harga belum lengkap saat order{% else %}Order lama tanpa HPP{% endif %}</strong></div>
+{% if item.cost_snapshot and item.cost_snapshot != '[]' %}
+<details><summary>Harga bahan saat pesan</summary>
+{% for line in item.cost_details %}<div class="line"><span>{{ line.name }} · {{ line.qty|floatformat:"-4" }} {{ line.unit }}</span>
+<small>{% if line.rate != None %}{{ line.rate|unit_rupiah }}/{{ line.unit }} · {{ line.date }}{% else %}Harga belum tersedia{% endif %}</small></div>{% endfor %}
+</details>{% endif %}{% endfor %}
+</details>{% empty %}<p>Belum ada pesanan bulan ini.</p>{% endfor %}
+<div class="row">{% if sales_orders.has_previous %}<a href="?period={{ period|date:'Y-m' }}&amp;branch={{ branch.pk|default:'' }}&amp;orders={{ sales_orders.previous_page_number }}#orders">← Sebelumnya</a>{% endif %}
+{% if sales_orders.has_next %}<a href="?period={{ period|date:'Y-m' }}&amp;branch={{ branch.pk|default:'' }}&amp;orders={{ sales_orders.next_page_number }}#orders">Berikutnya →</a>{% endif %}</div>
+</section>
 {% endblock %}

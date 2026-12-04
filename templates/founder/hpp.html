@@ -17,7 +17,7 @@
 <td>{{ p.entry.date|date:"d M Y" }}</td></tr>{% endfor %}</tbody></table>
 {% else %}<p class="notice">Belum ada bahan di cabang ini. <a href="/inventory/">Tambahkan bahan dan resep di Stock →</a></p>{% endif %}
 </section>
-<h2>HPP per menu</h2><p>Estimasi dari resep Stock. Margin kotor dihitung terhadap harga jual. Angka ini tidak mengubah laporan profit.</p>
+<h2>HPP per menu</h2><p>Harga dan resep terkini dipakai saat order masuk Sales. HPP order sebelumnya tetap tersimpan.</p>
 <div class="pair">{% for r in recipes %}
 <section><h2>{{ r.menu.name }}</h2>
 <div class="line">Harga jual<strong>{{ r.menu.price|rupiah }}</strong></div>

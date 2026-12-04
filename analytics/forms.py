@@ -5,6 +5,7 @@ from .models import Entry
 
 
 class EntryForm(forms.ModelForm):
+    supplemental = forms.BooleanField(required=False, label='Biaya ini belum termasuk HPP otomatis Sales')
     price_source = forms.BooleanField(required=False, label='Gunakan pembelian ini untuk harga HPP')
     token = forms.UUIDField(initial=uuid.uuid4, widget=forms.HiddenInput)
     kind = forms.ChoiceField(label='Jenis catatan', choices=[
@@ -16,7 +17,7 @@ class EntryForm(forms.ModelForm):
 
     class Meta:
         model = Entry
-        fields = ['kind','category','store','date','name','amount','price_source','ingredient','purchased_qty','pic','advanced','photo','token']
+        fields = ['kind','category','store','date','name','amount','price_source','ingredient','purchased_qty','supplemental','pic','advanced','photo','token']
         labels = {'category':'Kategori', 'store':'Cabang', 'date':'Tanggal transaksi',
                   'name':'Keterangan', 'pic':'Penanggung jawab', 'advanced':'Ditalangi pribadi, perlu diganti',
                   'ingredient':'Bahan baku', 'purchased_qty':'Jumlah dibeli dalam satuan Stock'}
@@ -43,6 +44,8 @@ class EntryForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if data.get('category') == 'cogs' and not data.get('supplemental'):
+            self.add_error('supplemental','Pastikan biaya ini belum dihitung dari Sales.')
         ingredient = data.get('ingredient')
         if data.get('price_source'):
             if data.get('category') != 'stock':

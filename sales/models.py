@@ -1,4 +1,6 @@
 import uuid
+import json
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -44,6 +46,15 @@ class Order(models.Model):
 
     list_menu = models.ManyToManyField(SmoothieMenu, through='OrderItem')
 
+    @property
+    def gross_profit(self):
+        items = list(self.orderitem_set.all())
+        if not items or any(i.unit_cost is None for i in items):
+            return None
+        gift = (self.payment_method and self.payment_method.name.strip().lower() == 'shooties passport'
+                or getattr(getattr(self, 'member_checkout', None), 'passport_id', None))
+        return (0 if gift else self.total_price) - sum(i.unit_cost*i.quantity for i in items)
+
     def mark_ready(self):
         self.is_ready = True
         self.ready_at = timezone.now()
@@ -55,6 +66,15 @@ class Order(models.Model):
         self.save()
 
 class OrderItem(models.Model):
+    @property
+    def cost_details(self):
+        for line in json.loads(self.cost_snapshot or '[]'):
+            if line['rate'] is not None:
+                line['rate'] = Decimal(line['rate'])
+            yield line
+
+    unit_cost = models.PositiveBigIntegerField(null=True, editable=False)
+    cost_snapshot = models.TextField(null=True, editable=False)
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
     smoothie = models.ForeignKey(SmoothieMenu, on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField(default=1)

@@ -97,3 +97,44 @@ class FounderTests(TestCase):
         self.assertEqual(self.client.get('/hpp/').context['recipes'][0]['total'],1000)
         self.client.force_login(User.objects.create_user(username='manager',role='manager'))
         self.assertEqual(self.client.get('/hpp/').status_code,302)
+
+    def test_order_costs_frozen_across_channels(self):
+        import json
+        from inventory.models import Ingredient, SmoothieMenu, SmoothieIngredient
+        from customers.models import Customer
+        from sales.models import MemberCheckoutItem
+        from sales.services import complete_member_checkout
+        ingredient = Ingredient.objects.create(store=self.store,name='Pisang',unit='gram')
+        menu = SmoothieMenu.objects.create(name='Demo',price=20000)
+        menu.stores.add(self.store)
+        recipe = SmoothieIngredient.objects.create(smoothie=menu,ingredient=ingredient,amount=50)
+        self.admin.store = self.store
+        self.admin.save()
+        def pos():
+            self.client.post(reverse('create_order'),dict(name='Demo',
+                payment_method=PaymentMethod.objects.get(name='QRIS').pk,
+                cart_json=json.dumps([dict(smoothie_id=menu.pk,qty=2)])))
+            return Order.objects.latest('pk')
+        incomplete = pos()
+        self.assertIsNone(incomplete.gross_profit)
+        data = dict(self.data,category='stock',price_source=True,ingredient=ingredient.pk,purchased_qty=500,amount=18900)
+        self.client.post('/finance/',data)
+        first = pos()
+        self.assertEqual(first.gross_profit,40000-3780)
+        self.client.post('/finance/',dict(data,token=uuid.uuid4(),amount=20000))
+        member = User.objects.create_user(username='buyer',role='member')
+        customer = Customer.objects.create(user=member,name='Buyer',phone='080000000123')
+        customer.add_stamps(5)
+        checkout = MemberCheckout.objects.create(member=member,store=self.store,total_price=20000,
+                                                passport=customer.active_passport())
+        MemberCheckoutItem.objects.create(checkout=checkout,smoothie=menu,unit_price=20000,quantity=1)
+        gift = complete_member_checkout(checkout,redeem=True)
+        self.assertEqual(gift.gross_profit,-2000)
+        recipe.amount = 100
+        recipe.save()
+        Entry.objects.update(voided_at=timezone.now())
+        self.assertEqual(first.orderitem_set.get().unit_cost,1890)
+        self.assertEqual(first.gross_profit,36220)
+        stats = report(self.month,self.store)['selected']
+        self.assertEqual((stats['auto'],stats['unknown'],stats['profit']),(5780,2,74220))
+        self.assertContains(self.client.get('/analytics/'),'Rp 36.220')

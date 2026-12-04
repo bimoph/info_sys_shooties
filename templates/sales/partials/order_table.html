@@ -29,6 +29,7 @@
                 {% for item in order.orderitem_set.all %}
                 <li>
                     {{ item.smoothie.name }} × {{ item.quantity }}
+                    {% if user.role == 'admin' %}<small>{% if item.unit_cost != None %}HPP {{ item.unit_cost|rupiah }}/cup{% else %}HPP belum lengkap{% endif %}</small>{% endif %}
                     {% if item.addons.all %}
                     <ul class="addon-list" style="margin:2px 0 0 14px; padding:0; list-style:none;">
                         {% for oa in item.addons.all %}

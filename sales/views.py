@@ -19,6 +19,7 @@ from inventory.models import SmoothieMenu, SmoothieIngredient, StockEntry, AddOn
 from .forms import OrderForm
 from .models import Order, OrderItem, OrderItemAddOn
 from .services import deduct_recipe_stock
+from analytics.costing import record_costs
 
 from customers.utils import find_customer_by_phone, normalize_phone  # import helper
 
@@ -32,7 +33,7 @@ def view_order(request):
 
     # Paid member orders remain on the board until served, including after midnight.
     board_date = Q(created_at__date=today) | Q(member_checkout__isnull=False, is_served=False)
-    board_orders = Order.objects.filter(board_date)
+    board_orders = Order.objects.filter(board_date).select_related('payment_method')
     if request.user.role != 'admin':
         board_orders = board_orders.filter(store=request.user.store)
 
@@ -310,6 +311,7 @@ def create_order(request):
 
             order.total_price = total_price
             order.save()
+            record_costs(order)
             print('ok order masuk')
             return redirect('view_order')
     else:

@@ -32,7 +32,7 @@
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.token }}{{ form.token.errors }}{{ form.non_field_errors }}
 {% for field in form.visible_fields %}
 <div class="field" id="field-{{ field.name }}">
-{% if field.name == 'advanced' or field.name == 'price_source' %}<label>{{ field }} {{ field.label }}</label>
+{% if field.name == 'advanced' or field.name == 'price_source' or field.name == 'supplemental' %}<label>{{ field }} {{ field.label }}</label>
 {% else %}{{ field.label_tag }}{{ field }}{% endif %}
 {% if field.name == 'category' %}<small id="effect" aria-live="polite"></small>{% endif %}
 {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
@@ -44,13 +44,15 @@ const editor=document.getElementById('editor'), fields=editor.querySelector('for
 const categories=JSON.parse(document.getElementById('categories').textContent);
 function effect(){
  const c=fields.category.value;
+ fields.supplemental.disabled=document.getElementById('field-supplemental').hidden=c!=='cogs';
+ fields.supplemental.required=c==='cogs';
  for(const key of ['price_source','ingredient','purchased_qty']){
    const show=c==='stock' && (key==='price_source' || fields.price_source.checked);
    fields[key].disabled=document.getElementById('field-'+key).hidden=!show;
    fields[key].required=show && key!=='price_source';
  }
  document.getElementById('effect').textContent= !c ? 'Pilih kategori untuk melihat dampaknya.' :
- c==='cogs' ? 'Mengurangi profit tanpa mengubah kas. Sertakan bahan untuk cup gratis.' :
+ c==='cogs' ? 'Hanya untuk biaya yang belum tercatat. Sales sudah menghitung resep otomatis, termasuk cup gratis.' :
  c==='income' ? 'Menambah kas dan pendapatan. Penjualan dari Sales sudah dicatat otomatis.' :
  ['salary','rent','power','operation'].includes(c) ? 'Mengurangi profit. Talangan mengurangi kas saat diganti.' :
  'Memengaruhi kas saja. Profit tetap sama.';
