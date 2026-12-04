@@ -27,7 +27,7 @@ def complete_member_checkout(checkout, *, reviewer=None, simulated=False, redeem
     if not claimed.update(verified_at=timezone.now(), verified_by=reviewer):
         return MemberCheckout.objects.get(pk=checkout.pk).order
     checkout.refresh_from_db()
-    if checkout.closed:
+    if checkout.closed or checkout.waiting_qris:
         raise PickupExpired
     if redeem != bool(checkout.passport_id) or (redeem and (reviewer or simulated)):
         raise ValidationError('Metode pembayaran tidak sesuai.')

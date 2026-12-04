@@ -39,6 +39,7 @@ urlpatterns = [
     path('analytics/', include('analytics.urls')),
     path('member/', member_views.home, name='member_orders'),
     path('member/pesanan/', member_views.orders, name='member_history'),
+    path('member/ringkasan/<uuid:draft_id>/', member_views.review_cart, name='member_review'),
     path('member/profil/', member_views.profile, name='member_account'),
     path('member/daftar/', member_views.signup, name='member_signup'),
     path('passport/', views_customers.member_lookup, name='passport_lookup_page'),

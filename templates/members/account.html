@@ -4,7 +4,7 @@
 <section class="account">
   <p class="eyebrow">Tim Shooties</p>
   <h1>{{ title }}</h1>
-  {% if request.session.smoothie_cart %}<p class="note">Pilihanmu tersimpan. Setelah masuk, kamu langsung lanjut ke pembayaran. <a href="{% url 'member_menu' request.session.smoothie_cart.store %}">Ubah menu</a></p>{% endif %}
+  {% if request.session.smoothie_cart %}<p class="note">Pilihanmu tersimpan. Setelah masuk, kamu bisa cek ringkasan sebelum membayar. <a href="{% url 'member_menu' request.session.smoothie_cart.store %}">Ubah menu</a></p>{% endif %}
   {% if not form.phone.field.disabled %}<p>Punya stamp tapi belum punya akun? <a href="{% url 'passport_lookup_page' %}">Daftar lewat Passport</a></p>{% endif %}
   {% if form.phone %}<p class="muted">{% if form.phone.field.disabled %}Passport-mu sudah ditemukan. Buat password untuk mulai memesan dengan akun ini.{% else %}Isi data diri dan buat password untuk mulai memesan.{% endif %}</p>
   {% else %}<p class="muted">Masuk dengan nomor telepon untuk memesan dan melihat Passport-mu.</p>{% endif %}

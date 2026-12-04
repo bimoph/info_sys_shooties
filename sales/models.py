@@ -69,6 +69,7 @@ class OrderItemAddOn(models.Model):
 
 
 class MemberCheckout(models.Model):
+    waiting_qris = models.BooleanField(default=False)
     passport = models.ForeignKey('customers.Passport', null=True, blank=True, on_delete=models.PROTECT)
     payment_deadline = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
@@ -111,9 +112,11 @@ class MemberCheckout(models.Model):
         if self.cancelled_at:
             return 'Pesanan dibatalkan'
         if self.payment_expired:
-            return 'Waktu pembayaran habis'
+            return 'Waktu pembayaran habis · Otomatis dibatalkan'
         if self.pickup_expired:
             return 'Waktu pengambilan lewat'
+        if self.waiting_qris:
+            return 'Menyiapkan QRIS'
         if self.payment_needs_correction:
             return 'Perlu koreksi pembayaran'
         return 'Menunggu verifikasi' if self.payment_reference else 'Menunggu pembayaran'

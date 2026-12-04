@@ -122,11 +122,6 @@ def create_checkout(request, store_id, cart=None):
         form.fields[f'menu_{menu.pk}'] = forms.IntegerField(
             required=False, min_value=0, max_value=30, initial=0, label=menu.name,
         )
-    reward = None
-    if getattr(request.user, 'role', None) == 'member' and hasattr(request.user, 'member_profile'):
-        reward = request.user.member_profile.passports.filter(free_claimed=False).order_by('created_at').first()
-    form.fields['method'] = forms.ChoiceField(required=False, initial='QRIS',
-        choices=[('QRIS','QRIS'), ('Shooties Passport','Shooties Passport')])
     current = pickup.now()
     day = current.date().isoformat()
     times = {t.strftime('%H:%M'): t for t in pickup.slots(current)}
@@ -135,66 +130,105 @@ def create_checkout(request, store_id, cart=None):
         + [(t, t + ' WIB') for t in times],
         error_messages={'invalid_choice': 'Jam ini tidak tersedia lagi. Pilih waktu baru.'},
     )
+    if request.method == 'POST' and form.is_valid():
+        items = [MemberCheckoutItem(smoothie=menu, unit_price=int(menu.price), quantity=form.cleaned_data[f'menu_{menu.pk}'])
+                 for menu in menus if form.cleaned_data[f'menu_{menu.pk}']]
+        prices = {str(item.smoothie_id): item.unit_price for item in items}
+        if not times:
+            form.add_error(None, 'Pemesanan hari ini sudah ditutup.')
+        elif data.get('pickup_day', day) != day:
+            form.add_error(None, 'Hari sudah berganti. Konfirmasi ulang waktu pengambilan hari ini.')
+        elif cart and prices != cart['prices']:
+            form.add_error(None, 'Menu atau harga berubah. Periksa pilihanmu sebelum melanjutkan.')
+        elif not items:
+            form.add_error(None, 'Pilih minimal satu cup.')
+        elif request.user.is_authenticated and (request.user.role != 'member' or not hasattr(request.user, 'member_profile')):
+            form.add_error(None, 'Gunakan akun Tim Shooties yang terhubung ke Passport untuk memesan.')
+        else:
+            draft = {
+                'store': store_id, 'quantities': dict(form.cleaned_data, pickup_day=day),
+                'prices': prices, 'id': str(uuid4()),
+                'time': form.cleaned_data['pickup_time'] or next(iter(times)),
+            }
+            request.session['smoothie_cart'] = draft
+            if not request.user.is_authenticated:
+                return redirect('member_login')
+            return redirect('member_review', draft_id=draft['id'])
+    return render(request, 'members/menu.html', {
+        'store': store, 'stores': branches(), 'form': form, 'menu_fields': menu_cards(menus, form),
+        'pickup_day': day, 'has_slots': bool(times), 'has_menus': bool(menus),
+        'server_time': current.isoformat(),
+        'editing': bool(initial),
+    })
+
+
+@member_required
+@never_cache
+def review_cart(request, draft_id):
+    if MemberCheckout.objects.filter(pk=draft_id, member=request.user).exists():
+        return redirect('member_checkout', checkout_id=draft_id)
+    draft = request.session.get('smoothie_cart')
+    if not draft or draft['id'] != str(draft_id):
+        return render(request, 'members/review.html', {'stale':'Pilihan sudah berubah. Periksa menu lagi.'})
+    store = get_object_or_404(Store, pk=draft['store'])
+    menus = list(store.smoothie_menus.filter(pk__in=draft['prices']).order_by('name'))
+    current = pickup.now()
+    slot = next((t for t in pickup.slots(current) if t.strftime('%H:%M') == draft['time']), None)
+    stale = ''
+    if {str(m.pk): m.price for m in menus} != draft['prices']:
+        stale = 'Menu atau harga berubah. Periksa pilihanmu lagi.'
+    elif not slot or current.date().isoformat() != draft['quantities']['pickup_day']:
+        stale = 'Jadwal tidak tersedia lagi. Pilih waktu baru.'
+    if stale:
+        return render(request, 'members/review.html', {'stale':stale, 'branch':store})
+
+    items = [MemberCheckoutItem(smoothie=m, unit_price=int(m.price),
+             quantity=draft['quantities'][f'menu_{m.pk}']) for m in menus]
+    subtotal = sum(i.subtotal for i in items)
+    cups = sum(i.quantity for i in items)
+    customer = get_object_or_404(Customer, user=request.user)
+    reward = customer.passports.filter(free_claimed=False).order_by('created_at').first()
+    form = forms.Form(request.POST if request.method == 'POST' else None)
+    form.fields['method'] = forms.ChoiceField(choices=[('QRIS','QRIS'), ('Shooties Passport','Shooties Passport')])
     form.fields['tip'] = forms.IntegerField(
         required=False, min_value=0, max_value=2147483647,
         widget=forms.NumberInput(attrs={'inputmode': 'numeric', 'placeholder': '0'}),
         error_messages={'invalid': 'Masukkan rupiah bulat tanpa pemisah.', 'min_value': 'Tip tidak boleh negatif.',
                         'max_value': 'Nominal tip terlalu besar.'},
     )
-    if request.method == 'POST' and form.is_valid():
-        items = [MemberCheckoutItem(smoothie=menu, unit_price=int(menu.price), quantity=form.cleaned_data[f'menu_{menu.pk}'])
-                 for menu in menus if form.cleaned_data[f'menu_{menu.pk}']]
-        prices = {str(item.smoothie_id): item.unit_price for item in items}
-        tip = form.cleaned_data['tip'] or 0
-        method = form.cleaned_data['method'] or 'QRIS'
+    if form.is_bound and form.is_valid():
+        method = form.cleaned_data['method']
         redeem = method == 'Shooties Passport'
-        total = sum(item.subtotal for item in items) + tip
-        if not times:
-            form.add_error(None, 'Pemesanan hari ini sudah ditutup.')
-        elif data.get('pickup_day', day) != day:
-            form.add_error(None, 'Hari sudah berganti. Konfirmasi ulang waktu pengambilan hari ini.')
-        elif total > 2147483647:
-            form.add_error('tip', 'Total terlalu besar. Kurangi tip atau jumlah cup.')
-        elif cart and prices != cart['prices']:
-            form.add_error(None, 'Menu atau harga berubah. Periksa pilihanmu sebelum melanjutkan.')
-        elif not cart and len(request.POST.getlist('method')) > 1:
+        tip = form.cleaned_data['tip'] or 0
+        if len(request.POST.getlist('method')) != 1:
             form.add_error('method', 'Pilih satu metode pembayaran.')
         elif not PaymentMethod.objects.filter(name__iexact=method, is_active=True).exists():
             form.add_error('method', f'{method} sedang tidak tersedia.')
-        elif redeem and (tip or total != 20000 or sum(i.quantity for i in items) != 1):
-            form.add_error('method', 'Passport hanya untuk 1 cup Rp20.000 tanpa tip.')
-        elif redeem and request.user.is_authenticated and not (reward and reward.can_claim):
-            form.add_error('method', 'Kumpulkan 5 stamp untuk memakai Passport atau pilih QRIS.')
-        elif not items:
-            form.add_error(None, 'Pilih minimal satu cup.')
-        elif not request.user.is_authenticated:
-            request.session['smoothie_cart'] = {
-                'store': store_id, 'quantities': dict(form.cleaned_data, pickup_day=day),
-                'prices': prices, 'id': str(uuid4()),
-            }
-            return redirect('member_login')
-        elif request.user.role != 'member' or not hasattr(request.user, 'member_profile'):
-            form.add_error(None, 'Gunakan akun Tim Shooties yang terhubung ke Passport untuk memesan.')
+        elif redeem and (tip or cups != 1 or subtotal != 20000 or not reward or not reward.can_claim):
+            form.add_error('method', 'Perlu 5 stamp dan tepat 1 cup Rp20.000 tanpa tip.')
+        elif subtotal + tip > 2147483647:
+            form.add_error(None, 'Total terlalu besar. Kurangi tip atau jumlah cup.')
         else:
-            with transaction.atomic():
-                checkout, created = MemberCheckout.objects.get_or_create(
-                    pk=cart['id'] if cart else uuid4(), member=request.user,
-                    defaults={'store': store, 'total_price': total, 'tip': tip,
-                              'passport': reward if redeem else None,
-                              'payment_deadline': timezone.now() + timedelta(minutes=5),
-                              'pickup_at': times[form.cleaned_data['pickup_time'] or next(iter(times))]},
-                )
-                if created:
-                    for item in items:
-                        item.checkout = checkout
-                    MemberCheckoutItem.objects.bulk_create(items)
-            request.session.pop('smoothie_cart', None)
-            return redirect('member_checkout', checkout_id=checkout.pk)
-    return render(request, 'members/menu.html', {
-        'store': store, 'stores': branches(), 'form': form, 'menu_fields': menu_cards(menus, form),
-        'pickup_day': day, 'has_slots': bool(times), 'has_menus': bool(menus),
-        'server_time': current.isoformat(),
-        'reward': reward,
+            try:
+                with transaction.atomic():
+                    checkout, created = MemberCheckout.objects.get_or_create(
+                        pk=draft_id, member=request.user,
+                        defaults={'store':store, 'pickup_at':slot, 'total_price':subtotal + tip,
+                                  'tip':tip, 'passport':reward if redeem else None, 'waiting_qris':not redeem})
+                    if created:
+                        for item in items:
+                            item.checkout = checkout
+                        MemberCheckoutItem.objects.bulk_create(items)
+                        if redeem:
+                            complete_member_checkout(checkout, redeem=True)
+            except (ValidationError, IntegrityError, pickup.PickupExpired, PaymentMethod.DoesNotExist, PaymentMethod.MultipleObjectsReturned):
+                form.add_error(None, 'Konfirmasi gagal. Periksa jadwal, metode dan stamp sebelum mencoba lagi.')
+            else:
+                request.session.pop('smoothie_cart', None)
+                return redirect('member_checkout', checkout_id=draft_id)
+    return render(request, 'members/review.html', {
+        'branch':store, 'slot':slot, 'items':items, 'subtotal':subtotal, 'cups':cups,
+        'form':form, 'reward':reward, 'demo':settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER,
     })
 
 
@@ -216,6 +250,14 @@ def checkout_detail(request, checkout_id):
         if not checkout.payment_reference:
             checkout.cancelled_at = timezone.now()
             checkout.save(update_fields=['cancelled_at'])
+        return redirect('member_checkout', checkout_id=checkout.pk)
+    if checkout.waiting_qris and request.method == 'POST':
+        if action == 'qris_ready':
+            checkout.waiting_qris = False
+            checkout.payment_deadline = timezone.now() + timedelta(minutes=5)
+            checkout.save(update_fields=['waiting_qris', 'payment_deadline'])
+        return redirect('member_checkout', checkout_id=checkout.pk)
+    if action == 'qris_ready':
         return redirect('member_checkout', checkout_id=checkout.pk)
     if request.method == 'POST' and ((placeholder and action == 'check_payment') or
                                      (checkout.passport_id and action == 'redeem')):

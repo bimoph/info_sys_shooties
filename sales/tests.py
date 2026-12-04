@@ -13,30 +13,60 @@ from .models import MemberCheckout, Order
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage', MEMBER_PAYMENT_PLACEHOLDER=False)
 class MemberOrderTests(TestCase):
+    def confirm(self, review, data=None):
+        self.assertContains(self.client.get(review.url), 'otomatis dibatalkan')
+        result = self.client.post(review.url, {'method':'QRIS', **(data or {})})
+        if result.status_code == 302:
+            checkout = MemberCheckout.objects.latest('created_at')
+            self.assertIsNone(checkout.payment_deadline)
+            if not checkout.passport_id:
+                self.client.post(result.url, {'action':'qris_ready'})
+        return result
+
+    def place(self, url, data):
+        response = self.client.post(url, data)
+        return self.confirm(response, data) if response.status_code == 302 else response
+
+    def test_review_and_activation(self):
+        self.client.force_login(self.member)
+        url = reverse('member_menu', args=[self.store.pk])
+        draft = self.client.post(url, {f'menu_{self.menu.pk}':1}).url
+        self.assertContains(self.client.get(draft), 'Ubah pesanan')
+        self.assertFalse(MemberCheckout.objects.exists())
+        self.menu.price = 18000
+        self.menu.save()
+        self.assertContains(self.client.post(draft, {'method':'QRIS'}), 'harga berubah')
+        draft = self.client.post(url, {f'menu_{self.menu.pk}':1}).url
+        detail = self.client.post(draft, {'method':'QRIS'}).url
+        self.client.post(detail, {'reference':'EARLY'})
+        checkout = MemberCheckout.objects.get()
+        self.assertIsNone(checkout.payment_deadline)
+        self.assertFalse(checkout.payment_reference)
+        self.client.post(detail, {'action':'qris_ready'})
+        checkout.refresh_from_db()
+        self.client.post(detail, {'action':'qris_ready'})
+        self.assertEqual(checkout.payment_deadline, MemberCheckout.objects.get().payment_deadline)
+
     @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
     def test_passport_payment_once(self):
         self.client.force_login(self.member)
         url = reverse('member_menu', args=[self.store.pk])
         data = {f'menu_{self.menu.pk}':1, 'method':'Shooties Passport'}
-        self.client.post(url, data)
+        self.place(url, data)
         self.menu.price = 20000
         self.menu.save()
-        self.client.post(url, data)
+        self.place(url, data)
         self.customer.add_stamps(5)
         reward = self.customer.active_passport()
         for bad in ({'tip':1}, {f'menu_{self.menu.pk}':2}, {'method':['QRIS','Shooties Passport']}):
-            self.client.post(url, {**data, **bad})
+            self.place(url, {**data, **bad})
         self.assertFalse(MemberCheckout.objects.exists())
-        first = self.client.post(url, data).url
-        second = self.client.post(url, data).url
-        cancelled = self.client.post(url, data).url
-        self.client.post(cancelled, {'action':'cancel'})
-        self.client.post(cancelled, {'action':'redeem'})
-        self.client.post(first, {'action':'check_payment'})
-        self.assertFalse(Order.objects.exists())
-        self.assertContains(self.client.get(first), 'Tukar 5 stamp')
-        for detail in (first, first, second):
-            self.client.post(detail, {'action':'redeem'})
+        draft = self.client.post(url, data)
+        first = self.confirm(draft, data).url
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertNotContains(self.client.get(first), 'id="countdown"')
+        self.assertEqual(self.client.post(draft.url, data).url, first)
+        self.place(url, data)
         reward.refresh_from_db()
         self.assertEqual(reward.claim_order, Order.objects.get())
         self.assertEqual(reward.claim_order.member_checkout.amount_due, 0)
@@ -47,7 +77,7 @@ class MemberOrderTests(TestCase):
     def test_cancel_and_expiry_block_payment(self):
         self.client.force_login(self.member)
         for cancel in (True, False):
-            detail = self.client.post(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}':1}).url
+            detail = self.place(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}':1}).url
             checkout = MemberCheckout.objects.latest('created_at')
             self.assertAlmostEqual((checkout.payment_deadline-checkout.created_at).total_seconds(),300,delta=1)
             self.assertContains(self.client.get(detail), 'id="countdown"')
@@ -77,7 +107,7 @@ class MemberOrderTests(TestCase):
     @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
     def test_tip_and_default_pickup(self):
         self.client.force_login(self.member)
-        self.client.post(reverse('member_menu', args=[self.store.pk]),
+        self.place(reverse('member_menu', args=[self.store.pk]),
                          {f'menu_{self.menu.pk}': 2, 'tip': 3456, 'total_price': 1})
         checkout = MemberCheckout.objects.get()
         self.assertEqual(checkout.pickup_at, self.morning.replace(minute=15))
@@ -93,10 +123,10 @@ class MemberOrderTests(TestCase):
         cart = {f'menu_{self.menu.pk}': 1}
         for invalid in ({'pickup_time':'09:10'}, {'pickup_time':'10:02'}, {'pickup_time':'17:35'},
                         {'pickup_day':'2099-01-01'}, {'tip':'-5'}, {'tip':'1.5'}):
-            self.client.post(url, {**cart, **invalid})
+            self.place(url, {**cart, **invalid})
         self.assertFalse(MemberCheckout.objects.exists())
         self.clock.return_value = self.morning.replace(hour=17, minute=20)
-        self.client.post(url, cart)
+        self.place(url, cart)
         checkout = MemberCheckout.objects.get()
         self.assertEqual(checkout.pickup_at, self.morning.replace(hour=17, minute=30))
         self.clock.return_value = self.morning.replace(hour=17, minute=20, second=1)
@@ -113,7 +143,7 @@ class MemberOrderTests(TestCase):
         response = self.client.post(reverse('member_signup'), {'name':'Demo','phone':'080000000444',
             'password1':'Random-test-pass-743!', 'password2':'Random-test-pass-743!'})
         self.assertContains(response, 'Pilih waktu baru')
-        self.assertContains(response, 'value="5000"')
+        self.assertContains(response, 'value="1"')
         self.assertFalse(MemberCheckout.objects.exists())
 
     @classmethod
@@ -172,7 +202,7 @@ class MemberOrderTests(TestCase):
         for page in ('member_history', 'member_account'):
             self.assertEqual(self.client.get(reverse(page)).status_code, 302)
         self.client.force_login(self.member)
-        self.client.post(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}': 2})
+        self.place(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}': 2})
         history = self.client.get(reverse('member_history'))
         self.assertContains(history, 'Berry Go!')
         self.assertContains(history, '2 cup')
@@ -203,6 +233,7 @@ class MemberOrderTests(TestCase):
         self.member.save()
         self.guest_cart()
         response = self.client.post(reverse('member_login'), {'username': self.customer.phone, 'password': 'Random-test-pass-743!'})
+        response = self.confirm(response)
         checkout = MemberCheckout.objects.get(member=self.member)
         detail = reverse('member_checkout', args=[checkout.pk])
         self.assertRedirects(response, detail)
@@ -213,12 +244,13 @@ class MemberOrderTests(TestCase):
         self.guest_cart()
         response = self.client.post(reverse('member_signup'), {'name':'Demo', 'phone':'080000000444',
             'password1':'Random-test-pass-743!', 'password2':'Random-test-pass-743!'})
+        response = self.confirm(response)
         self.assertRedirects(response, reverse('member_checkout', args=[MemberCheckout.objects.get().pk]))
         self.assertNotIn('smoothie_cart', self.client.session)
 
     def submit_checkout(self, reference='QREF001'):
         self.client.force_login(self.member)
-        response = self.client.post(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}': 2})
+        response = self.place(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}': 2})
         checkout = MemberCheckout.objects.latest('created_at')
         detail = reverse('member_checkout', args=[checkout.pk])
         self.assertRedirects(response, detail)
@@ -299,7 +331,7 @@ class MemberOrderTests(TestCase):
     @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
     def test_placeholder_payment_creates_one_pos_order_and_deducts_stock_once(self):
         self.client.force_login(self.member)
-        self.client.post(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}': 2})
+        self.place(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}': 2})
         checkout = MemberCheckout.objects.get()
         detail = reverse('member_checkout', args=[checkout.pk])
         self.assertContains(self.client.get(detail), 'I already paid')
