@@ -25,6 +25,15 @@ main{margin:16px auto 12px}
 .options small{margin:10px 0 0}.tips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .pickup-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .pickup-pair label{display:block;font-size:14px}.pickup-pair select{display:block;margin-top:5px}
+.pickup-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
+.pickup-heading p{margin:0}
+.pickup-info{flex:0 0 44px;height:44px;padding:0;border-radius:50%;font-size:20px}
+.pickup-rules{width:min(360px,calc(100% - 32px));margin:auto;padding:22px;border:0;border-radius:20px;color:#33251f;box-shadow:0 12px 40px #40200030}
+.pickup-rules::backdrop{background:#30251e73}
+.pickup-rules[open]:not(:modal){position:static;width:100%;box-shadow:none;padding:0}
+.pickup-rules p{margin:14px 0}
+.tip-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;font-size:clamp(17px,4.6vw,19px)}
+.tip-heading em{font-size:13px;font-weight:400;color:#686460}
 .tips button{min-height:46px;padding:8px;background:#fff;border:1px solid #e6d8cb;color:#6a3921}
 .tips button[aria-pressed=true]{background:#fff0df;border:2px solid #ad470c;color:#873200}
 .options input{margin-top:6px}.summary .pay-total{border-top:1px solid #eee;padding-top:12px;font-size:19px}
@@ -83,8 +92,17 @@ main{margin:16px auto 12px}
 </div>
 {% if has_menus %}
 <section class="options">
-<h2 id="pickup-title">Ambil jam berapa?</h2>
-<p class="muted">Hari ini · {{ store.member_name }}</p>
+<div class="pickup-heading">
+  <div><h2 id="pickup-title">Ambil jam berapa?</h2>
+  <p class="muted">Hari ini · {{ store.member_name }}</p></div>
+  <button type="button" class="pickup-info secondary" aria-label="Aturan waktu pengambilan" aria-haspopup="dialog" aria-controls="pickup-rules" hidden>?</button>
+</div>
+<dialog id="pickup-rules" class="pickup-rules" aria-labelledby="rules-title" open>
+  <h2 id="rules-title">Waktu pengambilan</h2>
+  <p>Paling cepat <strong>10 menit setelah pesan</strong>. Pilih setiap 5 menit sampai <strong>17.30 WIB</strong>.</p>
+  <p>Pesanan di aplikasi hanya bisa diambil <strong>hari ini</strong>. Mau pesan untuk besok? Kembali ke aplikasi besok pagi.</p>
+  <button type="button" class="secondary" hidden>Mengerti</button>
+</dialog>
 <input type="hidden" name="pickup_day" value="{{ pickup_day }}">
 {% if has_slots %}
 <label id="single-time">Waktu (WIB){{ form.pickup_time }}</label>
@@ -94,13 +112,11 @@ main{margin:16px auto 12px}
 </div>
 <small id="pickup-feedback" aria-live="polite"></small>
 {{ form.pickup_time.errors }}
-<small>Paling cepat 10 menit setelah pesan. Pilih setiap 5 menit sampai 17.30 WIB.</small>
 {% else %}<strong>Jadwal hari ini sudah ditutup.</strong>{% endif %}
-<small>Pesanan di aplikasi hanya bisa diambil hari ini. Mau pesan untuk besok? Kembali ke aplikasi besok pagi.</small>
 </section>
 <section class="options">
-<h2>Tip untuk Blendist</h2>
-<p class="muted">Opsional. Pilih nominal atau isi sendiri.</p>
+<h2 class="tip-heading">Tip untuk Blendist <em>(Opsional)</em></h2>
+<p class="muted">Ayo bantu Blendist kita survive today's economy</p>
 <div class="tips" role="group" aria-label="Pilihan tip" hidden>
 <button type="button" data-tip="0">Tanpa tip</button>
 <button type="button" data-tip="2000">Rp2.000</button>
@@ -126,6 +142,15 @@ main{margin:16px auto 12px}
 if(location.hash === '#history') location.replace("{% url 'member_history' %}");
 {% if has_menus %}
   const form = document.getElementById('menu-form');
+  const rules = document.getElementById('pickup-rules');
+  if (rules.showModal) {
+    rules.close();
+    const info = form.querySelector('.pickup-info');
+    const dismiss = rules.querySelector('button');
+    info.hidden = dismiss.hidden = false;
+    info.addEventListener('click', () => rules.showModal());
+    dismiss.addEventListener('click', () => rules.close());
+  }
   const key = 'cups-{{ user.pk|default:"guest" }}-{{ store.pk }}';
   const inputs = [...form.querySelectorAll('.counter input')];
   const tip = form.elements.tip;
