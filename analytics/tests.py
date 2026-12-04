@@ -38,8 +38,20 @@ class FounderTests(TestCase):
         for changes in ({'checked':''},{'paid':220000},{'total':1,'paid':1}):
             self.assertEqual(send(**changes).status_code,400)
         self.assertFalse(Bill.objects.exists())
-        self.assertEqual(send().status_code,200)
-        self.assertEqual(send(token=uuid.uuid4()).status_code,409)
+        receipt = BytesIO()
+        Image.new('RGB',(2,2),'red').save(receipt,format='PNG')
+        def unified(**changes):
+            return self.client.post('/finance/nota/',dict(data,**changes,photos=[
+                SimpleUploadedFile('a.png',image.getvalue()),
+                SimpleUploadedFile('b.png',receipt.getvalue())]))
+        proof = [[0,10,10,'Transfer Successful',1]]
+        with patch('analytics.bills.scan',return_value=[proof,[]]):
+            self.assertEqual(unified(action='scan').json()['receipt_index'],1)
+        with patch('analytics.bills.scan',return_value=[proof,proof]):
+            self.assertIsNone(unified(action='scan').json()['receipt_index'])
+        self.assertEqual(unified().status_code,400)
+        self.assertEqual(unified(receipt_index=1).status_code,200)
+        self.assertEqual(unified(receipt_index=1,token=uuid.uuid4()).status_code,409)
         summary=report(self.month,self.store)
         self.assertEqual(len(summary['records']),1)
         self.assertEqual((summary['selected']['outflow'],summary['selected']['cost']),(230000,20000))

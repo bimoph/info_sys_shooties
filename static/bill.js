@@ -5,10 +5,12 @@ const source = byId('source'), draft = byId('draft'), status = byId('status');
 const ingredients = JSON.parse(byId('ingredients').textContent);
 const money = n => 'Rp ' + n.toLocaleString('id-ID',{maximumFractionDigits:4});
 let proof, busy = false;
+let receiptIndex=null, drafts=null, urls=[];
 
 async function send(action, rows) {
   const body = new FormData(form);
   body.set('action',action);
+  if(action==='approve') body.set('receipt_index',receiptIndex);
   if (rows) body.set('lines',JSON.stringify(rows));
   busy = true;
   form.inert = true;
@@ -79,21 +81,57 @@ byId('add').onclick=()=>{add();changed();lines.lastChild.querySelector('.name').
 byId('same').onclick=()=>{fields.date.value=fields.paid_on.value;changed()};
 byId('restart').onclick=()=>{
   if(confirm('Buang draf ini dan pilih ulang foto atau cabang?')){
-    source.hidden=false;draft.hidden=true;fields.advanced.checked=false;
+    source.hidden=false;draft.hidden=byId('assignment').hidden=true;fields.advanced.checked=false;
+    urls.forEach(url=>URL.revokeObjectURL(url));
   }
 };
-for(const button of form.querySelectorAll('[data-view]')) button.onclick=()=>{
-  const dialog=byId('viewer'),url=URL.createObjectURL(fields[button.dataset.view].files[0]);
-  dialog.querySelector('img').src=url;
-  dialog.onclose=()=>URL.revokeObjectURL(url);
+function view(index){
+  const dialog=byId('viewer');
+  dialog.querySelector('img').src=urls[index];
   dialog.showModal();
+}
+for(const button of form.querySelectorAll('[data-view]')) button.onclick=()=>
+  view(button.dataset.view==='receipt'?receiptIndex:1-receiptIndex);
+byId('swap').onclick=()=>{
+  if(!drafts || confirm('Tukar foto dan isi ulang draf? Koreksi sebelumnya akan diganti.'))
+    assign(1-receiptIndex,!drafts);
 };
 async function start(auto) {
-  if(busy || !fields.branch.reportValidity() || !fields.receipt.reportValidity())return;
-  proof=!!fields.proof.files.length;
+  if(busy || !fields.branch.reportValidity() || !fields.photos.reportValidity())return;
+  const files=[...fields.photos.files];
+  if(files.length>2 || files.some(f=>f.size>3*1024*1024)){
+    status.textContent='Pilih maksimal dua foto, masing-masing maksimal 3 MB.';
+    return;
+  }
+  proof=files.length===2;
   try {
     status.textContent=auto?'Membaca foto di server Shooties…':'';
-    const data=auto ? await send('scan') : {};
+    const result=auto ? await send('scan') : {receipt_index:proof?null:0};
+    drafts=result.drafts;
+    urls=files.map(file=>URL.createObjectURL(file));
+    byId('branch-title').textContent=fields.branch.selectedOptions[0].text;
+    source.hidden=true;byId('assignment').hidden=false;status.textContent='';
+    assign(result.receipt_index);
+  }catch(e){status.textContent=e.message}
+}
+function assign(index,preserve=false){
+    receiptIndex=index;
+    const undecided=index===null;
+    byId('assignment-help').textContent=undecided ?
+      (proof?'Ketuk foto nota belanja. Foto lainnya akan menjadi bukti bayar.':'Foto ini terlihat seperti bukti bayar. Ganti foto atau konfirmasi jika ini nota.') :
+      'Periksa label foto. Ketuk untuk memperbesar.';
+    byId('swap').hidden=!proof || undecided;
+    byId('photo-list').replaceChildren();
+    urls.forEach((url,i)=>{
+      const button=document.createElement('button'), img=new Image();
+      img.src=url;img.alt='Foto '+(i+1);button.type='button';
+      button.append(img,undecided?'Pilih sebagai nota':i===index?'Nota belanja':'Bukti bayar');
+      button.onclick=()=>undecided?assign(i):view(i);
+      byId('photo-list').append(button);
+    });
+    if(undecided)return;
+    if(preserve){changed();return}
+    const auto=!!drafts, data=auto?drafts[index]:{};
     for(const k of ['date','name','total','paid','paid_on']) fields[k].value=data[k]||'';
     for(const k of ['paid','paid_on']){
       fields[k].required=proof;
@@ -112,7 +150,6 @@ async function start(auto) {
     (data.lines?.length?data.lines:[{}]).forEach(add);
     source.hidden=true;draft.hidden=false;status.textContent='';
     changed();
-  }catch(e){status.textContent=e.message}
 }
 byId('scan').onclick=()=>start(true);
 byId('manual').onclick=()=>start(false);

@@ -42,6 +42,30 @@ def grouped(rows):
         yield sorted(group)
 
 
+def document_kind(rows):
+    text = re.sub('[^a-z0-9]', '', ' '.join(row[3] for row in rows).lower())
+    payment = any(k in text for k in (
+        'transfersuccessful','transferberhasil','beneficiaryaccount','transferamount',
+        'rincianpembayaran','pembayaranberhasil','transaksiberhasil','buktitransfer'))
+    shopping = any(k in text for k in ('subtotalproduk','subtotalpengiriman','totalbelanja'))
+    if payment and shopping:
+        return 'mixed'
+    if payment:
+        return 'proof'
+    if shopping or len({key(row[3]) for row in rows} & ALIASES.keys()) >= 2:
+        return 'receipt'
+    return 'unknown'
+
+
+def classify(documents):
+    kinds = [document_kind(rows) for rows in documents]
+    if len(kinds)==1:
+        return None if kinds[0] in ('proof','mixed') else 0
+    if 'mixed' in kinds or kinds[0]==kinds[1]:
+        return None
+    return 1-kinds.index('proof') if 'proof' in kinds else kinds.index('receipt')
+
+
 def parse(rows,proof,ingredients):
     warnings = []
     paid = next((money(t) for _,_,_,t,_ in proof if re.match(r'^(IDR|-?Rp)',t,re.I) and money(t)),None)

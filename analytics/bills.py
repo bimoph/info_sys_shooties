@@ -21,7 +21,7 @@ from inventory.models import Ingredient
 from core.models import Store
 from .founder import founder
 from .models import Bill, Entry
-from .receipt_parser import parse
+from .receipt_parser import classify, parse
 
 
 def image(file):
@@ -65,16 +65,34 @@ def upload(request):
     try:
         branch = get_object_or_404(Store,pk=int(data['branch']))
         ingredients = Ingredient.objects.filter(Q(store=branch)|Q(store=None)).in_bulk()
-        receipt, mime = image(request.FILES.get('receipt'))
-        proof, proof_type = image(request.FILES['proof']) if 'proof' in request.FILES else (None,'')
+        unified = 'photos' in request.FILES
+        files = request.FILES.getlist('photos') if unified else [request.FILES.get('receipt')]
+        if not unified and 'proof' in request.FILES:
+            files.append(request.FILES['proof'])
+        if len(files) > 2:
+            raise ValueError('Pilih maksimal dua foto.')
+        images = [image(file) for file in files]
+        if unified and len(images)==2 and images[0][0]==images[1][0]:
+            raise ValueError('Kedua foto identik. Pilih nota dan bukti yang berbeda.')
         if data.get('action')=='scan':
             try:
-                rows = scan([receipt,proof])
+                rows = scan([content for content,mime in images])
+                if len(rows)!=len(images):
+                    raise ValueError()
             except (subprocess.SubprocessError,OSError,ValueError,IndexError):
                 return JsonResponse({'error':'OCR belum tersedia atau foto gagal dibaca. Coba lagi atau isi manual.'},status=503)
-            return JsonResponse(parse(rows[0],rows[1] if proof else [],ingredients.values()))
+            if not unified:
+                return JsonResponse(parse(rows[0],rows[1] if len(rows)==2 else [],ingredients.values()))
+            drafts = [parse(doc,rows[1-i] if len(rows)==2 else [],ingredients.values())
+                      for i,doc in enumerate(rows)]
+            return JsonResponse({'receipt_index':classify(rows),'drafts':drafts})
         if data.get('action')!='approve' or data.get('checked')!='on':
             raise ValueError('Periksa dan setujui nota sebelum menyimpan.')
+        index = int(data.get('receipt_index',-1)) if unified else 0
+        if not 0 <= index < len(images):
+            raise ValueError('Tentukan foto nota sebelum menyimpan.')
+        receipt,mime = images[index]
+        proof,proof_type = images[1-index] if len(images)==2 else (None,'')
         total = positive(data['total'])
         if proof and positive(data['paid']) != total:
             raise ValueError('Total nota dan bukti bayar belum cocok.')

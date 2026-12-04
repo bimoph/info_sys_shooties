@@ -9,6 +9,9 @@
 #bill [hidden]{display:none!important}
 #bill fieldset{border:none;padding:0;margin:0;min-width:0}
 #bill .paper{background:#fff6eb;padding:12px;border-radius:12px}
+#photo-list{display:flex;gap:10px;margin:12px 0}
+#photo-list button{flex:1;min-width:0;flex-direction:column;gap:6px;padding:8px;font-size:14px}
+#photo-list img{width:100%;height:110px;object-fit:contain;background:white;border-radius:8px}
 #bill button:not(.accent){color:#993700;background:#fff4e8}
 #bill button:disabled{color:#625955;background:#eee;cursor:wait}
 #bill .review-bar{position:sticky;top:calc(68px + env(safe-area-inset-top,0px));background:#fafaf8;z-index:2;padding:6px 0;display:flex;gap:8px}
@@ -28,16 +31,19 @@
 <fieldset id="source"><section>
 <label>Cabang<select name="branch" required><option value="">Pilih cabang</option>
 {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:'s' == selected %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
-<div class="fields">
-<label class="paper">Foto nota belanja<input name="receipt" type="file" accept="image/jpeg,image/png,image/webp" required></label>
-<label class="paper">Bukti pembayaran (opsional)<input name="proof" type="file" accept="image/jpeg,image/png,image/webp"></label>
-</div><p>Maksimal 3 MB per foto. Pilih gambar yang menampilkan semua barang dan total.</p>
+<label class="paper">Nota belanja & bukti bayar<input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
+<p>Pilih dua foto sekaligus, urutannya bebas. Untuk tunai, cukup nota. Maksimal 3 MB per foto.</p>
 <button type="button" class="accent" id="scan">Baca & isi otomatis</button>
 <button type="button" id="manual">Isi sendiri</button>
 </section></fieldset>
 <p id="status" role="status"></p>
-<div id="draft" hidden>
+<section id="assignment" hidden>
 <div class="row"><h2 id="branch-title"></h2><button type="button" id="restart">Ganti foto / cabang</button></div>
+<p id="assignment-help" aria-live="polite"></p>
+<div id="photo-list"></div>
+<button id="swap" type="button">⇄ Tukar nota dan bukti</button>
+</section>
+<div id="draft" hidden>
 <div class="review-bar"><button type="button" data-view="receipt">Lihat nota</button><button type="button" data-view="proof">Lihat bukti bayar</button></div>
 <section><h2>Periksa transaksi</h2><div id="warnings"></div>
 <div class="fields">
@@ -70,5 +76,5 @@
 </div><p class="rate"></p><button type="button" class="suggest" hidden></button></section>
 </template>
 {{ ingredients|json_script:'ingredients' }}
-<script src="{% static 'bill.js' %}" defer></script>
+<script src="{% static 'bill.js' %}?v=2" defer></script>
 {% endblock %}
