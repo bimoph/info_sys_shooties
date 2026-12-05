@@ -14,6 +14,20 @@ from .founder import report
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
 class FounderTests(TestCase):
+    def test_bery_amounts(self):
+        from .receipt_parser import bery_amounts
+        for total,paid,amounts,expected in [
+            (538,538000,[518,20],[518000,20000]),
+            (538000,538000,[518000,20],[518000,20000]),
+            (538,538000,[518000,20000],[518000,20000]),
+            (538,539000,[518,20],[518,20]),
+            (538,None,[518,20],[518,20]),
+        ]:
+            rows = [dict(amount=a,qty=13) for a in amounts]
+            self.assertEqual(bery_amounts(total,paid,rows,[]),538000 if paid==538000 else total)
+            self.assertEqual([r['amount'] for r in rows],expected)
+            self.assertEqual(rows[0]['qty'],13)
+
     def test_mixed_bill(self):
         import json
         from inventory.models import Ingredient
@@ -32,7 +46,11 @@ class FounderTests(TestCase):
         self.assertContains(self.client.get('/finance/nota/'),'Baca & isi otomatis')
         with patch('analytics.bills.scan',return_value=[[[0,10,10,'7 Bery',1],[90,10,10,'210',1],
                 [0,30,10,'Ongkir',1],[90,30,10,'20',1],[90,50,10,'230',1]],[[0,0,10,'IDR230,000.00',1]]]):
-            draft = send(action='scan').json()
+            self.assertEqual(send(action='scan').json()['total'],230)
+            draft = send(action='scan',supplier='bery').json()
+            self.assertEqual(draft['total'],230000)
+            self.assertEqual(draft['lines'][0]['ingredient'],i.pk)
+            self.assertEqual(draft['lines'][1]['amount'],20000)
             self.assertEqual(draft['lines'][0]['qty'],'7000')
             self.assertEqual(draft['lines'][1]['category'],'delivery')
         for changes in ({'checked':''},{'paid':220000},{'total':1,'paid':1}):

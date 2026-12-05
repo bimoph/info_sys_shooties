@@ -173,6 +173,8 @@ Pendaftaran dari tombol **Daftar Tim Shooties** pada profil Passport memakai tau
 
 ### D11. Scan nota belanja
 
+- **Nota buah Mas Bery** — Centang sebelum scan lokal atau OpenAI. Total singkat dikali 1.000 jika cocok dengan bukti bayar. Nominal baris dikonversi bila jumlah akhirnya cocok. Berat tidak ikut dikali oleh aturan uang. Berry/Bery merujuk ke Stroberi. Cek bahan dan berat untuk HPP. Penerimaan stok fisik tetap dicatat terpisah.
+
 - **Success Criteria** — Founder mengubah hasil baca foto menjadi satu transaksi dengan banyak bahan dan kategori.
 - **Flow & Access** — Finance → Scan nota → pilih cabang → unggah nota dan bukti bayar sekaligus dalam urutan bebas (nota saja juga boleh) → Baca & isi otomatis. Sistem mengenali jenis foto dari teks. Jika ambigu, pilih foto nota. Periksa label kedua foto, tukar bila terbalik, lalu cek tanggal, berat dan nominal → Setujui & simpan. Menukar foto mengisi ulang draf. Refresh membuang draf. Jika OCR gagal, pilih Isi sendiri.
 - **Business Rule** — Jumlah semua baris harus sama dengan total nota dan nominal bukti jika dilampirkan. Berry dipadankan dengan stroberi. Berat kg dikonversi ke gram untuk bahan dengan satuan gram. Tanggal belanja menentukan acuan harga, tanggal bayar menentukan kas keluar. Tanpa bukti, tanggal bayar mengikuti tanggal belanja. Talangan mengurangi kas saat diganti. Ongkir masuk biaya terpisah. Pembatalan dan penggantian talangan berlaku untuk seluruh nota.

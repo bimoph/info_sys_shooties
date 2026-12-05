@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from decouple import RepositoryEnv
+from .receipt_parser import bery_amounts, key as ingredient_key
 
 
 def api_key():
@@ -45,14 +46,16 @@ multiply pack size by count). If unmatched include original quantity and unit in
 """
 
 
-def read(images, ingredients, key):
+def read(images, ingredients, key, bery=False):
     catalog = [(i.pk,i.name,i.unit) for i in ingredients.values()]
     content = [dict(type='input_text', text='Catalog (id,name,unit): '+json.dumps(catalog))]
     for raw, mime in images:
         content.append(dict(type='input_image',detail='high',
                             image_url='data:'+mime+';base64,'+base64.b64encode(raw).decode()))
     payload = dict(model='gpt-5.4-mini', store=False, max_output_tokens=4000,
-                   reasoning=dict(effort='low'), instructions=PROMPT,
+                   reasoning=dict(effort='low'), instructions=PROMPT +
+                   ' Preserve bare amounts literally (538 means 538). Never infer omitted zeros. '
+                   + ('Mas Bery fruit receipt. Server handles thousands.' if bery else ''),
                    input=[dict(role='user',content=content)],
                    text=dict(format=dict(type='json_schema',name='bills',strict=True,
                           schema=obj(documents=dict(type='array',items=doc)))))
@@ -75,9 +78,19 @@ def read(images, ingredients, key):
     drafts = []
     for n,d in enumerate(docs):
         proof = docs[1-n] if len(docs)==2 else {}
+        warnings = notes.copy()
+        if bery:
+            d = dict(d, total=bery_amounts(d['total'],proof.get('total'),d['lines'],warnings))
         for row in d['lines']:
+            fruit = ingredient_key(row['name'])
+            if bery and row['category']=='stock' and fruit in ('pisang','stroberi','mangga'):
+                matches = [i for i in ingredients.values() if ingredient_key(i.name)==fruit]
+                target = matches[0].pk if len(matches)==1 else None
+                if row['ingredient'] != target:
+                    row.update(ingredient=target,qty=None)
+                    warnings.append('Periksa bahan dan isi berat '+fruit+'.')
             if row['category']!='stock' or row['ingredient'] not in ingredients:
                 row.update(ingredient=None,qty=None)
         drafts.append(dict(name=d['name'],date=d['date'],total=d['total'],lines=d['lines'],
-                           paid=proof.get('total'),paid_on=proof.get('date'),warnings=notes))
+                           paid=proof.get('total'),paid_on=proof.get('date'),warnings=warnings))
     return dict(receipt_index=index,drafts=drafts)

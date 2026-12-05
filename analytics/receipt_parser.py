@@ -66,7 +66,27 @@ def classify(documents):
     return 1-kinds.index('proof') if 'proof' in kinds else kinds.index('receipt')
 
 
-def parse(rows,proof,ingredients):
+def bery_amounts(total, paid, lines, warnings):
+    """Only expand shorthand when the independent proof corroborates it."""
+    if not paid or not total or total <= 0 or paid not in (total, total*1000):
+        warnings.append('Ribuan Mas Bery belum bisa diverifikasi. Cek total nota dan bukti bayar.')
+        return total
+    amounts = [row['amount'] for row in lines]
+    changed = paid != total
+    if amounts and all(a and a > 0 for a in amounts) and sum(amounts) != paid:
+        expanded = [a*1000 if a <= paid//1000 else a for a in amounts]
+        if sum(expanded) == paid:
+            for row, amount in zip(lines, expanded):
+                row['amount'] = amount
+            changed = True
+        else:
+            warnings.append('Rincian belum cocok dengan transfer. Cek setiap nominal dalam rupiah.')
+    if changed:
+        warnings.append('Mas Bery · Nominal singkat dikonversi dari ribuan berdasarkan bukti bayar. Cek rincian.')
+    return paid
+
+
+def parse(rows,proof,ingredients,bery=False):
     warnings = []
     paid = next((money(t) for _,_,_,t,_ in proof if re.match(r'^(IDR|-?Rp)',t,re.I) and money(t)),None)
     if proof and not paid:
@@ -126,11 +146,8 @@ def parse(rows,proof,ingredients):
             total = standalone[-1]
         if total and total < 1000 and not paid:
             warnings.append('Cek apakah angka ditulis dalam ribuan. Isi nominal penuh dalam rupiah.')
-        if total and paid == total*1000 and all(l['amount'] <= total for l in lines):
-            total *= 1000
-            for l in lines:
-                l['amount'] *= 1000
-            warnings.append('Angka nota dibaca dalam ribuan berdasarkan bukti pembayaran.')
+        if bery:
+            total = bery_amounts(total,paid,lines,warnings)
         doubtful = [l for l in lines if l['confidence'] < .93]
         if total and paid==total and len(doubtful)==1 and len(lines)>1:
             candidate = doubtful[0]

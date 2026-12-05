@@ -33,6 +33,8 @@
 {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:'s' == selected %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
 <label class="paper">Nota belanja & bukti bayar<input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
 <p>Pilih dua foto sekaligus, urutannya bebas. Untuk tunai, cukup nota. Maksimal 3 MB per foto.</p>
+<label><input type="checkbox" name="supplier" value="bery"> Nota buah Mas Bery</label>
+<p>Centang untuk membaca 538 sebagai Rp538.000 jika cocok dengan bukti bayar.</p>
 <label>Pembaca nota<select name="reader">
 <option value="local">OCR lokal · Gratis</option>
 <option value="openai">OpenAI · Pakai kredit API</option>
@@ -62,7 +64,7 @@
 <button type="button" id="same">Tanggal belanja sama dengan pembayaran</button>
 <label><input type="checkbox" name="advanced"> Ditalangi pribadi, perlu diganti</label>
 </section>
-<h2>Rincian belanja</h2><p>Nominal per baris sudah termasuk diskon. Pilih bahan Stock untuk memperbarui HPP.</p>
+<h2>Rincian belanja</h2><p>Cek nominal setelah diskon. Pilih bahan dan isi berat untuk HPP. Jumlah stok fisik dicatat terpisah di Stock.</p>
 <div id="lines"></div><button id="add" type="button">+ Tambah baris</button>
 <section><div class="row"><h2>Total baris</h2><strong id="sum"></strong></div>
 <p id="difference" aria-live="polite"></p>

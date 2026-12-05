@@ -78,12 +78,13 @@ def upload(request):
         if unified and len(images)==2 and images[0][0]==images[1][0]:
             raise ValueError('Kedua foto identik. Pilih nota dan bukti yang berbeda.')
         if data.get('action')=='scan':
+            bery = data.get('supplier') == 'bery'
             if unified and data.get('reader')=='openai':
                 try:
                     key = vision.api_key()
                     if not key:
                         return JsonResponse({'error':'Atur OPENAI_API_KEY di server atau pilih OCR lokal.'},status=503)
-                    return JsonResponse(vision.read(images,ingredients,key))
+                    return JsonResponse(vision.read(images,ingredients,key,bery))
                 except HTTPError as exc:
                     return JsonResponse({'error':f'OpenAI menolak permintaan ({exc.code}). Periksa akses dan kuota API.'},status=502)
                 except (OSError, HTTPException, ValueError, KeyError, TypeError):
@@ -95,8 +96,8 @@ def upload(request):
             except (subprocess.SubprocessError,OSError,ValueError,IndexError):
                 return JsonResponse({'error':'OCR belum tersedia atau foto gagal dibaca. Coba lagi atau isi manual.'},status=503)
             if not unified:
-                return JsonResponse(parse(rows[0],rows[1] if len(rows)==2 else [],ingredients.values()))
-            drafts = [parse(doc,rows[1-i] if len(rows)==2 else [],ingredients.values())
+                return JsonResponse(parse(rows[0],rows[1] if len(rows)==2 else [],ingredients.values(),bery))
+            drafts = [parse(doc,rows[1-i] if len(rows)==2 else [],ingredients.values(),bery)
                       for i,doc in enumerate(rows)]
             return JsonResponse({'receipt_index':classify(rows),'drafts':drafts})
         if data.get('action')!='approve' or data.get('checked')!='on':
