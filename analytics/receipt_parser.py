@@ -68,11 +68,15 @@ def classify(documents):
 
 def bery_amounts(total, paid, lines, warnings):
     """Only expand shorthand when the independent proof corroborates it."""
-    if not paid or not total or total <= 0 or paid not in (total, total*1000):
+    if not paid or (total is not None and (total <= 0 or paid not in (total, total*1000))):
         warnings.append('Ribuan Mas Bery belum bisa diverifikasi. Cek total nota dan bukti bayar.')
         return total
     amounts = [row['amount'] for row in lines]
-    changed = paid != total
+    changed = total is not None and paid != total
+    if total is None:
+        warnings.append('Total nota tidak terbaca. Periksa jumlah baris dengan bukti bayar.')
+        if not amounts or not all(a and a > 0 for a in amounts):
+            return None
     if amounts and all(a and a > 0 for a in amounts) and sum(amounts) != paid:
         expanded = [a*1000 if a <= paid//1000 else a for a in amounts]
         if sum(expanded) == paid:
@@ -81,6 +85,8 @@ def bery_amounts(total, paid, lines, warnings):
             changed = True
         else:
             warnings.append('Rincian belum cocok dengan transfer. Cek setiap nominal dalam rupiah.')
+            if total is None:
+                return None
     if changed:
         warnings.append('Mas Bery · Nominal singkat dikonversi dari ribuan berdasarkan bukti bayar. Cek rincian.')
     return paid
@@ -137,8 +143,8 @@ def parse(rows,proof,ingredients,bery=False):
                 continue
             name = key(label)
             weight = re.search(r'(\d+(?:[.,]\d+)?)\s*(kg|gram|ml|liter|pcs)\b',label,re.I)
-            number = re.match(r'^\s*(\d+)\b',label) if name in ('pisang','stroberi','mangga') else None
-            qty = Decimal(weight[1].replace(',','.')) if weight else int(number[1]) if number else None
+            number = re.match(r'^\s*(\d+(?:[.,]\d+)?)\b',label) if name in ('pisang','stroberi','mangga') else None
+            qty = Decimal((weight or number)[1].replace(',','.')) if weight or number else None
             add(name.capitalize(),amount,qty,weight[2].lower() if weight else 'kg',group[-1][4])
             if number and not weight:
                 warnings.append('Jumlah buah tanpa satuan diasumsikan kg. Cek berat sebelum menyimpan.')

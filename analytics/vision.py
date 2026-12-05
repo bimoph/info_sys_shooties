@@ -28,7 +28,7 @@ string = dict(type='string')
 integer = dict(type=['integer', 'null'])
 line = obj(name=string, category=dict(type='string', enum=['stock','delivery','operation','']),
            ingredient=integer, qty=dict(type=['number','null']),
-           weight_kg=dict(type=['number','null']), amount=integer)
+           weight_kg=dict(type=['number','null']), loose_fruit_kg=dict(type=['number','null']), amount=integer)
 doc = obj(kind=dict(type='string', enum=['receipt','proof','unknown']), name=string,
           date=string, total=integer, lines=dict(type='array',items=line),
           warnings=dict(type='array',items=string))
@@ -47,6 +47,11 @@ fruit bills from Mas Bery is kg. Return weight_kg independently of catalog match
 as total purchased mass in kg per line (10 packs x 500 g = 5 kg). Never infer mass
 from price, volume or count alone. Use null for unknown mass. qty is TOTAL in catalog unit (kg to gram x1000,
 multiply pack size by count). If unmatched include original quantity and unit in warning.
+Only for Mas Bery: transcribe the leftmost number on a loose fruit row as loose_fruit_kg
+when units are omitted or kg. It is weight, not line numbering. Example "13 - pisang 234"
+means loose_fruit_kg=13, amount=234. Decimal commas are fractions. For other units,
+unclear digits or other suppliers return null for loose_fruit_kg. Include ongkir as
+delivery. Never include the intermediate subtotal as an item. Read the last grand total.
 """
 
 
@@ -87,7 +92,15 @@ def read(images, ingredients, key, bery=False):
             d = dict(d, total=bery_amounts(d['total'],proof.get('total'),d['lines'],warnings))
         for row in d['lines']:
             fruit = ingredient_key(row['name'])
-            if bery and row['category']=='stock' and fruit in ('pisang','stroberi','mangga'):
+            if bery and fruit in ('pisang','stroberi','mangga'):
+                row['category'] = 'stock'
+                loose = row.get('loose_fruit_kg')
+                if loose and loose > 0:
+                    if row.get('weight_kg') and row['weight_kg'] != loose:
+                        warnings.append('Periksa berat '+fruit+'. Dua pembacaan berbeda.')
+                        row['weight_kg'] = None
+                    else:
+                        row['weight_kg'] = loose
                 matches = [i for i in ingredients.values() if ingredient_key(i.name)==fruit]
                 target = matches[0].pk if len(matches)==1 else None
                 if row['ingredient'] != target:

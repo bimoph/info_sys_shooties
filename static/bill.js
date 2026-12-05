@@ -6,6 +6,49 @@ const ingredients = JSON.parse(byId('ingredients').textContent);
 const money = n => 'Rp ' + n.toLocaleString('id-ID',{maximumFractionDigits:4});
 let proof, busy = false;
 let receiptIndex=null, drafts=null, urls=[];
+const feedback=byId('feedback'), progress=byId('progress');
+function notify(message,state=''){
+  feedback.hidden=false;
+  feedback.className=state;
+  status.textContent=message;
+  progress.hidden=!!state;
+}
+function scanPhotos(body){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST',location.href);
+    xhr.responseType='json';
+    xhr.timeout=120000;
+    xhr.upload.onprogress=e=>{
+      if(e.lengthComputable)progress.value=100*e.loaded/e.total;
+    };
+    xhr.upload.onload=()=>{
+      progress.removeAttribute('value');
+      notify('✓ Foto terkirim · Sedang membaca barang, berat dan nominal…');
+    };
+    xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(new Error('Koneksi terputus atau waktu habis. Foto tetap dipilih.'));
+    xhr.onload=()=>xhr.status===200 && xhr.response?.drafts ?
+      resolve(xhr.response):reject(new Error(xhr.response?.error||'Scan gagal. Periksa sesi login atau isi sendiri.'));
+    xhr.send(body);
+  });
+}
+
+let autoTitle=false;
+function titleFromRows(){
+  if(!autoTitle)return;
+  const items=[...lines.children].filter(c=>c.querySelector('.category').value!=='delivery');
+  const stock=items.filter(c=>c.querySelector('.category').value==='stock');
+  const names=[...new Set((stock.length?stock:items).map(c=>{
+    const item=ingredients.find(i=>String(i.pk)===c.querySelector('.ingredient').value);
+    return item?.name||c.querySelector('.name').value.trim();
+  }).filter(Boolean))];
+  const fruit=names.length>1 && names.every(n=>/pisang|mangga|stroberi|strawberry|berry|bery/i.test(n));
+  const label=fruit?'Buah-buahan':names.join(', ')||'Belanja';
+  const [y,m,d]=fields.date.value.split('-');
+  const months='Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ');
+  fields.name.value=label.slice(0,125)+(d?' '+Number(d)+' '+months[Number(m)-1]+' '+y.slice(-2):'');
+}
+fields.name.oninput=()=>{autoTitle=false};
 
 async function send(action, rows) {
   const body = new FormData(form);
@@ -14,8 +57,9 @@ async function send(action, rows) {
   if(action==='approve') body.set('receipt_index',receiptIndex);
   if (rows) body.set('lines',JSON.stringify(rows));
   busy = true;
-  form.inert = true;
+  form.inert = action!=='scan';
   try {
+    if(action==='scan')return await scanPhotos(body);
     const response = await fetch(location.href,{method:'POST',body});
     if (!response.headers.get('content-type')?.includes('application/json'))
       throw new Error('Periksa koneksi dan sesi login. Cek Finance sebelum mencoba lagi.');
@@ -91,7 +135,7 @@ function add(row={}) {
   }
   lines.append(card);
 }
-function changed(){fields.checked.checked=false;byId('error').textContent='';update()}
+function changed(){fields.checked.checked=false;byId('error').textContent='';update();titleFromRows()}
 draft.oninput=e=>{if(e.target!==fields.checked)changed()};
 byId('add').onclick=()=>{add();changed();lines.lastChild.querySelector('.name').focus()};
 byId('same').onclick=()=>{fields.date.value=fields.paid_on.value;changed()};
@@ -99,6 +143,7 @@ byId('restart').onclick=()=>{
   if(confirm('Buang draf ini dan pilih ulang foto atau cabang?')){
     source.hidden=false;draft.hidden=byId('assignment').hidden=true;
     fields.photos.required=true;
+    selectFiles([]);
     urls.forEach(url=>URL.revokeObjectURL(url));
   }
 };
@@ -117,19 +162,30 @@ async function start(auto) {
   if(busy || !fields.branch.reportValidity() || !fields.photos.reportValidity())return;
   const files=[...fields.photos.files];
   if(files.length>2 || files.some(f=>f.size>3*1024*1024)){
-    status.textContent='Pilih maksimal dua foto, masing-masing maksimal 3 MB.';
+    notify('Pilih maksimal dua foto, masing-masing maksimal 3 MB.','failed');
     return;
   }
   proof=files.length===2;
   try {
-    status.textContent=auto?'Membaca foto di server Shooties…':'';
+    source.hidden=true;
+    if(auto){
+      progress.value=0;
+      notify('Mengunggah '+files.length+' foto…');
+      feedback.scrollIntoView({block:'start'});
+    }
     const result=auto ? await send('scan') : {receipt_index:proof?null:0};
     drafts=result.drafts;
     urls=files.map(file=>URL.createObjectURL(file));
     byId('branch-title').textContent=fields.branch.selectedOptions[0].text;
-    source.hidden=true;byId('assignment').hidden=false;status.textContent='';
+    byId('assignment').hidden=false;
     assign(result.receipt_index);
-  }catch(e){status.textContent=e.message}
+  }catch(e){
+    source.hidden=false;
+    byId('scan').hidden=byId('manual').hidden=false;
+    byId('scan').textContent='Coba scan lagi';
+    notify(e.message,'failed');
+    feedback.scrollIntoView({block:'center'});
+  }
 }
 function assign(index,preserve=false){
     receiptIndex=index;
@@ -146,7 +202,7 @@ function assign(index,preserve=false){
       button.onclick=()=>undecided?assign(i):view(i);
       byId('photo-list').append(button);
     });
-    if(undecided)return;
+    if(undecided){notify('Pilih foto nota untuk membuka draf.','review');return}
     if(preserve){changed();return}
     const auto=!!drafts, data=auto?drafts[index]:{};
     for(const k of ['date','name','total','paid','paid_on']) fields[k].value=data[k]||'';
@@ -156,16 +212,22 @@ function assign(index,preserve=false){
     }
     byId('same').hidden=form.querySelector('[data-view=proof]').hidden=!proof;
     byId('branch-title').textContent=fields.branch.selectedOptions[0].text;
-    const warnings=data.warnings||[];
+    const warnings=[...(data.warnings||[])];
     if(auto&&!data.date)warnings.push('Tanggal belanja belum terbaca. Cek nota sebelum memakai tanggal pembayaran.');
     if(auto&&!data.lines.length)warnings.push('Barang belum terbaca. Tambahkan baris manual atau coba foto lain.');
     byId('warnings').replaceChildren();
+    byId('notes').hidden=!warnings.length;
+    byId('notes').open=false;
+    byId('note-count').textContent=warnings.length;
     for(const warning of warnings){
       const p=document.createElement('p');p.className='notice';p.textContent=warning;byId('warnings').append(p);
     }
     lines.replaceChildren();
     (data.lines?.length?data.lines:[{}]).forEach(add);
-    source.hidden=true;draft.hidden=false;status.textContent='';
+    source.hidden=true;draft.hidden=false;
+    autoTitle=data!==edit;
+    if(auto&&data!==edit)notify(data.lines.length?'✓ Draf siap · Cek rincian sebelum menyimpan.':'Foto terbaca sebagian · Isi barang yang belum terbaca.',data.lines.length?'done':'review');
+    else feedback.hidden=true;
     changed();
 }
 let chosen=[];
@@ -175,12 +237,15 @@ function selectFiles(files){
   chosen.forEach(file=>list.items.add(file));
   fields.photos.files=list.files;
   byId('clearfiles').hidden=!chosen.length;
+  feedback.hidden=true;
   fields.reader.onchange();
   byId('picker').textContent=chosen.length===1?'1 foto · ＋ Tambah foto kedua':chosen.length?chosen.length+' foto · Ganti':'＋ Pilih atau seret foto';
   byId('scan').textContent=chosen.length===1?'Baca nota saja':'Baca & isi otomatis';
-  status.textContent='';
-  if(chosen.length>=2) start(fields.reader.value!=='manual');
+  feedback.hidden=true;
+  if(chosen.length>=2 || (chosen.length===1 && byId('single').checked)) start(fields.reader.value!=='manual');
+  else if(chosen.length) notify('✓ Foto pertama dipilih · Tambahkan foto kedua atau centang Hanya nota.','review');
 }
+byId('single').onchange=e=>{if(e.target.checked&&chosen.length===1)start(fields.reader.value!=='manual')};
 fields.photos.onchange=()=>selectFiles([...fields.photos.files]);
 byId('camera').onchange=e=>{selectFiles([...e.target.files]);e.target.value=''};
 byId('snap').onclick=()=>byId('camera').click();
@@ -192,8 +257,9 @@ fields.branch.onchange=()=>{
 };
 fields.branch.onchange();
 fields.reader.onchange=()=>{
-  byId('scan').hidden=!chosen.length||fields.reader.value==='manual';
-  byId('manual').hidden=!chosen.length;
+  const retry=chosen.length && !feedback.hidden && feedback.className==='failed';
+  byId('scan').hidden=!retry||fields.reader.value==='manual';
+  byId('manual').hidden=!retry;
   byId('noPhoto').hidden=!!chosen.length;
 };
 const edit=JSON.parse(byId('edit-data').textContent);
