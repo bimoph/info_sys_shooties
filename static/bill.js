@@ -40,8 +40,14 @@ function update() {
     get('unit').textContent=item ? '('+(grams?'kg':item.unit)+')' : '';
     const amount=Number(get('price').value);
     const quantity=item && qty.value ? (grams ? Number((Number(qty.value)*1000).toPrecision(15)) : Number(qty.value)) : '';
-    get('rate').textContent=item ? (quantity>0 ? quantity.toLocaleString('id-ID',{maximumFractionDigits:4})+' '+item.unit+' · '+money(amount/quantity)+' / '+item.unit : 'Periksa jumlah bahan di nota.') :
-      category==='delivery' ? 'Biaya pengiriman terpisah dari HPP.' : '';
+    const weight=Number(card.dataset.kg);
+    const size=item ? Number(qty.value) : weight;
+    const unit=!item||grams?'kg':item.unit;
+    const rate=size>0 ? size.toLocaleString('id-ID',{maximumFractionDigits:7})+' '+unit+
+      (amount>0?' · '+money(amount/size)+' / '+unit:'') : '';
+    get('rate').textContent=item ? rate||'Periksa jumlah bahan di nota.' :
+      category==='delivery' ? 'Biaya pengiriman terpisah dari HPP.' :
+      (rate?rate+' · ':'')+(stock?'Belum terhubung ke HPP.':'');
     qty.classList.toggle('incomplete',!!item && !quantity);
     return {name:get('name').value,category,amount,ingredient:item?.pk||'',unit:item?.unit||'',qty:quantity};
   });
@@ -66,7 +72,16 @@ function add(row={}) {
   get('ingredient').value=row.ingredient||'';
   const match=options.find(i=>i.pk===row.ingredient);
   if(match && row.qty) get('qty').value=['g','gr','gram'].includes(match.unit.toLowerCase().trim()) ? Number(row.qty)/1000 : row.qty;
-  get('ingredient').onchange=()=>{get('qty').value='';update()};
+  card.dataset.kg=row.weight_kg||'';
+  get('ingredient').onchange=()=>{
+    const target=options.find(i=>String(i.pk)===get('ingredient').value);
+    get('qty').value=target && /^(g|gr|gram|kg|kilogram)$/i.test(target.unit.trim())?card.dataset.kg:'';
+    changed();
+  };
+  get('qty').oninput=()=>{
+    const target=options.find(i=>String(i.pk)===get('ingredient').value);
+    card.dataset.kg=target && /^(g|gr|gram|kg|kilogram)$/i.test(target.unit.trim())?get('qty').value:'';
+  };
   get('remove').onclick=()=>{card.remove();changed()};
   if(row.suggestion) {
     const button=get('suggest');
@@ -160,6 +175,7 @@ function selectFiles(files){
   chosen.forEach(file=>list.items.add(file));
   fields.photos.files=list.files;
   byId('clearfiles').hidden=!chosen.length;
+  fields.reader.onchange();
   byId('picker').textContent=chosen.length===1?'1 foto · ＋ Tambah foto kedua':chosen.length?chosen.length+' foto · Ganti':'＋ Pilih atau seret foto';
   byId('scan').textContent=chosen.length===1?'Baca nota saja':'Baca & isi otomatis';
   status.textContent='';
@@ -169,8 +185,17 @@ fields.photos.onchange=()=>selectFiles([...fields.photos.files]);
 byId('camera').onchange=e=>{selectFiles([...e.target.files]);e.target.value=''};
 byId('snap').onclick=()=>byId('camera').click();
 byId('clearfiles').onclick=()=>selectFiles([]);
-fields.branch.onchange=()=>byId('noPhoto').href='/finance/?new=manual&branch='+fields.branch.value;
-fields.reader.onchange=()=>byId('scan').hidden=fields.reader.value==='manual';
+fields.branch.onchange=()=>{
+  byId('noPhoto').href='/finance/?new=manual&branch='+fields.branch.value;
+  const n=ingredients.filter(i=>!i.store_id||String(i.store_id)===fields.branch.value).length;
+  byId('catalog-note').textContent=n?n+' bahan tersedia untuk HPP.':'Belum ada bahan HPP. Tambahkan bahan di Stock atau pilih cabang lain.';
+};
+fields.branch.onchange();
+fields.reader.onchange=()=>{
+  byId('scan').hidden=!chosen.length||fields.reader.value==='manual';
+  byId('manual').hidden=!chosen.length;
+  byId('noPhoto').hidden=!!chosen.length;
+};
 const edit=JSON.parse(byId('edit-data').textContent);
 if(edit){
   fields.photos.required=false;

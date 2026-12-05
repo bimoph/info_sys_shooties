@@ -19,6 +19,8 @@ def catalog(branch, at, menus):
         e = latest.get(i.latest)
         rate = Decimal(e.amount)/e.purchased_qty if e and e.purchased_unit == i.unit else None
         prices[i.pk] = dict(ingredient=i,entry=e,rate=rate)
+        if rate is not None and i.unit.strip().lower() in ('gram','g','gr'):
+            prices[i.pk].update(kg=e.purchased_qty/1000,per_kg=rate*1000)
     for menu in menus.prefetch_related('smoothieingredient_set__ingredient'):
         lines = []
         for part in menu.smoothieingredient_set.all():

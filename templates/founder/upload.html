@@ -10,6 +10,11 @@
 #bill fieldset{border:none;padding:0;margin:0;min-width:0}
 #bill .paper{display:grid;place-content:center;position:relative;text-align:center;min-height:155px;background:#fff6eb;padding:16px;border:2px dashed #c6652b;border-radius:18px;overflow-wrap:anywhere}
 #bill .paper:focus-within{outline:3px solid #702800}
+#bill .tools{display:flex;gap:10px;margin-top:12px}
+#bill .tools>*{flex:1;min-height:48px;justify-content:center}
+#bill #scan,#bill #manual{width:100%;margin-top:12px;min-height:48px}
+#bill #noPhoto{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:8px}
+#bill .rate{color:#743608;font-weight:700}
 #bill .paper input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #photo-list{display:flex;gap:10px;margin:12px 0}
 #photo-list button{flex:1;min-width:0;flex-direction:column;gap:6px;padding:8px;font-size:14px}
@@ -34,6 +39,7 @@
 <fieldset id="source"><section>
 <label>Cabang<select name="branch" required><option value="">Pilih cabang</option>
 {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:'s' == selected %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
+<p id="catalog-note" role="status"></p>
 <label><input type="checkbox" name="supplier" value="bery"> Nota buah Mas Bery</label>
 <p>Centang untuk membaca 538 sebagai Rp538.000 jika cocok dengan bukti bayar.</p>
 <label>Pembaca nota<select name="reader">
@@ -44,10 +50,10 @@
 <p>Dua foto langsung dipindai. OpenAI memakai kredit dan menerima foto serta daftar bahan. Tutupi data pribadi dulu.</p>
 <label class="paper"><b id="picker">＋ Pilih atau seret foto</b><small>Nota & bukti bayar · urutan bebas · 3 MB/foto</small><input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
 <input hidden type="file" id="camera" accept="image/*" capture="environment">
-<button type="button" id="snap">Kamera</button><button type="button" id="clearfiles" hidden>Hapus foto</button>
+<div class="tools"><button type="button" id="snap">Buka kamera</button><button type="button" id="clearfiles" hidden>Hapus foto</button></div>
+<button type="button" class="accent" id="scan" hidden>Baca & isi otomatis</button>
+<button type="button" id="manual" hidden>Isi sendiri dengan foto</button>
 <a href="/finance/?new=manual&branch={{ selected }}" id="noPhoto">Catat tanpa foto →</a>
-<button type="button" class="accent" id="scan">Baca & isi otomatis</button>
-<button type="button" id="manual">Isi sendiri</button>
 </section></fieldset>
 <p id="status" role="status"></p>
 <section id="assignment" hidden>
@@ -92,5 +98,5 @@
 {{ ingredients|json_script:'ingredients' }}
 <div class="money">{% include 'founder/recent.html' %}</div>
 {{ edit|json_script:"edit-data" }}
-<script src="{% static 'bill.js' %}?v=4" defer></script>
+<script src="{% static 'bill.js' %}?v=5" defer></script>
 {% endblock %}

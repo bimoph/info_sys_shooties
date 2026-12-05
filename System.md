@@ -177,6 +177,9 @@ Pendaftaran dari tombol **Daftar Tim Shooties** pada profil Passport memakai tau
 
 ### D11. Scan nota belanja
 
+- **Berat dan harga** — OpenAI membaca berat total tiap baris dalam kg. Katalog dropdown sama dengan HPP, yaitu bahan cabang dan bahan bersama. Bahan gram disimpan dalam gram. Draf dan HPP menampilkan harga/kg. Hanya pembelian terhubung yang disetujui dan paling baru menurut tanggal belanja menjadi acuan. Jika tanggal sama, pencatatan terakhir diprioritaskan.
+- **Diskusi terpisah berikutnya** — Pertimbangkan Resend untuk pemulihan password member melalui email terverifikasi. Belum diimplementasikan.
+
 - **Nota buah Mas Bery** — Centang sebelum scan lokal atau OpenAI. Total singkat dikali 1.000 jika cocok dengan bukti bayar. Nominal baris dikonversi bila jumlah akhirnya cocok. Berat tidak ikut dikali oleh aturan uang. Berry/Bery merujuk ke Stroberi. Cek bahan dan berat untuk HPP. Penerimaan stok fisik tetap dicatat terpisah.
 
 - **Success Criteria** — Founder mengubah hasil baca foto menjadi satu transaksi dengan banyak bahan dan kategori.

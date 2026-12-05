@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+from decimal import Decimal
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -26,7 +27,8 @@ def obj(**fields):
 string = dict(type='string')
 integer = dict(type=['integer', 'null'])
 line = obj(name=string, category=dict(type='string', enum=['stock','delivery','operation','']),
-           ingredient=integer, qty=dict(type=['number','null']), amount=integer)
+           ingredient=integer, qty=dict(type=['number','null']),
+           weight_kg=dict(type=['number','null']), amount=integer)
 doc = obj(kind=dict(type='string', enum=['receipt','proof','unknown']), name=string,
           date=string, total=integer, lines=dict(type='array',items=line),
           warnings=dict(type='array',items=string))
@@ -41,7 +43,9 @@ Proof has no lines. Receipt has one line per item. amount is whole IDR net LINE 
 not unit price. Apply identifiable discounts once, explain in warnings. Separate net
 delivery and service fees (operation), omit zero charges. Stock ingredient is exact
 catalog ID if unambiguous. Berry on fruit bills means stroberi. Loose fruit on handwritten
-fruit bills is normally kg. qty is TOTAL in catalog unit (kg to gram x1000,
+fruit bills from Mas Bery is kg. Return weight_kg independently of catalog matching,
+as total purchased mass in kg per line (10 packs x 500 g = 5 kg). Never infer mass
+from price, volume or count alone. Use null for unknown mass. qty is TOTAL in catalog unit (kg to gram x1000,
 multiply pack size by count). If unmatched include original quantity and unit in warning.
 """
 
@@ -88,9 +92,15 @@ def read(images, ingredients, key, bery=False):
                 target = matches[0].pk if len(matches)==1 else None
                 if row['ingredient'] != target:
                     row.update(ingredient=target,qty=None)
-                    warnings.append('Periksa bahan dan isi berat '+fruit+'.')
+                    warnings.append('Periksa bahan dan berat '+fruit+'.')
             if row['category']!='stock' or row['ingredient'] not in ingredients:
                 row.update(ingredient=None,qty=None)
+            elif 'weight_kg' in row:
+                unit = ingredients[row['ingredient']].unit.strip().lower()
+                if unit in ('g','gr','gram','kg','kilogram'):
+                    kg = row['weight_kg']
+                    factor = 1 if unit in ('kg','kilogram') else 1000
+                    row['qty'] = Decimal(str(kg))*factor if kg and kg>0 else None
         drafts.append(dict(name=d['name'],date=d['date'],total=d['total'],lines=d['lines'],
                            paid=proof.get('total'),paid_on=proof.get('date'),warnings=warnings))
     return dict(receipt_index=index,drafts=drafts)

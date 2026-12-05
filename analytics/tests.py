@@ -103,13 +103,14 @@ class FounderTests(TestCase):
         documents = [dict(kind=k,name='Buah',date='',total=230000,warnings=[],
                            lines=json.loads(data['lines']) if k=='receipt' else [])
                      for k in ('proof','receipt')]
+        documents[1]['lines'][0].update(weight_kg=7,qty=7)
         response = dict(status='completed',usage=dict(input_tokens=6000,output_tokens=1000),
                         output=[dict(content=[dict(type='output_text',text=json.dumps(dict(documents=documents)))])])
         with patch('analytics.vision.api_key',return_value='test'), patch(
                 'analytics.vision.urlopen',return_value=BytesIO(json.dumps(response).encode())) as api:
             result = unified(action='scan',reader='openai').json()
             self.assertEqual(result['receipt_index'],1)
-            self.assertEqual(result['drafts'][1]['lines'][0]['qty'],7000)
+            self.assertEqual(result['drafts'][1]['lines'][0]['qty'],'7000')
             self.assertIn('0.00900',result['drafts'][1]['warnings'][0])
             self.assertFalse(json.loads(api.call_args[0][0].data)['store'])
             self.assertFalse(Bill.objects.exists())
@@ -120,6 +121,7 @@ class FounderTests(TestCase):
         self.assertEqual((summary['selected']['outflow'],summary['selected']['cost']),(230000,20000))
         self.assertContains(self.client.get('/finance/'),'2 baris')
         self.assertContains(self.client.get('/hpp/'),'Rp 30 / gram')
+        self.assertContains(self.client.get('/hpp/'),'Rp 30.000 / kg')
         url=reverse('bill_attachment',args=[Bill.objects.get().pk,'proof'])
         self.assertEqual(self.client.get(url).content,image.getvalue())
         old = Entry.objects.first()
