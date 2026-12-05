@@ -8,7 +8,9 @@
 #bill .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
 #bill [hidden]{display:none!important}
 #bill fieldset{border:none;padding:0;margin:0;min-width:0}
-#bill .paper{background:#fff6eb;padding:12px;border-radius:12px}
+#bill .paper{display:grid;place-content:center;position:relative;text-align:center;min-height:155px;background:#fff6eb;padding:16px;border:2px dashed #c6652b;border-radius:18px;overflow-wrap:anywhere}
+#bill .paper:focus-within{outline:3px solid #702800}
+#bill .paper input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #photo-list{display:flex;gap:10px;margin:12px 0}
 #photo-list button{flex:1;min-width:0;flex-direction:column;gap:6px;padding:8px;font-size:14px}
 #photo-list img{width:100%;height:110px;object-fit:contain;background:white;border-radius:8px}
@@ -24,22 +26,26 @@
 @media(max-width:600px){#bill .fields{grid-template-columns:1fr}}
 #bill input,#bill select{scroll-margin-top:66px}
 </style>
+{% include 'founder/money_style.html' %}
 <form id="bill" method="post" enctype="multipart/form-data">
 {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
 <a href="{% url 'finance' %}?branch={{ selected }}">← Finance</a>
-<h1>Scan nota</h1><p>Satu transaksi untuk semua barang dan ongkir. Belum ada yang dicatat sampai kamu setujui.</p>
+<h1>{% if edit %}Koreksi nota{% elif request.GET.saved %}Scan nota berikutnya{% else %}Tambah transaksi{% endif %}</h1>
 <fieldset id="source"><section>
 <label>Cabang<select name="branch" required><option value="">Pilih cabang</option>
 {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:'s' == selected %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
-<label class="paper">Nota belanja & bukti bayar<input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
-<p>Pilih dua foto sekaligus, urutannya bebas. Untuk tunai, cukup nota. Maksimal 3 MB per foto.</p>
 <label><input type="checkbox" name="supplier" value="bery"> Nota buah Mas Bery</label>
 <p>Centang untuk membaca 538 sebagai Rp538.000 jika cocok dengan bukti bayar.</p>
 <label>Pembaca nota<select name="reader">
 <option value="local">OCR lokal · Gratis</option>
-<option value="openai">OpenAI · Pakai kredit API</option>
+<option value="manual">Isi sendiri · Tanpa scan</option>
+<option value="openai" {% if cloud %}selected{% else %}disabled{% endif %}>OpenAI · {% if cloud %}Pakai kredit API{% else %}Key belum diatur{% endif %}</option>
 </select></label>
-<p>Jika memilih OpenAI, setiap scan mengirim foto dan daftar bahan ke OpenAI. Tutupi nomor rekening dan data pribadi yang tidak diperlukan.</p>
+<p>Dua foto langsung dipindai. OpenAI memakai kredit dan menerima foto serta daftar bahan. Tutupi data pribadi dulu.</p>
+<label class="paper"><b id="picker">＋ Pilih atau seret foto</b><small>Nota & bukti bayar · urutan bebas · 3 MB/foto</small><input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
+<input hidden type="file" id="camera" accept="image/*" capture="environment">
+<button type="button" id="snap">Kamera</button><button type="button" id="clearfiles" hidden>Hapus foto</button>
+<a href="/finance/?new=manual&branch={{ selected }}" id="noPhoto">Catat tanpa foto →</a>
 <button type="button" class="accent" id="scan">Baca & isi otomatis</button>
 <button type="button" id="manual">Isi sendiri</button>
 </section></fieldset>
@@ -55,14 +61,15 @@
 <section><h2>Periksa transaksi</h2><div id="warnings"></div>
 <div class="fields">
 <label>Nama transaksi<input name="name" required maxlength="140"></label>
-<label>Penanggung jawab<input name="pic" required maxlength="100" value="{{ user.get_full_name|default:user.username }}"></label>
+<label>Penanggung jawab / penalang<input name="pic" list="founders" required maxlength="100" value="{{ initial.pic }}"></label>
+<datalist id="founders"><option value="Faris"><option value="Dije"><option value="Bimo"></datalist>
 <label>Tanggal belanja<input name="date" type="date" required></label>
 <label>Total nota (Rp)<input name="total" type="number" min="1" required inputmode="numeric"></label>
 <label>Tanggal bayar<input name="paid_on" type="date"></label>
 <label>Nominal bukti bayar (Rp)<input name="paid" type="number" min="1" inputmode="numeric"></label>
 </div>
 <button type="button" id="same">Tanggal belanja sama dengan pembayaran</button>
-<label><input type="checkbox" name="advanced"> Ditalangi pribadi, perlu diganti</label>
+<label><input type="checkbox" name="advanced" {% if initial.advanced %}checked{% endif %}> Uang pribadi · perlu diganti</label>
 </section>
 <h2>Rincian belanja</h2><p>Cek nominal setelah diskon. Pilih bahan dan isi berat untuk HPP. Jumlah stok fisik dicatat terpisah di Stock.</p>
 <div id="lines"></div><button id="add" type="button">+ Tambah baris</button>
@@ -83,5 +90,7 @@
 </div><p class="rate"></p><button type="button" class="suggest" hidden></button></section>
 </template>
 {{ ingredients|json_script:'ingredients' }}
-<script src="{% static 'bill.js' %}?v=2" defer></script>
+<div class="money">{% include 'founder/recent.html' %}</div>
+{{ edit|json_script:"edit-data" }}
+<script src="{% static 'bill.js' %}?v=4" defer></script>
 {% endblock %}

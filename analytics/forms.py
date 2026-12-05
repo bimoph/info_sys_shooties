@@ -19,7 +19,7 @@ class EntryForm(forms.ModelForm):
         model = Entry
         fields = ['kind','category','store','date','name','amount','price_source','ingredient','purchased_qty','supplemental','pic','advanced','photo','token']
         labels = {'category':'Kategori', 'store':'Cabang', 'date':'Tanggal transaksi',
-                  'name':'Keterangan', 'pic':'Penanggung jawab', 'advanced':'Ditalangi pribadi, perlu diganti',
+                  'name':'Keterangan', 'pic':'Penanggung jawab / penalang', 'advanced':'Ditalangi pribadi, perlu diganti',
                   'ingredient':'Bahan baku', 'purchased_qty':'Jumlah dibeli dalam satuan Stock'}
         widgets = {'date': forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})}
 

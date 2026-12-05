@@ -16,16 +16,46 @@ class Bill(models.Model):
     digest = models.CharField(max_length=64, unique=True, null=True)
 
 
+class FounderSeat(models.Model):
+    name = models.CharField(max_length=10,primary_key=True)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+
+
+class Talangin(models.Model):
+    name = models.CharField(max_length=100)
+    total = models.PositiveBigIntegerField()
+    start = models.DateField()
+    end = models.DateField()
+    transferred = models.DateField()
+    by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    recorded = models.DateTimeField(auto_now_add=True)
+
+
+class TipShare(models.Model):
+    day = models.DateField()
+    store = models.ForeignKey('core.Store',on_delete=models.PROTECT)
+    employee = models.ForeignKey('employee.Employee',on_delete=models.PROTECT)
+    amount = models.PositiveBigIntegerField()
+    transferred = models.DateField(null=True)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL,null=True,on_delete=models.PROTECT)
+    batch = models.UUIDField(null=True)
+
+    class Meta:
+        unique_together = ('day','store','employee')
+
+
 class Entry(models.Model):
+    transfer = models.ForeignKey(Talangin,null=True,on_delete=models.PROTECT)
+    replaces = models.ForeignKey('self',null=True,on_delete=models.PROTECT)
     bill = models.ForeignKey(Bill, null=True, on_delete=models.PROTECT)
     CATEGORIES = {
         'in': {'income':'Pendapatan lain', 'capital':'Setoran modal', 'loan':'Pinjaman masuk'},
         'out': {'stock':'Pembelian stok', 'delivery':'Ongkir / delivery fee', 'salary':'Gaji & bonus', 'rent':'Sewa',
-                'power':'Listrik & air', 'operation':'Operasional lain', 'tips':'Penyaluran tip',
+                'power':'Listrik / utilitas', 'water':'Air', 'operation':'Operasional lain', 'tips':'Penyaluran tip',
                 'draw':'Penarikan modal', 'debt':'Pelunasan pokok pinjaman'},
         'usage': {'cogs':'Bahan terpakai (COGS)'},
     }
-    COSTS = {'salary', 'rent', 'power', 'operation', 'cogs', 'delivery'}
+    COSTS = {'salary', 'rent', 'power', 'water', 'operation', 'cogs', 'delivery'}
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store = models.ForeignKey('core.Store', on_delete=models.PROTECT)
     date = models.DateField(default=timezone.localdate, db_index=True)

@@ -28,7 +28,7 @@
 <section><h2>Biaya · {{ selected.cost|rupiah }}</h2><p>Bahan terpakai dan biaya operasional</p>{% include 'founder/rank.html' with rows=costs unit="Rp" %}
 {% if selected.unknown %}<p class="notice">{{ selected.unknown }} cup belum memiliki HPP tersimpan.</p>{% endif %}
 {% if selected.cogs %}<p class="notice">COGS manual ditambahkan ke HPP otomatis. Pastikan biaya yang sama tidak dicatat dua kali.</p>{% endif %}
-<details><summary>Cara menghitung profit</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − HPP tersimpan − COGS manual. Pembelian stok dan tip hanya memengaruhi kas. Passport bernilai Rp0 dengan biaya resep tetap dihitung. Simulasi dikecualikan.</p></details></section>
+<details><summary>Cara menghitung profit</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − HPP tersimpan − COGS manual. Pembelian stok memengaruhi kas. Tip terpisah dari kas bisnis dan profit. Passport bernilai Rp0 dengan biaya resep tetap dihitung. Simulasi dikecualikan.</p></details></section>
 <section><h2>Menu favorit</h2><p>Jumlah cup, termasuk hadiah Passport</p>{% include 'founder/rank.html' with rows=menus unit="cup" %}</section>
 <section><h2>Metode pembayaran</h2><p>{{ selected.count }} pesanan · {{ selected.gifts }} hadiah Passport</p>{% include 'founder/rank.html' with rows=methods unit="pesanan" %}</section>
 </div>

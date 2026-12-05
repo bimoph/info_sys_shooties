@@ -9,6 +9,7 @@ let receiptIndex=null, drafts=null, urls=[];
 
 async function send(action, rows) {
   const body = new FormData(form);
+  if(!fields.photos.files.length)body.delete('photos');
   body.set('action',action);
   if(action==='approve') body.set('receipt_index',receiptIndex);
   if (rows) body.set('lines',JSON.stringify(rows));
@@ -81,7 +82,8 @@ byId('add').onclick=()=>{add();changed();lines.lastChild.querySelector('.name').
 byId('same').onclick=()=>{fields.date.value=fields.paid_on.value;changed()};
 byId('restart').onclick=()=>{
   if(confirm('Buang draf ini dan pilih ulang foto atau cabang?')){
-    source.hidden=false;draft.hidden=byId('assignment').hidden=true;fields.advanced.checked=false;
+    source.hidden=false;draft.hidden=byId('assignment').hidden=true;
+    fields.photos.required=true;
     urls.forEach(url=>URL.revokeObjectURL(url));
   }
 };
@@ -150,6 +152,32 @@ function assign(index,preserve=false){
     (data.lines?.length?data.lines:[{}]).forEach(add);
     source.hidden=true;draft.hidden=false;status.textContent='';
     changed();
+}
+let chosen=[];
+function selectFiles(files){
+  chosen=files.length===1 && chosen.length===1 ? [...chosen,...files] : files;
+  const list=new DataTransfer();
+  chosen.forEach(file=>list.items.add(file));
+  fields.photos.files=list.files;
+  byId('clearfiles').hidden=!chosen.length;
+  byId('picker').textContent=chosen.length===1?'1 foto · ＋ Tambah foto kedua':chosen.length?chosen.length+' foto · Ganti':'＋ Pilih atau seret foto';
+  byId('scan').textContent=chosen.length===1?'Baca nota saja':'Baca & isi otomatis';
+  status.textContent='';
+  if(chosen.length>=2) start(fields.reader.value!=='manual');
+}
+fields.photos.onchange=()=>selectFiles([...fields.photos.files]);
+byId('camera').onchange=e=>{selectFiles([...e.target.files]);e.target.value=''};
+byId('snap').onclick=()=>byId('camera').click();
+byId('clearfiles').onclick=()=>selectFiles([]);
+fields.branch.onchange=()=>byId('noPhoto').href='/finance/?new=manual&branch='+fields.branch.value;
+fields.reader.onchange=()=>byId('scan').hidden=fields.reader.value==='manual';
+const edit=JSON.parse(byId('edit-data').textContent);
+if(edit){
+  fields.photos.required=false;
+  urls=edit.urls;proof=urls.length===2;drafts=[edit,edit];
+  byId('assignment').hidden=false;
+  byId('branch-title').textContent=fields.branch.selectedOptions[0].text;
+  assign(0);
 }
 byId('scan').onclick=()=>start(true);
 byId('manual').onclick=()=>start(false);

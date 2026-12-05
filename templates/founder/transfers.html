@@ -1,0 +1,15 @@
+{% extends 'founder/base.html' %}{% load currency_filters %}{% block content %}
+{% include 'founder/money_style.html' %}<div class="money"><a href="/finance/">← Finance</a><h1>Kas reimburse & tip</h1>
+<p>Semua cabang · Hanya Bimo yang bisa mencatat transfer setelah uang dikirim.</p>
+<section><h2>Talangan belum diganti</h2>
+{% for g in advances %}<details><summary class="amountrow"><span>{{ g.name }}<small>{{ g.start|date:"d M Y" }} – {{ g.end|date:"d M Y" }}</small></span><b>{{ g.total|rupiah }} ⌄</b></summary>
+{% for e in g.rows %}<div class="linepair"><span>{{ e.name }}<small>{{ e.date|date:"d M Y" }} · {{ e.store }} {% if e.bill_id %}· <a href="{% url 'bill_attachment' e.bill_id 'receipt' %}" target="_blank">Nota ↗</a>{% endif %}</small></span>{{ e.amount|rupiah }}</div>{% endfor %}
+{% include 'founder/pay.html' %}</details>{% empty %}<p>Semua talangan lunas.</p>{% endfor %}</section>
+<section><h2>Tip Blendist</h2><p>Dibagi per hari dan cabang. Bayar mulai tanggal 1 bulan berikutnya. Transfer pertama mengunci pembagian hari terkait.</p>
+{% if legacy %}<p class="notice">Ada penyaluran tip manual lama. Cocokkan sebelum transfer agar tidak membayar dua kali.</p>{% endif %}
+{% for day,store,total,reason in missing %}<p class="notice">Perlu dicek · {{ day|date:"d M Y" }} · {{ store }} · {{ total|rupiah }} · {{ reason }}</p>{% endfor %}
+{% for g in tips %}<details><summary class="amountrow"><span>{{ g.name }}<small>{{ g.month|date:"M Y" }} · {% if g.due %}Belum ditransfer{% else %}Bulan berjalan{% endif %}</small></span><b>{{ g.total|rupiah }} ⌄</b></summary>
+{% for s in g.rows %}<div class="linepair">{{ s.day|date:"d M" }} · {{ s.store }} <b>{{ s.amount|rupiah }}</b></div>{% endfor %}
+{% if g.due %}{% include 'founder/pay.html' %}{% endif %}</details>{% empty %}<p>Belum ada tip siap transfer.</p>{% endfor %}</section>
+<section><details><summary>Riwayat reimburse</summary>{% for t in history %}<details><summary>{{ t.transferred|date:"d M Y" }} · {{ t.name }} · {{ t.total|rupiah }}</summary><small>{{ t.start }} – {{ t.end }} · {{ t.by.username }}</small>{% for e in t.entry_set.all %}<div class="linepair">{{ e.name }} {{ e.amount|rupiah }}</div>{% endfor %}</details>{% empty %}Belum ada transfer.{% endfor %}</details>
+<details><summary>Riwayat tip</summary>{% for t in tip_history %}<div class="linepair">{{ t.transferred|date:"d M Y" }} · {{ t.employee__name }} <b>{{ t.total|rupiah }}</b></div>{% empty %}Belum ada transfer.{% endfor %}</details></section></div>{% endblock %}

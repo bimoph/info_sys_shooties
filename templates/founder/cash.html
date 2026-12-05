@@ -1,0 +1,21 @@
+{% extends 'founder/base.html' %}{% load currency_filters %}{% block content %}
+{% include 'founder/money_style.html' %}<div class="money"><a href="/finance/">← Finance</a><h1>Rincian arus kas</h1>
+<section><form class="query">
+<label>Cari transaksi<input name="q" type="search" placeholder="Nama, nota, nominal" value="{{ request.GET.q }}"></label>
+<label>Bulan<input type="month" name="period" value="{{ month|date:'Y-m' }}"></label>
+<label>Cabang<select name="branch"><option value="">Semua</option>{% for s in stores %}<option value="{{ s.pk }}" {% if branch == s %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+<label>Arus<select name="flow"><option value="">Semua</option><option value="in" {% if request.GET.flow == 'in' %}selected{% endif %}>Masuk</option><option value="out" {% if request.GET.flow == 'out' %}selected{% endif %}>Keluar</option><option value="usage" {% if request.GET.flow == 'usage' %}selected{% endif %}>Tanpa kas</option></select></label>
+{% for key,label,options,chosen in filters %}<label>{{ label }}<select name="{{ key }}"><option value="">Semua</option>{% for opt in options %}<option {% if opt == chosen %}selected{% endif %}>{{ opt }}</option>{% endfor %}</select></label>{% endfor %}
+<button class="accent">Terapkan</button></form><a href="?">Reset filter</a></section>
+<section class="linepair"><span>Masuk <b>{{ incoming|rupiah }}</b></span><span>Keluar <b>{{ outgoing|rupiah }}</b></span><span>Selisih <b>{{ net|rupiah }}</b></span></section>
+<p>Talangan masuk kas keluar saat diganti. HPP terpakai tanpa arus kas. <a href="/finance/transfer/">Tip dicatat terpisah →</a></p>
+<section><div class="ledger head"><b>Transaksi</b><b>Kategori</b><b>PIC</b><b>Nominal</b></div>
+{% for r in rows %}<details><summary class="ledger"><span>{{ r.name }}<small>{{ r.day|date:"d M" }} · {{ r.status }}</small></span><span class="extra">{{ r.category }}</span><span class="extra">{{ r.pic }}</span><b>{{ r.amount|rupiah }}<small>{% if r.flow == 'in' %}Masuk{% elif r.flow == 'out' %}Keluar{% else %}Tanpa kas{% endif %} ⌄</small></b></summary>
+<div class="linepair"><span>{{ r.store }} · {{ r.category }} · {{ r.pic }}</span>
+{% with e=r.entry %}{% if e %}<small>Dicatat {{ e.date|date:"d M Y" }}{% if e.settled %} · Diganti {{ e.settled|date:"d M Y" }}{% endif %}{% if e.replaces_id %} · Koreksi{% endif %}</small>
+{% if e.bill_id %}<a href="{% url 'bill_attachment' e.bill_id 'receipt' %}" target="_blank">{{ e.bill.name }} ↗</a>{% if e.bill.proof_type %}<a href="{% url 'bill_attachment' e.bill_id 'proof' %}" target="_blank">Bukti ↗</a>{% endif %}
+{% elif e.receipt_type %}<a href="{% url 'finance_receipt' e.pk %}" target="_blank">Bukti ↗</a>{% endif %}
+{% include 'founder/actions.html' %}{% endif %}{% endwith %}</div></details>{% empty %}<p>Tidak ada transaksi sesuai filter.</p>{% endfor %}
+<div class="linepair">{% if rows.has_previous %}<a class="button" href="?{{ params }}&p={{ rows.previous_page_number }}">←</a>{% endif %}
+{{ rows.paginator.count }} baris · {{ rows.number }} / {{ rows.paginator.num_pages }}
+{% if rows.has_next %}<a class="button" href="?{{ params }}&p={{ rows.next_page_number }}">→</a>{% endif %}</div></section></div>{% endblock %}

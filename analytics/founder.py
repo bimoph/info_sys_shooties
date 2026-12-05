@@ -59,7 +59,7 @@ def report(period, branch):
         m['gifts'] += row['n'] if gift else 0
         m['sales'] += sale
         m['tips'] += tips
-        m['inflow'] += sale + tips
+        m['inflow'] += sale
         if day.month == month:
             daily[day.day] += sale
             methods['Shooties Passport' if gift else method] += row['n']
@@ -104,7 +104,7 @@ def report(period, branch):
                 m['cogs'] += entry.amount
             if entry.advanced and not paid:
                 m['pending'] += entry.amount
-        if paid and paid.year == year and entry.kind != 'usage':
+        if paid and paid.year == year and entry.kind != 'usage' and entry.category!='tips':
             m = months[paid.month-1]
             m['active'] = True
             m['inflow' if entry.kind == 'in' else 'outflow'] += entry.amount
@@ -150,21 +150,6 @@ def dashboard(request, page='analytics'):
         return HttpResponseBadRequest('Periksa periode dan cabang.')
     branch = get_object_or_404(Store,pk=branch_id) if branch_id is not None else None
     context = dict(page=page, today=today, period=period, branch=branch, stores=Store.objects.order_by('name'))
-    if page == 'finance':
-        form = EntryForm(request.POST if request.method=='POST' else None, request.FILES or None,
-            initial={'pic':request.user.get_full_name() or request.user.username,'store':branch})
-        if form.is_bound and form.is_valid():
-            data = form.cleaned_data
-            photo = data['photo']
-            fields = {key:data[key] for key in ('store','date','name','amount','pic','advanced','category')}
-            if data['price_source']:
-                fields.update(ingredient=data['ingredient'], purchased_qty=data['purchased_qty'],
-                              purchased_unit=data['ingredient'].unit)
-            if photo:
-                fields.update(receipt=photo.read(),receipt_type=photo.content_type)
-            entry, _ = Entry.objects.get_or_create(pk=data['token'],defaults=dict(created_by=request.user,**fields))
-            return redirect(reverse('finance')+f'?period={entry.date:%Y-%m}&branch={entry.store_id}&saved=1')
-        context.update(form=form, categories=Entry.CATEGORIES)
     context.update(report(period,branch))
     if page == 'analytics':
         context['sales_orders'] = Paginator(context['sales_orders'],20).get_page(request.GET.get('orders'))
@@ -176,19 +161,11 @@ def dashboard(request, page='analytics'):
 @require_POST
 @transaction.atomic
 def change(request,pk):
-    entry = get_object_or_404(Entry.objects.defer('receipt'),pk=pk)
-    active = Entry.objects.filter(pk=pk,voided_at__isnull=True)
-    if entry.bill_id:
-        active = Entry.objects.filter(bill_id=entry.bill_id,voided_at__isnull=True)
-    if request.POST.get('action') == 'settle':
-        active.filter(advanced=True,settled__isnull=True).update(settled=timezone.localdate(),settled_by=request.user)
-    elif request.POST.get('action') == 'void':
-        active.update(voided_at=timezone.now(),voided_by=request.user)
-        if entry.bill_id:
-            Bill.objects.filter(pk=entry.bill_id).update(digest=None)
-    else:
-        return HttpResponseBadRequest()
-    return redirect(reverse('finance')+f'?period={entry.date:%Y-%m}&branch={entry.store_id}')
+    from .finance import retire
+    if request.POST.get('action') != 'void':
+        return HttpResponse(status=403)
+    retire(request.user,pk)
+    return redirect('finance')
 
 
 @founder

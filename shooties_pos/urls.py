@@ -26,10 +26,14 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 
+from analytics import finance
+
 urlpatterns = [
     path('', views_customers.member_lookup, name='member_lookup'),
     path('pos/', home, name='home'),
-    path('finance/', founder.dashboard, {'page':'finance'}, name='finance'),
+    path('finance/', finance.home, name='finance'),
+    path('finance/kas/', finance.cash, name='finance_cash'),
+    path('finance/transfer/', finance.transfers, name='transfers'),
     path('finance/nota/', bills.upload, name='finance_upload'),
     path('finance/nota/<uuid:pk>/<str:kind>/', bills.attachment, name='bill_attachment'),
     path('hpp/', founder.hpp, name='hpp'),

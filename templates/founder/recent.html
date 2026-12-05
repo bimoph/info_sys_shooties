@@ -1,0 +1,4 @@
+{% load currency_filters %}
+<section><h2>Terakhir kamu catat</h2>
+{% for e in recent %}<div class="linepair"><div><b>{% if e.bill_id %}{{ e.bill.name }}{% else %}{{ e.name }}{% endif %}</b>
+<small>{{ e.date|date:"d M" }} · {% if e.bill_id %}{{ e.bill.total|rupiah }} · {{ e.bill.entry_set.count }} baris{% else %}{{ e.amount|rupiah }}{% endif %}{% if e.settled %} · Diganti{% endif %}</small></div>{% include 'founder/actions.html' %}</div>{% empty %}<p>Belum ada transaksi.</p>{% endfor %}</section>

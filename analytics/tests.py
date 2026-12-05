@@ -14,6 +14,35 @@ from .founder import report
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
 class FounderTests(TestCase):
+    def test_tip_transfer(self):
+        from .finance import tip_plan
+        from .models import FounderSeat, TipShare
+        from employee.models import Employee, Attendance
+        from django.core.management import call_command
+        call_command('setup_founders')
+        call_command('setup_founders')
+        bimo = FounderSeat.objects.get(name='Bimo').user
+        self.assertFalse(bimo.is_staff or bimo.is_superuser or bimo.has_usable_password())
+        day = timezone.now()-timedelta(days=35)
+        order = Order.objects.create(store=self.store,total_price=20000,name='Demo',
+                payment_method=PaymentMethod.objects.get(name='QRIS'))
+        Order.objects.filter(pk=order.pk).update(created_at=day)
+        MemberCheckout.objects.create(store=self.store,member=self.admin,order=order,
+            payment_reference=str(order.pk),total_price=25001,tip=5001,is_simulated=False)
+        self.assertEqual(len(tip_plan()[1]),1)
+        for name in ('A','B'):
+            staff = Employee.objects.create(name=name,daily_salary=50000)
+            Attendance.objects.create(employee=staff,store=self.store,check_in=day)
+        groups,_ = tip_plan()
+        self.assertEqual(sorted(g['total'] for g in groups),[2500,2501])
+        self.client.force_login(bimo)
+        for g in groups:
+            payload = dict(stamp=g['stamp'],paid=self.today)
+            self.assertEqual(self.client.post('/finance/transfer/',payload).status_code,302)
+            self.assertEqual(self.client.post('/finance/transfer/',payload).status_code,409)
+        self.assertEqual(TipShare.objects.filter(by=bimo).count(),2)
+        self.assertFalse(tip_plan()[0])
+
     def test_bery_amounts(self):
         from .receipt_parser import bery_amounts
         for total,paid,amounts,expected in [
@@ -93,7 +122,13 @@ class FounderTests(TestCase):
         self.assertContains(self.client.get('/hpp/'),'Rp 30 / gram')
         url=reverse('bill_attachment',args=[Bill.objects.get().pk,'proof'])
         self.assertEqual(self.client.get(url).content,image.getvalue())
-        self.client.post(reverse('finance_change',args=[Entry.objects.first().pk]),{'action':'void'})
+        old = Entry.objects.first()
+        edit = '/finance/nota/?edit='+str(old.pk)
+        self.assertContains(self.client.get(edit),'Koreksi nota')
+        self.assertEqual(self.client.post(edit,dict(data,receipt_index=0,token=uuid.uuid4())).status_code,200)
+        new = Entry.objects.filter(replaces=old).first()
+        self.assertEqual(report(self.month,self.store)['selected']['outflow'],230000)
+        self.client.post(reverse('finance_change',args=[new.pk]),{'action':'void'})
         self.assertEqual(report(self.month,self.store)['selected']['outflow'],0)
         self.assertFalse(Entry.objects.filter(voided_at__isnull=True).exists())
         self.client.force_login(User.objects.create_user(username='manager',role='manager'))
@@ -131,13 +166,22 @@ class FounderTests(TestCase):
             self.client.post('/finance/',dict(self.data,advanced=True,date=earlier))
         entry = Entry.objects.get()
         change = reverse('finance_change',args=[entry.pk])
-        self.client.post(change,{'action':'settle'})
+        from .models import FounderSeat
+        from .finance import advances
+        self.assertEqual(self.client.post(change,{'action':'settle'}).status_code,403)
+        payload = dict(stamp=advances()[0]['stamp'],paid=self.today)
+        self.assertEqual(self.client.post('/finance/transfer/',payload).status_code,403)
+        FounderSeat.objects.create(name='Bimo',user=self.admin)
+        self.assertEqual(self.client.post('/finance/transfer/',payload).status_code,302)
+        self.assertEqual(self.client.post('/finance/transfer/',payload).status_code,409)
+        self.assertContains(self.client.get('/finance/kas/?q=Kios'),'Kios')
+        self.assertContains(self.client.get('/finance/transfer/'),'Faris')
         previous = report(earlier.replace(day=1),None)['selected']
         current = report(self.month,None)['selected']
         self.assertEqual((previous['profit'],previous['net']),(-25000,0))
         self.assertEqual((current['profit'],current['net']),(0,-25000))
-        self.client.post(change,{'action':'void'})
-        self.assertEqual(report(self.month,None)['selected']['outflow'],0)
+        self.assertEqual(self.client.post(change,{'action':'void'}).status_code,403)
+        self.assertEqual(report(self.month,None)['selected']['outflow'],25000)
 
     def test_cash_and_profit(self):
         for method,demo in [('QRIS',False),('QRIS',True),('Shooties Passport',False)]:
@@ -150,7 +194,7 @@ class FounderTests(TestCase):
             Entry.objects.create(store=self.store,created_by=self.admin,amount=amount,category=category)
         stats=report(self.month,self.store)['selected']
         self.assertEqual((stats['count'],stats['sales'],stats['tips'],stats['gifts']),(2,20000,5000,1))
-        self.assertEqual((stats['net'],stats['profit']),(46000,15000))
+        self.assertEqual((stats['net'],stats['profit']),(41000,15000))
         self.assertFalse(report(self.month,Store.objects.create(name='Other'))['has_data'])
         self.assertContains(self.client.get('/analytics/'),'Rp 15.000')
 

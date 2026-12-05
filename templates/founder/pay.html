@@ -1,0 +1,3 @@
+{% if bimo %}<form method="post" class="linepair" onsubmit="return confirm('Sudah transfer seluruh nominal ini? Catatan akan dikunci.')">{% csrf_token %}
+<input type="hidden" name="stamp" value="{{ g.stamp }}"><label>Tanggal transfer<input type="date" name="paid" required value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></label>
+<button class="accent">✓ Catat sudah ditransfer</button></form>{% endif %}

@@ -59,10 +59,28 @@ def day(value):
 @founder
 @never_cache
 def upload(request):
-    stores = Store.objects.order_by('name')
+    from .finance import defaults, categories, recent, retire
+    stores = Store.objects.order_by('pk')
+    old = None
+    if request.GET.get('edit'):
+        old = get_object_or_404(Entry,pk=request.GET['edit'],created_by=request.user,
+                                bill__isnull=False,settled=None,voided_at=None)
     if request.method != 'POST':
+        selected = request.GET.get('branch') or str(stores.values_list('pk',flat=True).first())
+        initial = defaults(request.user)
+        edit = None
+        if old:
+            selected = str(old.store_id)
+            initial = dict(pic=old.pic,advanced=old.advanced)
+            b = old.bill
+            edit = dict(name=b.name,total=b.total,paid=b.total,date=old.date,paid_on=b.paid_on,
+                urls=[reverse('bill_attachment',args=[b.pk,k]) for k in
+                      (['receipt','proof'] if b.proof else ['receipt'])],
+                lines=[dict(name=e.name,amount=e.amount,category=e.category,
+                    ingredient=e.ingredient_id or '-',qty=e.purchased_qty) for e in b.entry_set.all()])
         return render(request,'founder/upload.html',dict(page='finance',stores=stores,
-            token=uuid.uuid4(),selected=request.GET.get('branch',''),categories=Entry.CATEGORIES['out'],
+            token=uuid.uuid4(),selected=selected,categories=categories()['out'],edit=edit,
+            initial=initial,cloud=bool(vision.api_key()),recent=recent(request.user),
             ingredients=list(Ingredient.objects.values('pk','name','unit','store_id'))))
     data = request.POST
     try:
@@ -74,7 +92,14 @@ def upload(request):
             files.append(request.FILES['proof'])
         if len(files) > 2:
             raise ValueError('Pilih maksimal dua foto.')
-        images = [image(file) for file in files]
+        if old and not request.FILES and data.get('action')=='approve':
+            b = old.bill
+            images = [(bytes(b.receipt),b.receipt_type)]
+            if b.proof:
+                images.append((bytes(b.proof),b.proof_type))
+            unified = True
+        else:
+            images = [image(file) for file in files]
         if unified and len(images)==2 and images[0][0]==images[1][0]:
             raise ValueError('Kedua foto identik. Pilih nota dan bukti yang berbeda.')
         if data.get('action')=='scan':
@@ -119,7 +144,7 @@ def upload(request):
             raise ValueError('Isi 1 hingga 100 baris.')
         entries, used = [], set()
         for row in rows:
-            if not isinstance(row,dict) or row.get('category') not in Entry.CATEGORIES['out']:
+            if not isinstance(row,dict) or row.get('category') not in categories()['out']:
                 raise ValueError('Pilih kategori pengeluaran untuk setiap baris.')
             e = Entry(store=branch,date=booked,name=forms.CharField(max_length=140).clean(row['name']),
                 category=row['category'],amount=positive(row['amount']),pic=pic,
@@ -141,13 +166,16 @@ def upload(request):
         if sum(e.amount for e in entries)!=total:
             raise ValueError('Jumlah baris harus sama dengan total nota.')
         with transaction.atomic():
+            if old:
+                retire(request.user,old.pk)
             bill = Bill.objects.create(id=uuid.UUID(data['token']),name=name,total=total,paid_on=paid_on,
                 receipt=receipt,receipt_type=mime,proof=proof,proof_type=proof_type,
                 digest=hashlib.sha256(receipt).hexdigest())
             for e in entries:
                 e.bill=bill
+                e.replaces=old
             Entry.objects.bulk_create(entries)
-        return JsonResponse({'url':reverse('finance')+f'?branch={branch.pk}&period={booked:%Y-%m}&saved=1'})
+        return JsonResponse({'url':reverse('finance_upload')+f'?branch={branch.pk}&saved=1'})
     except IntegrityError:
         return JsonResponse({'error':'Nota sudah tersimpan atau foto yang sama pernah dipakai. Periksa Finance.'},status=409)
     except (ValueError,KeyError,TypeError,forms.ValidationError) as error:

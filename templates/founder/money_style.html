@@ -1,0 +1,8 @@
+<style>
+.money{max-width:980px;margin:auto}.money section{margin:14px 0}.money summary{cursor:pointer;min-height:48px;padding:14px 0}.money details+details,.linepair+.linepair{border-top:1px solid #efdfd4}
+.linepair,.amountrow{display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}.linepair{padding:12px 0;flex-wrap:wrap}.money b{font-variant-numeric:tabular-nums}.money small{display:block;color:#735949;font-size:14px}.money .actions{display:flex;gap:6px;align-items:center}.actions form{margin:0}.actions button,.actions a{min-width:44px;min-height:44px;text-align:center}
+.money .tiles,.money .query{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}.tiles a{display:block;border:1px solid #eccbb6;padding:22px;border-radius:18px;background:white;text-decoration:none;color:#642708;font-size:19px;font-weight:800}.tiles a:first-child{background:#ac4107;color:white}.tiles small{margin-top:8px;color:inherit;font-weight:400}
+.money .ledger{display:grid;grid-template-columns:minmax(0,2fr) 1fr 1fr minmax(146px,1fr);gap:12px;align-items:center;overflow-wrap:anywhere}.ledger>:last-child{text-align:right}.money .query label{min-width:0}.money input,.money select{min-width:0;max-width:100%}
+@media(max-width:680px){.money .ledger{grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:4px}.money .ledger.head,.ledger .extra{display:none}.amountrow{flex-wrap:wrap}.money .query{grid-template-columns:repeat(2,minmax(0,1fr))}.query label:first-child{grid-column:1/-1}}
+</style>
+{% if request.GET.saved %}<p role="status" class="notice">✓ Tersimpan.</p>{% endif %}

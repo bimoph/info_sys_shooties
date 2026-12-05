@@ -1,0 +1,7 @@
+{% load currency_filters %}{% include 'founder/money_style.html' %}
+<div class="money"><h1>Finance</h1>
+<div class="tiles"><a href="{% url 'finance_upload' %}?branch={{ request.GET.branch }}">＋ Tambah transaksi<small>Scan nota atau isi sendiri</small></a>
+<a href="{% url 'finance_cash' %}?branch={{ request.GET.branch }}&period={{ request.GET.period }}">↗ Arus kas<small>Cari uang masuk dan keluar</small></a>
+<a href="{% url 'transfers' %}">⇄ Kas reimburse & tip<small>Cek tagihan dan transfer</small></a></div>
+<section><h2>Belum diganti</h2>{% for g in advances %}<a class="linepair" href="{% url 'transfers' %}"><span>{{ g.name }}</span><b>{{ g.total|rupiah }} ›</b></a>{% empty %}<p>Tidak ada talangan terbuka.</p>{% endfor %}</section>
+{% include 'founder/recent.html' %}</div>

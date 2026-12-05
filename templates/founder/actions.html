@@ -1,0 +1,3 @@
+{% if e.created_by_id == user.pk and not e.settled and not e.voided_at %}
+<div class="actions"><a class="button" aria-label="Edit transaksi" title="Edit transaksi" href="{% if e.bill_id %}{% url 'finance_upload' %}{% else %}{% url 'finance' %}{% endif %}?edit={{ e.pk }}">✎</a>
+<form method="post" action="{% url 'finance_change' e.pk %}" onsubmit="return confirm('Batalkan seluruh transaksi ini? Riwayat tetap tersimpan.')">{% csrf_token %}<button name="action" value="void" title="Batalkan transaksi" aria-label="Batalkan transaksi">🗑</button></form></div>{% endif %}
