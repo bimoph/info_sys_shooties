@@ -9,7 +9,7 @@ from django.db.models import Sum, F, DecimalField
 from core.models import Store
 from sales.models import Order, OrderItem, OrderItemAddOn
 from inventory.models import SmoothieMenu, Ingredient, StockEntry
-from core.decorators import role_required
+from core.decorators import role_required, outlet_scope
 from django.contrib.auth.decorators import login_required
 
 
@@ -30,7 +30,7 @@ def analytics_dashboard(request):
 
 
     # --- Base queryset filtered by date & menu (DB-level) ---
-    orders_qs = Order.objects.all()
+    orders_qs = outlet_scope(Order.objects.all(), request.user)
 
     if store_id:                     # if user selects a store
         orders_qs = orders_qs.filter(store_id=store_id)
@@ -185,7 +185,7 @@ def analytics_dashboard(request):
 
     # --- JSON-encode lists for Chart.js usage in template ---
     ctx = {
-        'menus': SmoothieMenu.objects.all(),
+        'menus': outlet_scope(SmoothieMenu.objects.all(), request.user, 'stores__pk'),
         'selected_menus': menu_ids,
         'sales_labels': json.dumps(sales_labels),
         'sales_data_rp': json.dumps(sales_data_rp),
@@ -199,7 +199,7 @@ def analytics_dashboard(request):
         'time_division_selected': time_division or "",
         'start_date': start_date or "",
         'end_date': end_date or "",
-        'stores': Store.objects.all(),
+        'stores': outlet_scope(Store.objects.all(), request.user, 'pk'),
         'average_daily_sales': average_daily_sales,
         'average_daily_cups': average_daily_cups,
         'total_sales' : total_sales,
@@ -254,7 +254,7 @@ def operations_dashboard(request):
 
     # --- Build base orders queryset based on DB filters (date & menu) ---
      # --- Base queryset filtered by date & menu (DB-level) ---
-    orders_qs = Order.objects.all()
+    orders_qs = outlet_scope(Order.objects.all(), request.user)
 
     if store_id:                     # if user selects a store
         orders_qs = orders_qs.filter(store_id=store_id)
@@ -388,8 +388,8 @@ def operations_dashboard(request):
 
     # --- Context for template ---
     context = {
-        'stores': Store.objects.all(),
-        'menus': SmoothieMenu.objects.all(),
+        'stores': outlet_scope(Store.objects.all(), request.user, 'pk'),
+        'menus': outlet_scope(SmoothieMenu.objects.all(), request.user, 'stores__pk'),
         'selected_menus': menu_ids,
         'start_date': start_date.isoformat() if start_date else "",
         'end_date': end_date.isoformat() if end_date else "",

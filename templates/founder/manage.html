@@ -1,0 +1,17 @@
+{% extends "founder/base.html" %}
+{% block content %}
+<div class="heading"><div><div class="kicker">Founder</div><h1>Kelola Shooties</h1></div></div>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<div class="pair">
+<section>
+  <div class="row"><h2>Karyawan</h2><a class="button accent" href="{% url 'founder_employee_create' %}">+ Tambah karyawan</a></div>
+  <p class="empty">Ubah nama, gaji harian, dan foto. Riwayat absensi serta payroll tetap tersimpan.</p>
+  <ul>{% for employee in employees %}<li><a href="{% url 'founder_employee_edit' employee.pk %}">{{ employee.name }}</a></li>{% empty %}<li>Belum ada karyawan.</li>{% endfor %}</ul>
+</section>
+<section>
+  <div class="row"><h2>Menu Shooties</h2><a class="button accent" href="{% url 'founder_menu_create' %}">+ Tambah menu</a></div>
+  <p class="empty">Ubah harga, foto, dan outlet yang menjual menu.</p>
+  <ul>{% for menu in menus %}<li><a href="{% url 'founder_menu_edit' menu.pk %}">{{ menu.name }}</a> <small>· {% for store in menu.stores.all %}{{ store.member_name }}{% if not forloop.last %}, {% endif %}{% empty %}Nonaktif{% endfor %}</small></li>{% empty %}<li>Belum ada menu.</li>{% endfor %}</ul>
+</section>
+</div>
+{% endblock %}

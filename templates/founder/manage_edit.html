@@ -1,0 +1,12 @@
+{% extends "founder/base.html" %}
+{% block content %}
+<section>
+  <p><a href="{% url 'founder_manage' %}">Kembali ke Kelola Shooties</a></p>
+  <h1>{% if editing %}Edit{% else %}Tambah{% endif %} {{ label }}</h1>
+  <p>Foto: JPG, PNG, atau WebP, maksimal 5 MB.</p>
+  <form method="post" enctype="multipart/form-data" class="stack">
+    {% csrf_token %}{{ form.as_p }}
+    <button type="submit" class="button accent">Simpan</button>
+  </form>
+</section>
+{% endblock %}

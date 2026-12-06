@@ -101,6 +101,7 @@
 {% endblock %}
 
 {% block content %}
+{% if request.user.role == 'admin' and request.resolver_match.url_name == 'legacy_analytics' %}<p><a href="{% url 'legacy_founder_index' %}">Tampilan Lama</a> · <a href="{% url 'analytics_dashboard' %}">Kembali ke Analytics baru</a></p>{% endif %}
 <div class="page-container" role="main" aria-labelledby="page-title">
     <div class="page-container" role="main" aria-labelledby="page-title"
         style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;">

@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
 from core.views import StaffAuthenticationForm, home, no_permission
-from core import founder_updates
+from core import founder_updates, founder_tools
 from customers import views as views_customers
 from customers import member_views
 from analytics import founder, bills
@@ -32,6 +32,15 @@ from analytics import finance
 urlpatterns = [
     path('', views_customers.member_lookup, name='member_lookup'),
     path('pos/', home, name='home'),
+    path('pos/kelola/', founder_tools.settings_index, name='founder_manage'),
+    path('pos/kelola/karyawan/baru/', founder_tools.employee_edit, name='founder_employee_create'),
+    path('pos/kelola/karyawan/<int:pk>/', founder_tools.employee_edit, name='founder_employee_edit'),
+    path('pos/kelola/menu/baru/', founder_tools.menu_edit, name='founder_menu_create'),
+    path('pos/kelola/menu/<int:pk>/', founder_tools.menu_edit, name='founder_menu_edit'),
+    path('pos/legacy/', founder_tools.legacy_index, name='legacy_founder_index'),
+    path('pos/legacy/home/', founder_tools.legacy_home, name='legacy_founder_home'),
+    path('pos/legacy/payroll/', founder_tools.legacy_payroll, name='legacy_founder_payroll'),
+    path('pos/legacy/member/<slug:screen>/', founder_tools.legacy_member_view, name='legacy_founder_member'),
     path('pos/kabar/baru/', founder_updates.edit, name='founder_post_create'),
     path('pos/kabar/<int:pk>/edit/', founder_updates.edit, name='founder_post_edit'),
     path('pos/kabar/<int:pk>/hapus/', founder_updates.delete, name='founder_post_delete'),

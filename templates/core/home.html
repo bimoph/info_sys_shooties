@@ -2,6 +2,7 @@
 {% block title %}Home{% endblock %}
 
 {% block content %}
+{% if legacy_screen %}<p><a href="{% url 'legacy_founder_index' %}">Tampilan Lama</a> · <a href="{% url 'home' %}">Kembali ke sistem baru</a></p>{% endif %}
 <h2>Welcome, {% if request.user.is_authenticated and request.user.store %}{{ request.user.store.name }}{% else %}User{% endif %}!</h2>
 
 <ul style="list-style: none; padding: 0;">
@@ -18,7 +19,7 @@
   
     <li><a href="/employee/attendance" style="display:inline-block; margin:5px 0; padding:10px 15px; background:#6f42c1; color:white; text-decoration:none; border-radius:4px;">Employee & Payroll</a></li>
     {% if role == 'admin' %}
-    <li><a href="/analytics" style="display:inline-block; margin:5px 0; padding:10px 15px; background:#ffc107; color:black; text-decoration:none; border-radius:4px;">Analytics</a></li>
+    <li><a href="{% if legacy_screen %}{% url 'legacy_analytics' %}{% else %}{% url 'analytics_dashboard' %}{% endif %}" style="display:inline-block; margin:5px 0; padding:10px 15px; background:#ffc107; color:black; text-decoration:none; border-radius:4px;">Analytics</a></li>
   {% endif %}
 </ul>
 

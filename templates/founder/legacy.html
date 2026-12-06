@@ -1,0 +1,16 @@
+{% extends "founder/base.html" %}
+{% block content %}
+<section>
+<div class="kicker">Founder</div><h1>Tampilan Lama</h1>
+<p>Lihat tampilan sebelum revamp. Aturan login dan akses tetap mengikuti sistem sekarang.</p>
+<ul>
+  <li><a href="{% url 'legacy_founder_home' %}">Home lama</a></li>
+  <li><a href="{% url 'legacy_analytics' %}">Sales Analytics lama</a></li>
+  <li><a href="{% url 'legacy_founder_payroll' %}">Tabel payroll lama</a></li>
+  <li><a href="{% url 'legacy_founder_member' 'lookup' %}">Pencarian member lama</a> <small>· demo baca saja</small></li>
+  <li><a href="{% url 'legacy_founder_member' 'profile' %}">Profil &amp; Passport lama</a> <small>· data dummy</small></li>
+  <li><a href="{% url 'legacy_founder_member' 'register' %}">Pendaftaran member lama</a> <small>· demo baca saja</small></li>
+</ul>
+<p><a href="{% url 'home' %}">Kembali ke sistem baru</a></p>
+</section>
+{% endblock %}
