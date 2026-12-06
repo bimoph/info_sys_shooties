@@ -6,14 +6,31 @@ from django.utils import timezone
 from datetime import datetime
 from datetime import date, timedelta
 from django.views.decorators.csrf import csrf_exempt
-from core.decorators import staff_required
-from django.db.models import Min, Max
+from core.decorators import MANAGEMENT_ROLES, management_required, outlet_scope, staff_required
+from django.views.decorators.http import require_POST
+from django.db.models import Exists, OuterRef
+from django.db import transaction
+from .workforce import create_payroll_for_shifts
 import pytz
 
 from .forms import AttendanceCheckInForm, AttendanceCheckOutForm
 
 
+def payroll_scope(user):
+    payrolls = Payroll.objects.all()
+    if user.role == 'admin':
+        return payrolls
+    if not user.store_id:
+        return payrolls.none()
+    shifts = Attendance.objects.filter(payroll_id=OuterRef('pk'))
+    return payrolls.filter(
+        Exists(shifts.filter(store_id=user.store_id)),
+        ~Exists(shifts.exclude(store_id=user.store_id)),
+    )
+
+
 @staff_required
+@transaction.atomic
 def attendance_list(request):
     user = request.user
 
@@ -21,10 +38,9 @@ def attendance_list(request):
     jakarta_tz = pytz.timezone('Asia/Jakarta')
     today_jakarta = now().astimezone(jakarta_tz).date()
 
+    records = outlet_scope(Attendance.objects.select_related('employee'), user).order_by('-check_in')
     if user.role == 'cashier':
-        records = Attendance.objects.select_related('employee').filter(check_in__date=today_jakarta, store=request.user.store).order_by('-check_in')
-    else:
-        records = Attendance.objects.select_related('employee').order_by('-check_in')
+        records = records.filter(check_in__date=today_jakarta)
 
     # Get filter values from request GET parameters
     employee_id = request.GET.get('employee')
@@ -56,12 +72,16 @@ def attendance_list(request):
         record.hours_worked = round(duration.total_seconds() / 3600, 2)
 
     if request.method == 'POST':
-        selected_ids = request.POST.getlist('attendance_ids')
-        print(f"DEBUG: Selected IDs: {selected_ids}")  # Debugging line
-        if not selected_ids:
+        if user.role not in MANAGEMENT_ROLES:
+            return redirect('no_permission')
+        selected_ids = set(request.POST.getlist('attendance_ids'))
+        if not selected_ids or any(not value.isascii() or not value.isdigit() for value in selected_ids):
             return redirect('attendance_list')
-
-        selected_attendances = Attendance.objects.filter(id__in=selected_ids, payroll__isnull=True)
+        selected_attendances = list(outlet_scope(Attendance.objects.all(), user).filter(
+            id__in=selected_ids, payroll__isnull=True, check_out__isnull=False,
+        ).select_for_update().order_by('pk'))
+        if len(selected_attendances) != len(selected_ids):
+            return redirect('attendance_list')
         employees = set(a.employee_id for a in selected_attendances)
         if len(employees) > 1:
             return render(request, 'employee/attendance_list.html', {
@@ -69,19 +89,7 @@ def attendance_list(request):
                 'error': 'You can only create payroll for one employee at a time.'
             })
 
-        employee = selected_attendances.first().employee
-        period_start = selected_attendances.aggregate(Min('check_in'))['check_in__min'].date()
-        period_end = selected_attendances.aggregate(Max('check_in'))['check_in__max'].date()
-        total_paid = sum(a.salary_earned() for a in selected_attendances)
-
-        payroll = Payroll.objects.create(
-            employee=employee,
-            period_start=period_start,
-            period_end=period_end,
-            total_paid=total_paid
-        )
-
-        selected_attendances.update(payroll=payroll)
+        payroll = create_payroll_for_shifts(selected_attendances)
         return redirect('payroll_detail', pk=payroll.pk)
 
     return render(request, 'employee/attendance_list.html', {
@@ -92,20 +100,11 @@ def attendance_list(request):
     })
 
 
-# 2. Payroll List
-@staff_required
-def payroll_list(request):
-    payrolls = Payroll.objects.select_related('employee').order_by('-period_start')
-    return render(request, 'employee/payroll_list.html', {'payrolls': payrolls, 'role': request.user.role,})
-
-
 # 3. Payroll Detail
-@staff_required
+@management_required
 def payroll_detail(request, pk):
-    payroll = get_object_or_404(Payroll, pk=pk)
-    print(f"DEBUG: Payroll ID: {payroll.id}, Employee: {payroll.employee.name}")  # Debugging line
+    payroll = get_object_or_404(payroll_scope(request.user), pk=pk)
     attendances = payroll.attendances.all()  # uses related_name from Attendance model
-    print(f"DEBUG: Number of attendances: {attendances.count()}")  # Debugging line
     return render(request, 'employee/payroll_detail.html', {
         'payroll': payroll,
         'attendances': attendances,
@@ -114,15 +113,11 @@ def payroll_detail(request, pk):
 
 
 # 4. Pay Salary
-@staff_required
+@management_required
+@require_POST
 def pay_salary(request, pk):
-    payroll = get_object_or_404(Payroll, pk=pk)
-    if not payroll.is_paid:
-        payroll.is_paid = True
-        payroll.paid_at = now()
-        # payroll.employee.current_balance += payroll.total_paid
-        # payroll.employee.save()
-        payroll.save()
+    payroll = get_object_or_404(payroll_scope(request.user), pk=pk)
+    Payroll.objects.filter(pk=payroll.pk, is_paid=False).update(is_paid=True, paid_at=now())
     return redirect('payroll_detail', pk=pk)
 
 
@@ -131,6 +126,8 @@ def pay_salary(request, pk):
 
 @staff_required
 def check_in(request):
+    if not request.user.store_id:
+        return redirect('no_permission')
     jakarta_tz = pytz.timezone('Asia/Jakarta')
 
     if request.method == 'POST':
@@ -148,7 +145,7 @@ def check_in(request):
 @staff_required
 def check_out(request, attendance_id):
     jakarta_tz = pytz.timezone('Asia/Jakarta')
-    attendance = get_object_or_404(Attendance, id=attendance_id)
+    attendance = get_object_or_404(outlet_scope(Attendance.objects.all(), request.user), id=attendance_id)
     if request.method == 'POST':
         form = AttendanceCheckOutForm(request.POST, request.FILES, instance=attendance)
         if form.is_valid():
@@ -173,7 +170,7 @@ def check_out(request, attendance_id):
 
 @staff_required
 def attendance_detail(request, pk):
-    attendance = get_object_or_404(Attendance, pk=pk)
+    attendance = get_object_or_404(outlet_scope(Attendance.objects.all(), request.user), pk=pk)
     return render(request, 'employee/attendance_detail.html', {'attendance': attendance, 'role': request.user.role,})
 
 

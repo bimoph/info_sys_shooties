@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from core.decorators import staff_required
+from core.decorators import management_required, outlet_scope, staff_required
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
@@ -34,8 +34,7 @@ def view_order(request):
     # Paid member orders remain on the board until served, including after midnight.
     board_date = Q(created_at__date=today) | Q(member_checkout__isnull=False, is_served=False)
     board_orders = Order.objects.filter(board_date).select_related('payment_method')
-    if request.user.role != 'admin':
-        board_orders = board_orders.filter(store=request.user.store)
+    board_orders = outlet_scope(board_orders, request.user)
 
     _board_prefetch = ('member_checkout', 'orderitem_set__smoothie', 'orderitem_set__addons__addon')
 
@@ -71,10 +70,7 @@ def view_order(request):
 
 
 def order_for_status_update(request, order_id):
-    orders = Order.objects.all()
-    if request.user.role != 'admin':
-        orders = orders.filter(Q(member_checkout__isnull=True) | Q(store=request.user.store))
-    return get_object_or_404(orders, id=order_id)
+    return get_object_or_404(outlet_scope(Order.objects.all(), request.user), id=order_id)
 
 
 @require_POST
@@ -115,7 +111,7 @@ def move_to_ready(request, order_id):
     order.save()
     return HttpResponse(status=204)
 
-@staff_required
+@management_required
 def order_list(request):
     # Get filter params from GET
     start_date_str = request.GET.get('start_date')
@@ -152,7 +148,7 @@ def order_list(request):
 @require_POST
 @staff_required
 def delete_order(request, order_id):
-    order = get_object_or_404(Order, id=order_id)
+    order = order_for_status_update(request, order_id)
     if hasattr(order, 'member_checkout'):
         return HttpResponse('Order member yang sudah dibayar tidak dapat dihapus dari POS.', status=409)
 

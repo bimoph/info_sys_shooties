@@ -110,7 +110,7 @@ tbody tr:hover {
     <h3>Payroll Information</h3>
     <p><strong>Employee:</strong> {{ payroll.employee.name }}</p>
     <p><strong>Period:</strong> {{ payroll.period_start|date:"Y-m-d" }} to {{ payroll.period_end|date:"Y-m-d" }}</p>
-    <p><strong>Total Paid:</strong> Rp {{ payroll.total_paid|intcomma }}</p>
+    <p><strong>Total gaji:</strong> Rp {{ payroll.total_paid|intcomma }}</p>
     <p>
       <strong>Status:</strong>
       {% if payroll.is_paid %}
@@ -123,7 +123,7 @@ tbody tr:hover {
     {% if not payroll.is_paid %}
       <form method="post" action="{% url 'pay_salary' payroll.pk %}">
         {% csrf_token %}
-        <button type="submit" class="pay-button" aria-label="Pay salary for {{ payroll.employee.name }}">💰 Pay Salary</button>
+        <button type="submit" class="pay-button" aria-label="Catat pembayaran untuk {{ payroll.employee.name }}">💰 Tandai sudah dibayar</button>
       </form>
     {% endif %}
   </section>

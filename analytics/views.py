@@ -366,7 +366,7 @@ def operations_dashboard(request):
 
     ingredient_cards = []
     for ing in Ingredient.objects.filter(store=request.user.store).order_by('name'):
-        future_entries = StockEntry.objects.filter(ingredient=ing, timestamp__gt=snapshot_dt, store=request.user.store)
+        future_entries = StockEntry.objects.filter(ingredient=ing, timestamp__gt=snapshot_dt)
         future_net = 0.0
         for e in future_entries:
             q = e.quantity or 0.0

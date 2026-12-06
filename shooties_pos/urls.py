@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
 from core.views import StaffAuthenticationForm, home, no_permission
+from core import founder_updates
 from customers import views as views_customers
 from customers import member_views
 from analytics import founder, bills
@@ -31,6 +32,9 @@ from analytics import finance
 urlpatterns = [
     path('', views_customers.member_lookup, name='member_lookup'),
     path('pos/', home, name='home'),
+    path('pos/kabar/baru/', founder_updates.edit, name='founder_post_create'),
+    path('pos/kabar/<int:pk>/edit/', founder_updates.edit, name='founder_post_edit'),
+    path('pos/kabar/<int:pk>/hapus/', founder_updates.delete, name='founder_post_delete'),
     path('finance/', finance.home, name='finance'),
     path('finance/kas/', finance.cash, name='finance_cash'),
     path('finance/transfer/', finance.transfers, name='transfers'),

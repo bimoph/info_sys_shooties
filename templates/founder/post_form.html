@@ -1,0 +1,16 @@
+{% extends 'founder/base.html' %}
+{% block content %}
+<section>
+  <a href="{% url 'home' %}#shooties-update">Kembali ke kabar Shooties</a>
+  <h1>{% if post %}Edit kabar{% else %}Buat kabar baru{% endif %}</h1>
+  <p>Kabar ini hanya tampil di Ruang Founder.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field">{{ field.label_tag }}{{ field.errors }}{{ field }}</div>
+    {% endfor %}
+    <button class="accent" type="submit">Simpan kabar</button>
+  </form>
+</section>
+{% endblock %}

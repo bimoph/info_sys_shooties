@@ -17,11 +17,7 @@
       {{ form.quantity }}
       {{ form.quantity.errors }}
     </div>
-    <div style="margin-bottom: 24px;">
-      {{ form.reason.label_tag }}<br>
-      {{ form.reason }}
-      {{ form.reason.errors }}
-    </div>
+    <p>Perubahan ini juga akan mengoreksi saldo stok.</p>
     <button type="submit" class="btn-primary" style="padding: 10px 20px; font-weight: 600;">💾 Save Changes</button>
     <a href="{% url 'stockentry_list' %}" class="btn-secondary" style="padding: 10px 20px; margin-left: 12px;">Cancel</a>
   </form>

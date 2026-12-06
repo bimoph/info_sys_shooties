@@ -34,3 +34,15 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.username} ({self.role})"
+
+class FounderPost(models.Model):
+    title = models.CharField(max_length=120)
+    body = models.TextField(max_length=4000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+
+    def __str__(self):
+        return self.title

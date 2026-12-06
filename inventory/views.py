@@ -1,15 +1,14 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models.deletion import ProtectedError
-from core.decorators import staff_required
-# from django.db.models import F  # ✅ Import F from django.db.models
+from core.decorators import outlet_scope, management_required, staff_required
+from django.db import transaction
+from django.db.models import F
 from .models import Ingredient, StockEntry, SmoothieMenu, SmoothieIngredient
 
 from .forms import StockEntryForm, IngredientForm, SmoothieIngredientForm, SmoothieMenuForm, StockEntryEditForm
 from django.contrib import messages
-from django.utils import timezone
 from django.http import HttpResponse
 import csv
-import pytz
 
 
 
@@ -25,25 +24,21 @@ def inventory_dashboard(request):
 
 @staff_required
 def add_stock(request):
+    if not request.user.store_id:
+        return redirect('no_permission')
+    form = StockEntryForm(request.POST if request.method == 'POST' else None)
+    form.fields['ingredient'].queryset = Ingredient.objects.filter(store_id=request.user.store_id)
     if request.method == 'POST':
-        form = StockEntryForm(request.POST)
         if form.is_valid():
-            entry = form.save(commit=False)
-            entry.reason = 'manual_add'
-            jakarta_tz = pytz.timezone("Asia/Jakarta")
-            now_jakarta = timezone.now().astimezone(jakarta_tz)
-            entry.timestamp = now_jakarta
-            entry.save()
-
-            # Update actual stock
-            ingredient = entry.ingredient
-            ingredient.quantity_in_stock += entry.quantity
-            ingredient.save()
+            with transaction.atomic():
+                entry = form.save(commit=False)
+                entry.reason = 'manual_add'
+                entry.save()
+                ingredient = entry.ingredient
+                apply_stock_deltas({ingredient.pk: entry.quantity})
 
             messages.success(request, f"Successfully added {entry.quantity} {ingredient.unit} to {ingredient.name}.")
             return redirect('inventory_dashboard')
-    else:
-        form = StockEntryForm()
 
     return render(request, 'inventory/add_stock.html', {'form': form, 'role': request.user.role,})
 
@@ -53,8 +48,10 @@ def add_stock(request):
 # def ingredient_list(request):
 #     ingredients = Ingredient.objects.all()
 #     return render(request, 'inventory/ingredient_list.html', {'ingredients': ingredients})
-@staff_required
+@management_required
 def ingredient_create(request):
+    if not request.user.store_id:
+        return redirect('no_permission')
     if request.method == 'POST':
         form = IngredientForm(request.POST)
         if form.is_valid():
@@ -66,9 +63,9 @@ def ingredient_create(request):
         form = IngredientForm()
     return render(request, 'inventory/ingredient_form.html', {'form': form, 'title': 'Add Ingredient', 'role': request.user.role,})
 
-@staff_required
+@management_required
 def ingredient_update(request, pk):
-    ingredient = get_object_or_404(Ingredient, pk=pk)
+    ingredient = get_object_or_404(outlet_scope(Ingredient.objects.all(), request.user), pk=pk)
     if request.method == 'POST':
         form = IngredientForm(request.POST, instance=ingredient)
         if form.is_valid():
@@ -78,9 +75,9 @@ def ingredient_update(request, pk):
         form = IngredientForm(instance=ingredient)
     return render(request, 'inventory/ingredient_form.html', {'form': form, 'title': 'Edit Ingredient', 'role': request.user.role,})
 
-@staff_required
+@management_required
 def ingredient_delete(request, pk):
-    ingredient = get_object_or_404(Ingredient, pk=pk)
+    ingredient = get_object_or_404(outlet_scope(Ingredient.objects.all(), request.user), pk=pk)
     if request.method == 'POST':
         ingredient.delete()
         return redirect('inventory_dashboard')
@@ -90,10 +87,11 @@ def ingredient_delete(request, pk):
 def stockentry_list(request):
     user = request.user
 
+    entries = outlet_scope(StockEntry.objects.select_related('ingredient'), user, 'ingredient__store_id').order_by('-timestamp')
     if user.role == 'cashier':
-        entries = StockEntry.objects.select_related('ingredient').filter(reason='manual_add').order_by('-timestamp')
-    else:
-        entries = StockEntry.objects.select_related('ingredient').order_by('-timestamp')
+        entries = entries.filter(reason='manual_add')
+        if 'export' in request.GET:
+            return redirect('no_permission')
 
 
     if 'export' in request.GET:
@@ -116,40 +114,66 @@ def stockentry_list(request):
 
     return render(request, 'inventory/stockentry_list.html', {'entries': entries, 'role': request.user.role,})
 
-@staff_required
-def stockentry_edit(request, pk):
-    entry = get_object_or_404(StockEntry, pk=pk)
+def apply_stock_deltas(deltas):
+    # Update in stable PK order and let the database do the addition to avoid stale writes.
+    for ingredient_id, delta in sorted(deltas.items()):
+        if delta:
+            Ingredient.objects.filter(pk=ingredient_id).update(quantity_in_stock=F('quantity_in_stock') + delta)
 
+
+def manual_stock_entries(request):
+    entries = outlet_scope(StockEntry.objects.all(), request.user, 'ingredient__store_id')
+    return entries.filter(reason__in=StockEntry.MANUAL_REASONS)
+
+
+@management_required
+@transaction.atomic
+def stockentry_edit(request, pk):
+    entries = manual_stock_entries(request)
     if request.method == 'POST':
-        form = StockEntryEditForm(request.POST, instance=entry)
-        if form.is_valid():
-            form.save()
-            return redirect('stockentry_list')
-    else:
-        form = StockEntryEditForm(instance=entry)
+        entries = entries.select_for_update(of=('self',))
+    entry = get_object_or_404(entries, pk=pk)
+    old_id, old_quantity = entry.ingredient_id, entry.quantity
+    form = StockEntryEditForm(request.POST if request.method == 'POST' else None, instance=entry)
+    form.fields['ingredient'].queryset = Ingredient.objects.filter(store_id=entry.ingredient.store_id)
+    if request.method == 'POST' and form.is_valid():
+        corrected = form.save()
+        deltas = {old_id: -old_quantity}
+        deltas[corrected.ingredient_id] = deltas.get(corrected.ingredient_id, 0) + corrected.quantity
+        apply_stock_deltas(deltas)
+        messages.success(request, 'Catatan dan saldo stok diperbarui.')
+        return redirect('stockentry_list')
 
     return render(request, 'inventory/stockentry_edit.html', {'form': form, 'entry': entry, 'role': request.user.role,})
 
-@staff_required
-def stockentry_delete(request, pk):
-    entry = get_object_or_404(StockEntry, pk=pk)
 
+@management_required
+@transaction.atomic
+def stockentry_delete(request, pk):
+    entries = manual_stock_entries(request)
     if request.method == 'POST':
+        entries = entries.select_for_update(of=('self',))
+    entry = get_object_or_404(entries, pk=pk)
+    if request.method == 'POST':
+        apply_stock_deltas({entry.ingredient_id: -entry.quantity})
         entry.delete()
+        messages.success(request, 'Catatan dihapus dan saldo stok dikoreksi.')
         return redirect('stockentry_list')
 
     return render(request, 'inventory/stockentry_delete_confirm.html', {'entry': entry, 'role': request.user.role,})
 
 
 # Smoothie Menu Views
-@staff_required
+@management_required
 def smoothie_menu_list(request):
     smoothies = SmoothieMenu.objects.filter(stores=request.user.store)
     return render(request, 'inventory/smoothie_menu_list.html', {'smoothies': smoothies, 'role': request.user.role,})
 
-@staff_required
+@management_required
 def smoothie_menu_delete(request, pk):
-    smoothie = get_object_or_404(SmoothieMenu, pk=pk)
+    smoothie = get_object_or_404(outlet_scope(SmoothieMenu.objects.all(), request.user, 'stores__id'), pk=pk)
+    if request.method == 'POST' and request.user.role != 'admin' and smoothie.stores.exclude(pk=request.user.store_id).exists():
+        return redirect('no_permission')
     if request.method == 'POST':
         try:
             smoothie.delete()
@@ -162,8 +186,10 @@ def smoothie_menu_delete(request, pk):
     return render(request, 'inventory/smoothie_menu_confirm_delete.html', {'smoothie': smoothie, 'role': request.user.role,})
 
 # menu & ingredient creation/editing views
-@staff_required
+@management_required
 def create_smoothie_menu(request):
+    if not request.user.store_id:
+        return redirect('no_permission')
     if request.method == 'POST':
         form = SmoothieMenuForm(request.POST)
         if form.is_valid():
@@ -183,10 +209,12 @@ def create_smoothie_menu(request):
         {'form': form, 'role': request.user.role}
     )
 
-@staff_required
+@management_required
 def smoothie_detail(request, pk):
-    smoothie = get_object_or_404(SmoothieMenu, pk=pk)
-    ingredients = SmoothieIngredient.objects.filter(smoothie=smoothie)
+    smoothie = get_object_or_404(outlet_scope(SmoothieMenu.objects.all(), request.user, 'stores__id'), pk=pk)
+    if request.method == 'POST' and request.user.role != 'admin' and smoothie.stores.exclude(pk=request.user.store_id).exists():
+        return redirect('no_permission')
+    ingredients = outlet_scope(SmoothieIngredient.objects.filter(smoothie=smoothie), request.user, 'ingredient__store_id')
 
     if request.method == 'POST':
         form = SmoothieMenuForm(request.POST, instance=smoothie)
@@ -202,19 +230,18 @@ def smoothie_detail(request, pk):
         'role': request.user.role,
     })
 
-@staff_required
+@management_required
 def add_smoothie_ingredient(request, pk):
-    smoothie = get_object_or_404(SmoothieMenu, pk=pk)
+    smoothie = get_object_or_404(outlet_scope(SmoothieMenu.objects.all(), request.user, 'stores__id'), pk=pk)
 
+    form = SmoothieIngredientForm(request.POST if request.method == 'POST' else None)
+    form.fields['ingredient'].queryset = Ingredient.objects.filter(store_id=request.user.store_id)
     if request.method == 'POST':
-        form = SmoothieIngredientForm(request.POST)
         if form.is_valid():
             smoothie_ingredient = form.save(commit=False)
             smoothie_ingredient.smoothie = smoothie
             smoothie_ingredient.save()
             return redirect('smoothie_detail', pk=smoothie.pk)
-    else:
-        form = SmoothieIngredientForm()
 
     return render(request, 'inventory/smoothie_ingredient_form.html', {
         'form': form,
@@ -222,16 +249,14 @@ def add_smoothie_ingredient(request, pk):
         'role': request.user.role,
     })
 
-@staff_required
+@management_required
 def edit_smoothie_ingredient(request, pk):
-    ingredient = get_object_or_404(SmoothieIngredient, pk=pk)
-    if request.method == 'POST':
-        form = SmoothieIngredientForm(request.POST, instance=ingredient)
-        if form.is_valid():
-            form.save()
-            return redirect('smoothie_detail', pk=ingredient.smoothie.pk)
-    else:
-        form = SmoothieIngredientForm(instance=ingredient)
+    ingredient = get_object_or_404(outlet_scope(SmoothieIngredient.objects.all(), request.user, 'ingredient__store_id'), pk=pk)
+    form = SmoothieIngredientForm(request.POST if request.method == 'POST' else None, instance=ingredient)
+    form.fields['ingredient'].queryset = Ingredient.objects.filter(store_id=ingredient.ingredient.store_id)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        return redirect('smoothie_detail', pk=ingredient.smoothie.pk)
 
     return render(request, 'inventory/smoothie_ingredient_form.html', {
         'form': form,
@@ -240,9 +265,9 @@ def edit_smoothie_ingredient(request, pk):
         'role': request.user.role,
     })
 
-@staff_required
+@management_required
 def delete_smoothie_ingredient(request, pk):
-    ingredient = get_object_or_404(SmoothieIngredient, pk=pk)
+    ingredient = get_object_or_404(outlet_scope(SmoothieIngredient.objects.all(), request.user, 'ingredient__store_id'), pk=pk)
     smoothie_pk = ingredient.smoothie.pk
     if request.method == 'POST':
         ingredient.delete()

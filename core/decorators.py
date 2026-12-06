@@ -3,7 +3,8 @@ from functools import wraps
 from django.contrib.auth.decorators import login_required
 
 
-STAFF_ROLES = ('admin', 'manager', 'cashier')
+MANAGEMENT_ROLES = ('admin', 'manager')
+STAFF_ROLES = (*MANAGEMENT_ROLES, 'cashier')
 
 def role_required(allowed_roles, *, login_url='login'):
     def decorator(view_func):
@@ -22,4 +23,13 @@ def role_required(allowed_roles, *, login_url='login'):
 
 
 staff_required = role_required(STAFF_ROLES)
+management_required = role_required(MANAGEMENT_ROLES)
 member_required = role_required('member', login_url='member_login')
+
+
+def outlet_scope(queryset, user, field='store_id'):
+    if user.role == 'admin':
+        return queryset
+    if not user.store_id:
+        return queryset.none()
+    return queryset.filter(**{field: user.store_id})

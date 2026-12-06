@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}My App{% endblock %}</title>
     <style>
         body {
@@ -119,7 +120,10 @@
             <a href="/inventory">Inventory</a>
             <a href="/sales">Sales</a>
             <a href="/customers">Customers</a>
-            <a href="/employee/attendance">Employees</a>
+            <a href="{% url 'attendance_list' %}">Employees</a>
+            {% if request.user.role == 'cashier' or request.user.role == 'manager' or request.user.role == 'admin' %}
+              <a href="{% url 'leave_requests' %}">Izin Saya</a>
+            {% endif %}
 
             {% if role == 'admin' or role == 'manager' %}
             <a href="/analytics">Analytics</a>

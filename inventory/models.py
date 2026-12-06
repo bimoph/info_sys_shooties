@@ -14,6 +14,12 @@ class Ingredient(models.Model):
    
 
 class StockEntry(models.Model):
+    MANUAL_REASONS = ('manual_add', 'manual_deduct')
+
+    @property
+    def is_manual(self):
+        return self.reason in self.MANUAL_REASONS
+
     # store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name='stock_entries', blank=True, null=True)
 
     ingredient = models.ForeignKey(Ingredient, on_delete=models.CASCADE)

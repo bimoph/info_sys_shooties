@@ -1,0 +1,12 @@
+{% extends 'founder/base.html' %}
+{% block content %}
+<section>
+  <h1>Hapus kabar?</h1>
+  <p>“{{ post.title }}” akan dihapus dari Ruang Founder.</p>
+  <form method="post" class="post-actions">
+    {% csrf_token %}
+    <a class="button" href="{% url 'home' %}#shooties-update">Batal</a>
+    <button class="accent" type="submit">Hapus kabar</button>
+  </form>
+</section>
+{% endblock %}

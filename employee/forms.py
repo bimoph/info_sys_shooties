@@ -11,3 +11,17 @@ class AttendanceCheckOutForm(forms.ModelForm):
     class Meta:
         model = Attendance
         fields = ['check_out_photo']
+
+from .models import LeaveRequest
+
+
+class LeaveRequestForm(forms.ModelForm):
+    class Meta:
+        model = LeaveRequest
+        fields = ("kind", "start_date", "end_date", "reason")
+        labels = {"kind":"Jenis izin", "start_date":"Tanggal mulai", "end_date":"Tanggal selesai", "reason":"Catatan (opsional)"}
+        widgets = {
+            "start_date":forms.DateInput(attrs={"type":"date"}),
+            "end_date":forms.DateInput(attrs={"type":"date"}),
+            "reason":forms.Textarea(attrs={"rows":3,"placeholder":"Cukup info yang dibutuhkan tim. Tidak perlu diagnosis atau dokumen medis."}),
+        }

@@ -1,111 +1,40 @@
-{% extends 'base.html' %}
-
+{% extends "employee/workforce_base.html" %}
 {% load humanize %}
-{% block title %}Payroll Records{% endblock %}
-
-{% block extra_css %}
-<style>
-.page-container {
-  max-width: 900px;
-  margin: 40px auto 60px;
-  padding: 0 16px;
-  font-family: Arial, sans-serif;
-}
-h2 {
-  font-weight: 700;
-  font-size: 28px;
-  color: #222;
-  margin-bottom: 24px;
-}
-.navigation-link {
-  display: inline-block;
-  margin-bottom: 20px;
-  color: #007bff;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 15px;
-}
-.navigation-link:hover {
-  text-decoration: underline;
-}
-table.payroll-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: #fff;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.05);
-  border-radius: 8px;
-  overflow: hidden;
-  font-size: 15px;
-}
-table.payroll-table th,
-table.payroll-table td {
-  padding: 14px 20px;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
-  vertical-align: middle;
-  color: #444;
-}
-table.payroll-table th {
-  background-color: #f8f9fa;
-  font-weight: 700;
-  color: #555;
-}
-table.payroll-table tbody tr:last-child td {
-  border-bottom: none;
-}
-table.payroll-table tbody tr:hover {
-  background-color: #f1f7ff;
-}
-a.detail-link {
-  color: #007bff;
-  text-decoration: none;
-  font-weight: 600;
-  border: 1.5px solid #007bff;
-  padding: 6px 14px;
-  border-radius: 6px;
-  transition: background-color 0.3s ease;
-}
-a.detail-link:hover {
-  background-color: #007bff;
-  color: white;
-}
-</style>
-{% endblock %}
-
-{% block content %}
-<div class="page-container" role="main">
-  <h2>Payroll Records</h2>
-
-  <a href="{% url 'attendance_list' %}" class="navigation-link" aria-label="Go to attendance records">← Attendance Records</a>
-
-  {% if payrolls %}
-  <table class="payroll-table" role="table" aria-describedby="payroll-description">
-    <caption id="payroll-description" class="sr-only">List of payroll records with payment status</caption>
-    <thead>
+{% block title %}Dashboard Payroll | Shooties{% endblock %}
+{% block workforce_heading %}<h2>Dashboard payroll</h2><p>Satu baris per orang. Periode mengikuti tanggal akhir rekap gaji. Status dibayar dicatat manual, bukan transfer.</p>{% endblock %}
+{% block workforce_content %}
+<div class="wf-panel">
+  <form class="wf-filter" method="get"><label for="pay-month">Bulan</label><input id="pay-month" name="month" type="month" value="{{ month|date:'Y-m' }}" required><button type="submit">Tampilkan</button></form>
+  {% if rows %}
+  <div class="wf-tbl">
+    <table role="table" aria-label="Rekap payroll per orang">
+      <thead><tr><th scope="col">Karyawan</th><th scope="col">Hari kerja</th><th scope="col">Total bonus</th><th scope="col">Total gaji</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
+      <tbody>{% for row in rows %}
       <tr>
-        <th scope="col">Employee</th>
-        <th scope="col">Period</th>
-        <th scope="col">Total Paid</th>
-        <th scope="col">Paid?</th>
-        <th scope="col">Actions</th>
+        <td data-label="Karyawan"><strong>{{ row.employee.name }}</strong></td>
+        <td data-label="Hari kerja">{% if not row.batches or row.missing_days %}<span class="wf-mute">Belum lengkap</span>{% else %}{{ row.day_count }}{% endif %}</td>
+        <td data-label="Total bonus">{% if not row.batches or row.unknown_bonus %}<span class="wf-mute">{% if row.unknown_bonus %}Riwayat tidak lengkap{% else %}Belum direkap{% endif %}</span>{% else %}Rp {{ row.bonus|intcomma }}{% endif %}</td>
+        <td data-label="Total gaji">{% if row.batches %}<strong>Rp {{ row.total|intcomma }}</strong>{% else %}<span class="wf-mute">Belum direkap</span>{% endif %}</td>
+        <td data-label="Status"><div>
+          {% if row.pending_ids %}<span class="wf-pill pending">{% if row.has_both %}Dibayar sebagian{% else %}Belum dibayar{% endif %}</span><br><small>Sisa Rp {{ row.unpaid|intcomma }}</small>
+          {% elif row.batches %}<span class="wf-pill">Sudah dibayar</span>{% endif %}
+          {% if row.unbatched %}<div class="wf-mute">{{ row.unbatched }} shift belum direkap</div>{% endif %}
+        </div></td>
+        <td data-label="Aksi"><div class="wf-actions">
+          {% if row.unbatched %}<form method="post" action="{% url 'prepare_payroll' row.employee.pk %}">
+            {% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}"><button type="submit">Siapkan rekap</button>
+          </form>{% endif %}
+          {% if row.pending_ids and not row.unbatched %}<form method="post" action="{% url 'mark_employee_paid' row.employee.pk %}">
+            {% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
+            {% for id in row.pending_ids %}<input type="hidden" name="payroll_ids" value="{{ id }}">{% endfor %}
+            <button class="is-primary" type="submit">Tandai sudah dibayar</button>
+          </form>{% endif %}
+          {% if row.batches %}<details><summary>Detail rekap</summary>{% for batch in row.batches %}<a href="{% url 'payroll_detail' batch.pk %}">{{ batch.period_start|date:"d M" }} – {{ batch.period_end|date:"d M" }}</a><br>{% endfor %}</details>{% endif %}
+        </div></td>
       </tr>
-    </thead>
-    <tbody>
-      {% for payroll in payrolls %}
-      <tr>
-        <td>{{ payroll.employee.name }}</td>
-        <td>{{ payroll.period_start|date:"Y-m-d" }} – {{ payroll.period_end|date:"Y-m-d" }}</td>
-        <td>Rp {{ payroll.total_paid|intcomma }}</td>
-        <td>{{ payroll.is_paid|yesno:"Yes,No" }}</td>
-        <td>
-          <a href="{% url 'payroll_detail' payroll.pk %}" class="detail-link" aria-label="View details for payroll of {{ payroll.employee.name }}">Detail</a>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p style="font-style: italic; color: #666; margin-top: 24px;">No payroll records found.</p>
-  {% endif %}
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="wf-hint">Belum ada rekap gaji atau shift selesai untuk bulan ini.</p>{% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block extra_css %}
+<style>
+.workforce{max-width:1080px;margin:20px auto;color:#163229;font-family:system-ui,sans-serif}
+.workforce h2{margin:.1rem 0 .4rem;font-size:clamp(1.55rem,5vw,2.25rem);letter-spacing:-.035em}
+.workforce h3{margin:.2rem 0 .5rem}
+.workforce p{line-height:1.55}
+.wf-hero,.wf-panel,.wf-card{background:#fff;border:1px solid #dce7df;border-radius:16px;padding:clamp(14px,3vw,25px);margin:12px 0}
+.wf-hero{background:#edf7e8;border-color:#cbdcc7}
+.wf-kicker{color:#356850;text-transform:uppercase;font-size:.75rem;font-weight:750;letter-spacing:.11em}
+.wf-nav,.wf-actions,.wf-filter{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:.75rem 0}
+.wf-nav a,.wf-btn,.wf-filter button,.wf-actions button{display:inline-flex;min-height:42px;align-items:center;justify-content:center;padding:.5rem .8rem;border:1px solid #b7d0bf;border-radius:9px;font:inherit;font-weight:650;cursor:pointer;color:#13402e;background:#fff;text-decoration:none;box-sizing:border-box}
+.wf-btn.is-primary,.wf-actions button.is-primary{background:#1f573e;color:white;border-color:#1f573e}
+.wf-tbl{overflow-x:auto}
+.wf-tbl th,.wf-tbl td{padding:.75rem .55rem;font-size:.92rem}
+.wf-tbl th{position:static;background:#f1f7f1}
+.wf-pill{display:inline-block;background:#e8f2e8;padding:.2rem .55rem;border-radius:1rem;font-size:.8rem;font-weight:650}
+.wf-pill.pending{background:#fff1d5;color:#693c01}
+.wf-pill.rejected{background:#fae4e1;color:#7a2319}
+.wf-mute,.wf-hint{color:#4d6759;font-size:.88rem}
+.workforce input,.workforce textarea,.workforce select{font:inherit;max-width:100%;padding:.5rem;border:1px solid #adc4b4;border-radius:8px;box-sizing:border-box;min-height:40px}
+.workforce textarea{width:min(100%, 34rem)}
+.workforce label{display:block;font-weight:650;margin-bottom:.2rem}
+.workforce a:focus-visible,.workforce button:focus-visible,.workforce input:focus-visible{outline:3px solid #5c944d;outline-offset:2px}
+.wf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.wf-card{margin:0;overflow-wrap:anywhere}
+.wf-msg{background:#e5f2e5;border-radius:10px;padding:10px 14px;margin:8px 0}
+.wf-error,.errorlist{color:#8a231b}
+@media(max-width:700px){
+.wf-tbl table,.wf-tbl tbody{display:block}
+.wf-tbl thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.wf-tbl tr{display:block;padding:.35rem .65rem;margin:.6rem 0;border:1px solid #dce7df;border-radius:12px}
+.wf-tbl td{display:grid;grid-template-columns:minmax(75px,.8fr) minmax(0,1.3fr);gap:8px;padding:.5rem .2rem}
+.wf-tbl td:before{content:attr(data-label);color:#43634f;font-weight:650}
+.wf-tbl td:last-child{border-bottom:0}
+.wf-tbl .wf-actions{margin:0}
+}
+</style>
+{% endblock %}
+{% block content %}
+<section class="workforce">
+  <div class="wf-hero"><div class="wf-kicker">Tim Shooties</div>{% block workforce_heading %}{% endblock %}</div>
+  <div class="wf-nav" aria-label="Menu tim">
+    <a href="{% url 'attendance_list' %}">Absensi</a><a href="{% url 'leave_requests' %}">Izin saya</a>
+    {% if role == 'admin' or role == 'manager' %}<a href="{% url 'leave_dashboard' %}">Dashboard izin</a><a href="{% url 'payroll_list' %}">Payroll</a>{% endif %}
+  </div>
+  {% for message in messages %}<p class="wf-msg {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+  {% block workforce_content %}{% endblock %}
+</section>
+{% endblock %}

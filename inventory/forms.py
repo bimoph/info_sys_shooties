@@ -1,9 +1,22 @@
 from django import forms
+from math import isfinite
 from .models import StockEntry, Ingredient, SmoothieMenu, SmoothieIngredient
 from django.forms import inlineformset_factory
 
 
+def validate_movement(value, *, deduction=False):
+    if not isfinite(value) or (value >= 0 if deduction else value <= 0):
+        raise forms.ValidationError(
+            'Masukkan jumlah negatif untuk pengurangan stok.' if deduction
+            else 'Masukkan jumlah lebih dari nol.'
+        )
+    return value
+
+
 class StockEntryForm(forms.ModelForm):
+    def clean_quantity(self):
+        return validate_movement(self.cleaned_data['quantity'])
+
     class Meta:
         model = StockEntry
         fields = ['ingredient', 'quantity']
@@ -44,6 +57,17 @@ class SmoothieIngredientForm(forms.ModelForm):
 
 
 class StockEntryEditForm(forms.ModelForm):
+    def clean_quantity(self):
+        return validate_movement(
+            self.cleaned_data['quantity'], deduction=self.instance.reason == 'manual_deduct',
+        )
+
+    def clean_ingredient(self):
+        ingredient = self.cleaned_data['ingredient']
+        if ingredient.pk != self.instance.ingredient_id and ingredient.unit != self.instance.ingredient.unit:
+            raise forms.ValidationError('Bahan pengganti harus memakai satuan yang sama.')
+        return ingredient
+
     class Meta:
         model = StockEntry
         fields = ['ingredient', 'quantity']

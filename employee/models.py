@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 from django.utils import timezone
 from datetime import timedelta
 from core.models import Store
@@ -37,11 +38,10 @@ class Attendance(models.Model):
             return delta.total_seconds() / 3600
         return 0
 
-    def salary_earned(self):
+    def salary_breakdown(self):
         # --- BASE SALARY LOGIC (your original rules) ---
         hours = self.duration_in_hours()
         full_day = self.employee.daily_salary
-        print(f"Calculating salary for {self.employee.name} with {full_day} daily salary.")
         if hours >= 9:
             base_salary = full_day
         elif hours >= 8.5:
@@ -53,9 +53,7 @@ class Attendance(models.Model):
 
         # --- SALES CALCULATION ---
         # Get the date of the attendance
-        attendance_date = self.check_in.date()
-        print(f"Attendance date: {attendance_date}")
-        print(f"Employee's store: {self.store}")
+        attendance_date = timezone.localdate(self.check_in)
         
         # Get all orders for this store on this date
         orders = Order.objects.filter(
@@ -67,14 +65,17 @@ class Attendance(models.Model):
         total_cups = OrderItem.objects.filter(
             order__in=orders
         ).aggregate(total=Sum('quantity'))['total'] or 0
-        print(f"Total cups sold on {attendance_date} at store {self.store}: {total_cups}")
         # --- BONUS RULES ---
         bonus = 0
         if total_cups > 100:
             bonus += 30000  # base bonus
             bonus += (total_cups - 100) * 1000  # extra per cup
 
-        return base_salary + bonus
+        return base_salary, bonus
+
+    def salary_earned(self):
+        base, bonus = self.salary_breakdown()
+        return base + bonus
 
     def __str__(self):
         return f"{self.employee.name} - {self.check_in.date()}"
@@ -84,9 +85,35 @@ class Payroll(models.Model):
     period_start = models.DateField(blank=True, null=True)
     period_end = models.DateField(blank=True, null=True)
     total_paid = models.IntegerField(blank=True, null=True)
+    total_bonus = models.PositiveIntegerField(blank=True, null=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     is_paid = models.BooleanField(default=False)
 
 
     def __str__(self):
         return f"{self.employee.name} - {self.period_start} to {self.period_end}"
+
+class LeaveRequest(models.Model):
+    class Kind(models.TextChoices):
+        SICK = "sick", "Sakit"
+        OTHER = "other", "Izin lainnya"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Menunggu"
+        APPROVED = "approved", "Disetujui"
+        REJECTED = "rejected", "Ditolak"
+
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="leave_requests")
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name="leave_requests")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_leaves")
+
+    class Meta:
+        constraints = [models.CheckConstraint(check=models.Q(end_date__gte=models.F("start_date")), name="leave_valid_date_range")]
+        indexes = [models.Index(fields=["store", "status", "-created_at"], name="leave_store_status_idx")]

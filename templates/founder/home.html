@@ -1,7 +1,45 @@
 {% extends 'founder/base.html' %}
+{% load static %}
 {% block content %}
 <section class="hero"><div class="kicker">Ruang Founder</div><h1>Hai, {{ user.first_name|default:user.username }}!</h1>
-<a class="button" href="{% url 'finance' %}?new=1">+ Catat transaksi</a> <a class="button" href="{% url 'analytics_dashboard' %}">Lihat Analytics →</a></section>
-<div class="pair"><section><h2>Shooties Update!</h2><p>Update internal dan eksternal segera hadir.</p></section>
-<section><h2>Shooties People & Gallery</h2><p>Profil tim dan galeri segera hadir.</p></section></div>
+<a class="button" href="{% url 'finance' %}?new=1">+ Catat transaksi</a> <a class="button" href="{% url 'analytics_dashboard' %}">Lihat Analytics →</a> <a class="button" href="{% url 'leave_dashboard' %}">Dashboard izin</a> <a class="button" href="{% url 'payroll_list' %}">Payroll</a></section>
+
+<div class="pair">
+  <section id="shooties-update" aria-labelledby="updates-heading">
+    <div class="row">
+      <h2 id="updates-heading">Shooties Update!</h2>
+      <a class="button accent" href="{% url 'founder_post_create' %}">+ Buat kabar</a>
+    </div>
+    <p>Kabar internal, hanya untuk Founder.</p>
+    <div class="post-list">
+      {% for post in posts %}
+        <article>
+          <h3>{{ post.title }}</h3>
+          <small>Dibuat {{ post.created_at|date:"j M Y, H:i" }} WIB</small>
+          <p class="post-copy">{{ post.body }}</p>
+          <div class="post-actions">
+            <a class="button" href="{% url 'founder_post_edit' post.pk %}" aria-label="Edit {{ post.title }}">Edit</a>
+            <a class="button" href="{% url 'founder_post_delete' post.pk %}" aria-label="Hapus {{ post.title }}">Hapus</a>
+          </div>
+        </article>
+      {% empty %}
+        <p class="empty">Belum ada kabar. Buat kabar pertama.</p>
+      {% endfor %}
+    </div>
+    {% if posts.has_other_pages %}
+      <nav class="post-actions" aria-label="Halaman kabar">
+        {% if posts.has_previous %}<a href="?posts={{ posts.previous_page_number }}#shooties-update">Sebelumnya</a>{% endif %}
+        <small>Halaman {{ posts.number }} dari {{ posts.paginator.num_pages }}</small>
+        {% if posts.has_next %}<a href="?posts={{ posts.next_page_number }}#shooties-update">Berikutnya</a>{% endif %}
+      </nav>
+    {% endif %}
+  </section>
+  <section aria-labelledby="gallery-heading">
+    <h2 id="gallery-heading">Shooties People &amp; Gallery</h2>
+    <figure class="shooties-logo-card">
+      <img src="{% static 'branding/shooties_logo.png' %}" alt="Logo Shooties Smoothies" width="400" height="180">
+      <figcaption>Logo Shooties Smoothies</figcaption>
+    </figure>
+  </section>
+</div>
 {% endblock %}

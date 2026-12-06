@@ -112,7 +112,8 @@
           {% endif %}
         </td>
       </tr>
-      <tr>
+      {% if role == 'admin' or role == 'manager' %}
+<tr>
         <th scope="row">Salary Earned</th>
         <td>
           {% if attendance.check_out %}
@@ -122,6 +123,7 @@
           {% endif %}
         </td>
       </tr>
+          {% endif %}
     </tbody>
   </table>
 
