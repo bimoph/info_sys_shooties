@@ -19,7 +19,7 @@ def deduct_recipe_stock(smoothie, quantity):
 
 
 @transaction.atomic
-def complete_member_checkout(checkout, *, reviewer=None, simulated=False, redeem=False):
+def complete_member_checkout(checkout, *, reviewer=None, simulated=False, redeem=False, gateway=False):
     # The conditional write serializes retries before any order or stock is changed.
     claimed = MemberCheckout.objects.filter(pk=checkout.pk, order__isnull=True, verified_at__isnull=True)
     if reviewer:
@@ -29,7 +29,7 @@ def complete_member_checkout(checkout, *, reviewer=None, simulated=False, redeem
     checkout.refresh_from_db()
     if checkout.closed or checkout.waiting_qris:
         raise PickupExpired
-    if redeem != bool(checkout.passport_id) or (redeem and (reviewer or simulated)):
+    if redeem != bool(checkout.passport_id) or (redeem and (reviewer or simulated or gateway)):
         raise ValidationError('Metode pembayaran tidak sesuai.')
     customer = Customer.objects.select_for_update().get(user=checkout.member)
     method = PaymentMethod.objects.get(name__iexact='Shooties Passport' if redeem else 'QRIS', is_active=True)
@@ -57,7 +57,35 @@ def complete_member_checkout(checkout, *, reviewer=None, simulated=False, redeem
         customer.add_stamps(sum(item.quantity for item in items))
     checkout.order = order
     checkout.is_simulated = simulated
-    if simulated:
+    if gateway:
+        checkout.payment_reference = f'DOKU-{checkout.gateway_invoice}'
+    elif simulated:
         checkout.payment_reference = f'DEMO-{checkout.pk}'
     checkout.save(update_fields=['order', 'is_simulated', 'payment_reference'])
     return order
+
+
+def settle_gateway_payment(invoice, amount, paid_at):
+    """Record a successful DOKU payment and create the POS order when it still fits the checkout.
+
+    Safe to call repeatedly (webhook retries, status checks). Returns the checkout or None.
+    """
+    from . import doku
+    with transaction.atomic():
+        checkout = MemberCheckout.objects.select_for_update().filter(gateway_invoice=invoice).first()
+        if checkout is None or not invoice:
+            return None
+        if not checkout.gateway_paid_at:
+            checkout.gateway_paid_at = paid_at or timezone.now()
+            checkout.gateway_amount = amount
+            checkout.save(update_fields=['gateway_paid_at', 'gateway_amount'])
+    if checkout.order_id or checkout.passport_id or amount != checkout.total_price:
+        return checkout
+    try:
+        with transaction.atomic():
+            complete_member_checkout(checkout, gateway=True, simulated=doku.is_sandbox())
+    except (PickupExpired, ValidationError):
+        # Paid late or after cancelling: the payment stays recorded for staff follow-up.
+        pass
+    checkout.refresh_from_db()
+    return checkout

@@ -74,14 +74,30 @@ class MemberCheckout(models.Model):
     payment_deadline = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
 
+    # DOKU Checkout. An empty invoice means the checkout uses the manual QRIS flow.
+    gateway_invoice = models.CharField(max_length=64, blank=True, db_index=True)
+    gateway_url = models.URLField(max_length=500, blank=True)
+    gateway_paid_at = models.DateTimeField(null=True, blank=True)
+    gateway_amount = models.PositiveIntegerField(null=True, blank=True)
+    gateway_resolved_at = models.DateTimeField(null=True, blank=True)
+
     @property
     def awaiting_review(self):
         return bool(self.payment_reference and not self.payment_needs_correction and not self.order_id)
 
     @property
+    def paid_in_time(self):
+        return bool(self.gateway_paid_at and (not self.payment_deadline or self.gateway_paid_at <= self.payment_deadline))
+
+    @property
+    def gateway_followup(self):
+        """Paid through DOKU, but no order could be created (late, cancelled or wrong amount)."""
+        return bool(self.gateway_paid_at and not self.order_id)
+
+    @property
     def payment_expired(self):
-        return bool(not self.order_id and not self.awaiting_review and self.payment_deadline
-                    and timezone.now() >= self.payment_deadline)
+        return bool(not self.order_id and not self.awaiting_review and not self.paid_in_time
+                    and self.payment_deadline and timezone.now() >= self.payment_deadline)
 
     @property
     def closed(self):
@@ -109,6 +125,8 @@ class MemberCheckout(models.Model):
             if self.order.is_served:
                 return 'Sudah diambil'
             return 'Siap diambil' if self.order.is_ready else 'Sedang disiapkan'
+        if self.gateway_paid_at:
+            return 'Pembayaran diterima · Hubungi outlet'
         if self.cancelled_at:
             return 'Pesanan dibatalkan'
         if self.payment_expired:

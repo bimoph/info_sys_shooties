@@ -4,6 +4,28 @@
 {% block content %}
 <h1>Verifikasi QRIS Member</h1>
 {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% if followups %}
+<h2>Pembayaran DOKU perlu tindak lanjut</h2>
+<p>Pelanggan sudah membayar lewat DOKU, tetapi pesanan tidak dibuat otomatis. Hubungi pelanggan untuk refund atau pesanan manual.</p>
+{% for checkout in followups %}
+  <article style="border: 1px solid #e0a800; padding: 1rem; margin-bottom: 1rem;">
+    <h3>{{ checkout.store.name }} · {{ checkout.member.username }}</h3>
+    <p>Invoice {{ checkout.gateway_invoice }} · Dibayar {{ checkout.gateway_amount|rupiah }} dari {{ checkout.total_price|rupiah }} · {{ checkout.gateway_paid_at|date:"d M, H.i" }} WIB</p>
+    <p><strong>
+      {% if checkout.gateway_amount != checkout.total_price %}Nominal tidak sama dengan total pesanan.
+      {% elif checkout.cancelled_at %}Dibayar setelah pesanan dibatalkan.
+      {% elif not checkout.paid_in_time %}Dibayar setelah batas waktu pembayaran.
+      {% elif checkout.pickup_expired %}Jadwal ambil sudah lewat.
+      {% else %}Pesanan gagal dibuat. Cek profil pelanggan dan metode QRIS.{% endif %}
+    </strong></p>
+    <form method="post" action="{% url 'resolve_gateway_payment' checkout.pk %}">
+      {% csrf_token %}
+      <button type="submit">Tandai sudah ditindaklanjuti</button>
+    </form>
+  </article>
+{% endfor %}
+<h2>Menunggu verifikasi manual</h2>
+{% endif %}
 {% for checkout in checkouts %}
   <article style="border: 1px solid #ddd; padding: 1rem; margin-bottom: 1rem;">
     <h2>{{ checkout.store.name }} · {{ checkout.member.username }}</h2>
