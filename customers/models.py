@@ -3,10 +3,15 @@ import uuid
 
 from django.db import models
 from django.utils import timezone
+from django.conf import settings
 
 
 
 class Customer(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='member_profile', limit_choices_to={'role': 'member'},
+    )
     name = models.CharField(max_length=100)
     phone = models.CharField(max_length=15, unique=True)
     joined_at = models.DateField(auto_now_add=True)

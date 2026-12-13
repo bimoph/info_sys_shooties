@@ -1,0 +1,63 @@
+{% load static %}
+<style>
+.promos{position:relative;width:94%;margin:-42px auto 22px}
+.promo-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:20px;box-shadow:0 7px 20px #67351120}
+.promo-track>*{flex:0 0 100%;min-width:0;scroll-snap-align:start}
+.passport-ticket{display:grid;grid-template-columns:58% 42%;align-items:center;position:relative;overflow:hidden;padding:clamp(13px,4vw,20px);border-radius:20px;background:#fff5e3;border:2px solid white;color:#522110;text-decoration:none}
+.passport-ticket:focus-visible{outline-offset:-4px}
+.ticket-copy{position:relative;z-index:1}
+.ticket-tag{display:table;margin-bottom:6px;padding:2px 10px;border-radius:12px;background:#af303e;color:white;font-size:12px;font-weight:700}
+.ticket-kicker{display:block;font-size:clamp(11px,3vw,13px);letter-spacing:.2px;font-weight:800;color:#913911}
+.ticket-title{display:block;margin:6px 0 12px;font-size:clamp(21px,6.6vw,32px);letter-spacing:-.8px;font-weight:900;line-height:1.1}
+.ticket-title b{display:table;color:#482309;background:linear-gradient(transparent 56%,#bfdf64 56%);font-weight:inherit}
+.ticket-link{font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.ticket-art{position:relative;aspect-ratio:1}
+.ticket-art::before{content:"";position:absolute;inset:-18% -65% -18% 5%;border-radius:50%;background:#ffe1b2}
+.ticket-art img{position:absolute;display:block;height:auto;border:2px solid white;border-radius:9px;box-shadow:0 5px 10px #642b132b}
+.ticket-cover{width:86%;right:5%;top:0;transform:rotate(9deg)}
+.ticket-stamps{width:97%;left:1%;bottom:0;transform:rotate(-7deg)}
+.promo-pages{display:flex;justify-content:center;flex-wrap:wrap}
+.promo-pages button{width:44px;height:44px;display:grid;place-items:center;background:none;padding:0}
+.promo-pages button::before{content:"";width:9px;height:9px;background:#89776b;border-radius:9px}
+.promo-pages [aria-current=true]::before{width:23px;background:#aa450e}
+</style>
+<aside class="promos" aria-label="Promo Shooties">
+  <div class="promo-track">
+    <a class="passport-ticket" href="{% if user.role == 'member' and user.member_profile %}{% url 'member_profile' user.member_profile.phone %}{% else %}{% url 'passport_lookup_page' %}{% endif %}">
+      <span class="ticket-copy">
+        <span class="ticket-tag">Promo</span>
+        <span class="ticket-kicker">SHOOTIES PASSPORT</span>
+        <strong class="ticket-title">Beli 5 cup,<b>gratis 1 cup!</b></strong>
+        <span class="ticket-link">Cek stamp kamu →</span>
+      </span>
+      <span class="ticket-art" aria-hidden="true">
+        <img class="ticket-cover" src="{% static 'branding/passport-cover.png' %}" width="1063" height="650" alt="">
+        <img class="ticket-stamps" src="{% static 'branding/passport-stamps.png' %}" width="1063" height="650" alt="">
+      </span>
+    </a>
+    {# Tambahkan satu tautan di sini untuk setiap promo baru. #}
+  </div>
+  <div class="promo-pages"></div>
+</aside>
+<script>
+(() => {
+  const track = document.querySelector('.promo-track');
+  const slides = Array.from(track.children);
+  if (slides.length < 2) return;
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const index = slides.indexOf(entry.target);
+      track.nextElementSibling.children[index].setAttribute('aria-current', String(entry.intersectionRatio >= .5));
+    }
+  }, {root:track, threshold:.5});
+  slides.forEach((slide, index) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.setAttribute('aria-label', 'Lihat promo ' + (index + 1));
+    dot.onclick = () => track.scrollTo({left:slide.offsetLeft - slides[0].offsetLeft});
+    track.nextElementSibling.append(dot);
+    observer.observe(slide);
+  });
+  track.style.scrollbarWidth = 'none';
+})();
+</script>

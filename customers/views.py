@@ -1,9 +1,12 @@
 from django.shortcuts import render
+from django.core import signing
+from django.contrib.auth.views import redirect_to_login
 from .models import Customer
 from .forms import CustomerForm
 from django.shortcuts import get_object_or_404, redirect
 from django.http import HttpResponse
-from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from core.decorators import staff_required
 from django.urls import reverse
 from sales.models import Order
 from customers.utils import find_customer_by_phone, normalize_phone  # import helper
@@ -14,12 +17,12 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 
 
-@login_required
+@staff_required
 def customer_list(request):
     customers = Customer.objects.all().order_by('-joined_at')
     return render(request, 'customers/customer_list.html', {'customers': customers, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def add_customer(request):
     if request.method == 'POST':
         form = CustomerForm(request.POST)
@@ -30,13 +33,13 @@ def add_customer(request):
         form = CustomerForm()
     return render(request, 'customers/add_customer.html', {'form': form, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def customer_detail(request, pk):
     customer = get_object_or_404(Customer, pk=pk)
     orders = customer.order_set.prefetch_related('orderitem_set__smoothie').all()
     return render(request, 'customers/customer_detail.html', {'customer': customer, 'orders': orders, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def delete_customer(request, pk):
     customer = get_object_or_404(Customer, pk=pk)
     if request.method == 'POST':
@@ -44,7 +47,7 @@ def delete_customer(request, pk):
         return redirect('customer_list')
     return render(request, 'customers/customer_confirm_delete.html', {'customer': customer, 'role': request.user.role,})
 
-@login_required
+@staff_required
 def edit_customer(request, pk):
     customer = get_object_or_404(Customer, pk=pk)
     if request.method == 'POST':
@@ -57,7 +60,7 @@ def edit_customer(request, pk):
     return render(request, 'customers/edit_customer.html', {'form': form, 'customer': customer, 'role': request.user.role,})
 
 
-@login_required
+@staff_required
 def customer_orders(request, customer_id):
     customer = get_object_or_404(Customer, id=customer_id)
     orders = Order.objects.filter(customer=customer).order_by('-created_at')
@@ -68,7 +71,7 @@ def customer_orders(request, customer_id):
     })
 
 
-@login_required
+@staff_required
 def customer_spending_report(request):
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
@@ -96,20 +99,21 @@ def customer_spending_report(request):
 
 
 def member_lookup(request):
-    """Public landing at '/': a member enters their phone to reach their profile."""
+    if request.method == 'GET' and request.path == '/':
+        return render(request, 'members/home.html')
     error = None
     phone_value = ''
     if request.method == 'POST':
         phone_value = request.POST.get('phone', '').strip()
         if any(ch.isalpha() for ch in phone_value):
-            error = "Phone number must contain digits only (no letters)."
+            error = "Nomor telepon tidak boleh berisi huruf."
         elif not normalize_phone(phone_value):
-            error = "Please enter your phone number."
+            error = "Masukkan nomor telepon."
         else:
             customer = find_customer_by_phone(phone_value)
             if customer:
                 return redirect('member_profile', phone=customer.phone)
-            error = "No member found with that phone number. Please register first."
+            error = "Passport belum ditemukan. Cek kembali nomormu atau daftar."
     return render(request, 'customers/member_lookup.html', {
         'error': error,
         'phone_value': phone_value,
@@ -126,6 +130,8 @@ def register_customer(request):
         existing = find_customer_by_phone(phone)
 
         if existing:
+            if existing.user_id:
+                return redirect('member_login')
             already_registered = True
             existing_customer = existing
         elif form.is_valid():
@@ -144,6 +150,11 @@ def register_customer(request):
 @ensure_csrf_cookie
 def member_profile(request, phone):
     customer = get_object_or_404(Customer, phone=phone)
+    if customer.user_id:
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path(), reverse('member_login'))
+        if request.user.pk != customer.user_id:
+            raise PermissionDenied
 
     # Shooties Passport: active card (auto-created if none) + claimed history.
     active_passport = customer.active_passport()
@@ -195,8 +206,8 @@ def member_profile(request, phone):
     member_url = request.build_absolute_uri(reverse('member_profile', args=[customer.phone]))
 
     return render(request, 'customers/member_profile.html', {
+        'signup_token': signing.dumps(customer.pk, salt='member-signup') if not customer.user_id else '',
         'customer': customer,
-        'orders': orders,
         'total_orders': total_orders,
         'total_spent_formatted': total_spent_formatted,
         'total_cups': total_cups,
@@ -217,6 +228,8 @@ def member_profile(request, phone):
 @require_POST
 def passport_claim(request, phone):
     customer = get_object_or_404(Customer, phone=phone)
+    if customer.user_id and request.user.pk != customer.user_id:
+        raise PermissionDenied
     passport = customer.active_passport()
     if not passport.can_claim:
         return JsonResponse({'success': False, 'error': 'Passport not complete yet.'}, status=400)
@@ -225,7 +238,7 @@ def passport_claim(request, phone):
 
 
 # GET: /customers/passport/lookup/?uuid=...  — cashier scans the claim QR
-@login_required
+@staff_required
 def passport_lookup(request):
     claim_uuid = request.GET.get('uuid', '').strip()
     if not claim_uuid:
@@ -252,7 +265,7 @@ def passport_lookup(request):
 
 #### AJAX endpoints for customer management
 # GET: /customers/check-phone/?phone=...
-@login_required
+@staff_required
 def check_phone(request):
     phone = request.GET.get('phone', '').strip()
     existing = find_customer_by_phone(phone)
@@ -261,7 +274,7 @@ def check_phone(request):
     return JsonResponse({'exists': False})
 
 # POST: /customers/create-ajax/  (expects form fields 'name' and 'phone')
-@login_required
+@staff_required
 @require_POST
 def create_customer_ajax(request):
     name = request.POST.get('name', '').strip()

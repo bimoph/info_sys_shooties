@@ -1,0 +1,24 @@
+<style>
+main{margin:10px auto 16px}
+.back{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.receipt{margin:4px 0;padding:clamp(16px,4.6vw,24px);font-variant-numeric:tabular-nums}
+.receipt h1{font-size:22px;margin-bottom:14px}
+.timer{position:sticky;top:var(--brand-height);z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:14px;background:#532c19;color:white;padding:10px 14px;font-size:14px}
+.timer strong{font-size:21px;font-variant-numeric:tabular-nums}
+.cancel{margin-top:12px;background:white;color:#a52836;border:1px solid #efccd1}
+.destination{background:#fff5e9;border-radius:14px;padding:12px 14px;color:#512c17}
+.destination small,.line-item small{display:block;margin:0}
+.destination small{color:#79482a}
+.pickup-time,.bill-line,.grand-total{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 10px}
+.pickup-time{border-top:1px solid #efd8bf;margin-top:8px;padding-top:8px}
+.pickup-time strong{margin-left:auto;color:#893600}
+.receipt h2{font-size:17px;margin:16px 0 6px}
+.line-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:7px 0}
+.line-item>span,.bill-line span:last-child,.grand-total strong{white-space:nowrap;margin-left:auto}
+.line-item small{font-size:14px}
+.bill{margin-top:8px;padding-top:9px;border-top:1px dashed #dacdc1}
+.bill-line{font-size:15px;padding:3px 0}
+.grand-total{margin:10px 0 16px;background:#fff0df;color:#833300;font-weight:700;border-radius:12px;padding:12px}
+.grand-total strong{font-size:clamp(20px,5.5vw,24px)}
+.demo-note{margin:10px 0 14px;padding:12px;border:1px dashed #ddb582;border-radius:12px;background:#fffaf4;font-size:14px}
+</style>

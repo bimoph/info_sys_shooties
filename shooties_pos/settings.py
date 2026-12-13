@@ -27,8 +27,21 @@ if env_path.exists():
 # ---------------------------
 SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-temp-key")
 DEBUG = os.environ.get("DEBUG", "True").lower() in ("true", "1", "yes")
-USE_SQLITE = os.environ.get("USE_SQLITE", "True").lower() in ("true", "1", "yes")
+MEMBER_PAYMENT_PLACEHOLDER = os.environ.get('MEMBER_PAYMENT_PLACEHOLDER', str(DEBUG)).lower() in ('true', '1', 'yes')
+
+# DOKU Checkout for member QRIS. Leave the keys empty to keep the manual QRIS flow.
+DOKU_CLIENT_ID = os.environ.get('DOKU_CLIENT_ID', '')
+DOKU_SECRET_KEY = os.environ.get('DOKU_SECRET_KEY', '')
+DOKU_ENV = os.environ.get('DOKU_ENV', 'sandbox').lower()
+DOKU_PAYMENT_MINUTES = 5
+DOKU_TIMEOUT = 15
+# Vercel's file system is read-only, so SQLite can't save anything there: default to PostgreSQL.
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+USE_SQLITE = os.environ.get("USE_SQLITE", str(not ON_VERCEL)).lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
+if ON_VERCEL:
+    # Vercel terminates HTTPS and sets this header itself. Needed for CSRF checks and https:// callback URLs.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # ---------------------------
 # APPLICATIONS

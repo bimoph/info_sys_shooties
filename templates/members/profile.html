@@ -1,0 +1,19 @@
+{% extends 'members/base.html' %}
+{% block title %}Profil · Shooties{% endblock %}
+{% block content %}
+<section>
+<h1>Profil saya</h1>
+<div class="field"><small>Nama</small><strong>{{ user.member_profile.name|default:"—" }}</strong></div>
+<div class="field"><small>Nomor HP</small><strong>{{ user.member_profile.phone|default:"—" }}</strong></div>
+{% if changed %}<p class="status success" role="status">Password berhasil diubah.</p>{% endif %}
+<details {% if form.errors %}open{% endif %}>
+<summary style="cursor:pointer;padding:12px 0;color:#a84300;font-weight:600">Ubah password</summary>
+<form method="post">{% csrf_token %}
+{{ form.non_field_errors }}
+{% for field in form %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+<button>Simpan password</button>
+</form>
+</details>
+</section>
+<form method="post" action="{% url 'member_logout' %}">{% csrf_token %}<button class="secondary">Keluar</button></form>
+{% endblock %}

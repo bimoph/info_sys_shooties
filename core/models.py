@@ -6,12 +6,18 @@ from django.db import models
 
 class Store(models.Model):
     name = models.CharField(max_length=150)
+    display_name = models.CharField(max_length=150, blank=True, default='', help_text='Nama outlet yang ditampilkan kepada Tim Shooties.')
     address = models.TextField(blank=True)
     type = models.CharField(max_length=30, blank=True)
+    qris_image_url = models.URLField(blank=True, help_text='URL gambar QRIS resmi outlet untuk checkout member.')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+    @property
+    def member_name(self):
+        return self.display_name.strip() or self.name
 
 
 class User(AbstractUser):
@@ -22,9 +28,9 @@ class User(AbstractUser):
         ('admin', 'Admin'),
         ('cashier', 'Cashier'),
         ('manager', 'Manager'),
+        ('member', 'Member'),
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='cashier')
 
     def __str__(self):
         return f"{self.username} ({self.role})"
-    

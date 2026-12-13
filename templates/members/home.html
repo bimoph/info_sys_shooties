@@ -1,0 +1,10 @@
+{% extends 'members/base.html' %}
+{% block content %}
+<section class="welcome">
+<p class="eyebrow">Shooties Smoothies!</p>
+<h1>Mau smoothies hari ini?</h1>
+<p class="muted">Pilih menu, bayar, lalu ambil di cabang pilihanmu.</p>
+<a class="button" href="{% url 'member_orders' %}">Pesan Smoothies</a>
+<a class="button secondary" href="{% if user.member_profile %}{% url 'member_profile' user.member_profile.phone %}{% else %}{% url 'passport_lookup_page' %}{% endif %}">Cek Passport</a>
+</section>
+{% endblock %}
