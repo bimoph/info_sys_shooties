@@ -35,8 +35,13 @@ DOKU_SECRET_KEY = os.environ.get('DOKU_SECRET_KEY', '')
 DOKU_ENV = os.environ.get('DOKU_ENV', 'sandbox').lower()
 DOKU_PAYMENT_MINUTES = 5
 DOKU_TIMEOUT = 15
-USE_SQLITE = os.environ.get("USE_SQLITE", "True").lower() in ("true", "1", "yes")
+# Vercel's file system is read-only, so SQLite can't save anything there: default to PostgreSQL.
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+USE_SQLITE = os.environ.get("USE_SQLITE", str(not ON_VERCEL)).lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
+if ON_VERCEL:
+    # Vercel terminates HTTPS and sets this header itself. Needed for CSRF checks and https:// callback URLs.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # ---------------------------
 # APPLICATIONS
