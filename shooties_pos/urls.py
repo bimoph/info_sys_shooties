@@ -23,6 +23,7 @@ from customers import views as views_customers
 from customers import member_views
 from analytics import founder, bills
 from customers.forms import MemberAuthenticationForm
+from sales import doku_views
 from django.conf import settings
 from django.conf.urls.static import static
 
@@ -74,6 +75,7 @@ urlpatterns = [
     path('member/keluar/', auth_views.LogoutView.as_view(next_page='member_lookup'), name='member_logout'),
     path('member/menu/<int:store_id>/', member_views.create_checkout, name='member_menu'),
     path('member/pesanan/<uuid:checkout_id>/', member_views.checkout_detail, name='member_checkout'),
+    path('payments/doku/notify/', doku_views.notification, name='doku_notification'),
     path('register/', views_customers.register_customer, name='customer_register'),
     path('<str:phone>/passport/claim/', views_customers.passport_claim, name='passport_claim'),
     path('<str:phone>/', views_customers.member_profile, name='member_profile'),

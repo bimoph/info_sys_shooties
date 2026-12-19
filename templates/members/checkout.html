@@ -7,7 +7,7 @@
 {% block content %}
 {% if checkout.order_id %}
 <section class="pickup {% if checkout.order.is_ready %}ready{% endif %}">
-<p class="eyebrow">{% if checkout.is_simulated %}Pembayaran simulasi{% else %}Lunas{% endif %}</p>
+<p class="eyebrow">{% if checkout.is_simulated %}Pembayaran simulasi{% else %}Lunas{% endif %}{% if checkout.gateway_invoice %} · DOKU{% endif %}</p>
 <h1>{{ checkout.member_status }}</h1><h2>#{{ checkout.order_id }}</h2>
 {% if checkout.pickup_at %}<p>Jadwal ambil · {{ checkout.pickup_at|date:"d M, H.i" }} WIB</p>{% endif %}
 <strong>{{ checkout.store.member_name }}</strong>
@@ -47,8 +47,14 @@
   </div>
   {% if payment_error %}<p class="note" role="alert">{{ payment_error }}</p>{% endif %}
   {% if checkout.order_id %}
+  {% elif checkout.gateway_paid_at %}
+    <p>Pembayaran {{ checkout.gateway_amount|rupiah }} sudah diterima DOKU, tetapi pesanan tidak bisa dibuat otomatis. Tunjukkan invoice <strong>{{ checkout.gateway_invoice }}</strong> ke outlet untuk refund atau pesanan manual.</p>
+    <a class="button" href="{% url 'member_orders' %}">Kembali ke Home</a>
   {% elif checkout.closed %}
     <p>{% if checkout.passport_id %}Stamp tidak digunakan untuk pesanan ini.{% else %}Jangan transfer untuk pesanan ini. Kalau sudah bayar, hubungi outlet dengan bukti pembayaran.{% endif %}</p>
+    {% if checkout.gateway_invoice and not checkout.cancelled_at %}
+    <form method="post">{% csrf_token %}<button class="secondary" name="action" value="check_payment">Sudah bayar? Cek pembayaran DOKU</button></form>
+    {% endif %}
     <a class="button" href="{% url 'member_orders' %}">Kembali ke Home</a>
   {% elif checkout.passport_id %}
     <h2>Tukar hadiah Passport</h2>
@@ -58,7 +64,10 @@
     <h2>Bayar via QRIS</h2>
     <form method="post" id="activate">{% csrf_token %}
       <input type="hidden" name="action" value="qris_ready">
-      {% if placeholder_payment %}
+      {% if gateway_available %}
+        <p>Kamu akan diarahkan ke halaman QRIS DOKU. Timer {{ doku_minutes }} menit mulai saat halaman dibuka.</p>
+        <button>Bayar dengan QRIS</button>
+      {% elif placeholder_payment %}
         <p>Menyiapkan simulasi QRIS. Jangan transfer uang.</p>
         <button>Buka simulasi QRIS</button>
       {% elif checkout.store.qris_image_url %}
@@ -70,6 +79,14 @@
         <button>QRIS sudah tersedia</button>
       {% endif %}
     </form>
+    {% if manual_fallback %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="qris_ready"><input type="hidden" name="manual" value="1">
+      <p class="muted">Atau bayar ke QRIS outlet lalu kirim nomor referensi untuk diverifikasi staf.</p>
+      <button class="secondary">Bayar manual via QRIS outlet</button>
+    </form>
+    {% endif %}
+    {% if not gateway_available %}
     <script>
       const activate = () => document.getElementById('activate').requestSubmit();
       {% if placeholder_payment %}
@@ -82,6 +99,14 @@
       if (qr.complete) qr.naturalWidth ? activate() : failed();
       {% endif %}
     </script>
+    {% endif %}
+  {% elif checkout.gateway_invoice %}
+    <h2>Bayar via QRIS DOKU</h2>
+    <p>Selesaikan pembayaran {{ checkout.total_price|rupiah }} di halaman DOKU. Pesanan otomatis masuk ke Blendist setelah pembayaran diterima.</p>
+    <a class="button" href="{{ checkout.gateway_url }}" rel="noreferrer">Lanjutkan pembayaran</a>
+    <form method="post">{% csrf_token %}
+      <button class="secondary" name="action" value="check_payment" style="margin-top: 1rem;">Saya sudah bayar · Cek pembayaran</button>
+    </form>
   {% elif placeholder_payment %}
     <h2>Bayar via QRIS</h2>
     <div class="demo-note"><strong>Mode demo · Jangan transfer uang</strong><br>Kode QRIS belum aktif. Ketuk tombol di bawah untuk mencoba mengirim pesanan ke Blendist.</div>
@@ -113,7 +138,7 @@
   </form>
   {% endif %}
   {% if not checkout.order.is_served and not checkout.closed %}<small id="sync" aria-live="polite"></small>
-  <a class="button secondary" href="{% url 'member_checkout' checkout.pk %}" style="margin-top: 1rem;">{% if checkout.order_id %}Perbarui status{% else %}Cek pembayaran{% endif %}</a>{% endif %}
+  {% if checkout.order_id or not checkout.gateway_invoice %}<a class="button secondary" href="{% url 'member_checkout' checkout.pk %}" style="margin-top: 1rem;">{% if checkout.order_id %}Perbarui status{% else %}Cek pembayaran{% endif %}</a>{% endif %}{% endif %}
 </section>
 {% endblock %}
 {% block scripts %}

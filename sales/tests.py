@@ -11,7 +11,8 @@ from inventory.models import Ingredient, SmoothieIngredient, SmoothieMenu, Stock
 from .models import MemberCheckout, Order
 
 
-@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage', MEMBER_PAYMENT_PLACEHOLDER=False)
+@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage', MEMBER_PAYMENT_PLACEHOLDER=False,
+                   DOKU_CLIENT_ID='', DOKU_SECRET_KEY='')
 class MemberOrderTests(TestCase):
     def confirm(self, review, data=None):
         self.assertContains(self.client.get(review.url), 'otomatis dibatalkan')

@@ -34,7 +34,7 @@ Baseline serah terima adalah branch `feat/shooties-founder-tools-and-legacy`, co
 - Hanya Bimo dapat mencatat pelunasan talangan dan pembayaran tip. Faris dan Dije memakai uang pribadi secara default.
 - Tip dibagi rata ke staff yang hadir pada hari dan cabang terkait. Tip terpisah dari profit.
 - HPP order memakai snapshot harga ketika order dibuat. Harga pembelian baru memperbarui harga bahan untuk order selanjutnya.
-- QRIS saat ini memiliki alur simulasi. Integrasi DOKU dan pemulihan password melalui Resend masih perlu dikembangkan.
+- QRIS member memakai DOKU Checkout bila `DOKU_CLIENT_ID` dan `DOKU_SECRET_KEY` terisi (System D8). Tanpa kunci, alur simulasi atau manual berlaku. Pemulihan password melalui Resend masih perlu dikembangkan.
 - Tampilan Member berorientasi HP. Founder harus nyaman pada HP maupun desktop.
 
 ## Alur pengembangan
@@ -42,6 +42,6 @@ Baseline serah terima adalah branch `feat/shooties-founder-tools-and-legacy`, co
 1. Baca bagian dokumentasi dan file terkait, lalu pahami alur yang ada sebelum mengedit.
 2. Periksa dampak perubahan terhadap role, outlet, transaksi historis, migrasi dan laporan.
 3. Gunakan database preview terpisah. Pertahankan data yang sudah ada saat menambah model atau kolom.
-4. Jalankan Django check dan tes sesuai System F serta cek tampilan jika ada perubahan UI. Baseline sebelum dokumen ini adalah 50 tes lulus.
+4. Jalankan Django check dan tes sesuai System F serta cek tampilan jika ada perubahan UI. Baseline setelah DOKU digabung adalah 61 tes lulus di Python 3.12 (`.python-version`). Di Python 3.8, 5 tes DOKU gagal karena `str.removeprefix`.
 5. Perbarui System.md dan HANDOFF.md jika ada perubahan fitur atau keputusan bisnis. Catat hasil tes dan pekerjaan yang masih tertunda.
 6. Simpan pekerjaan di branch yang disepakati. Jangan sertakan kredensial, .env, database lokal, maupun foto nota dalam commit.

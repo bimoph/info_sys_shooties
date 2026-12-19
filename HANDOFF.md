@@ -33,6 +33,6 @@ $env:DJANGO_SETTINGS_MODULE = 'shooties_preview_settings'
 .\.venv\Scripts\python manage.py runserver 127.0.0.1:8765
 ```
 
-- Verifikasi migrasi termasuk analytics 0004, core 0004 dan employee 0002. Backup sebelum migrasi produksi. Jalankan collectstatic saat deploy. Jangan timpa data lama. Demo cabang UI dan Demo HPP berbeda. Data lokal tidak otomatis ikut Git.
-- Prioritas berikutnya untuk dibahas adalah QRIS DOKU dengan webhook tervalidasi dan idempoten, pemulihan akun lewat email terverifikasi dengan Resend, kelengkapan resep per outlet dan audit izin. Jangan anggap integrasi pembayaran sudah aktif. Jangan mengubah aturan bisnis atau deploy tanpa persetujuan.
+- Verifikasi migrasi termasuk analytics 0004, core 0004, employee 0002 dan sales 0010 (menyatukan dua migrasi sales 0009: DOKU dan snapshot HPP). Backup sebelum migrasi produksi. Jalankan collectstatic saat deploy. Jangan timpa data lama. Demo cabang UI dan Demo HPP berbeda. Data lokal tidak otomatis ikut Git.
+- Prioritas berikutnya untuk dibahas adalah uji transaksi DOKU sungguhan dan setelan produksinya, pemulihan akun lewat email terverifikasi dengan Resend, kelengkapan resep per outlet dan audit izin. Kode DOKU Checkout dengan webhook bertanda tangan sudah digabung dari `main` (System.md D8) dan aktif hanya bila kunci DOKU terisi. Jangan anggap pembayaran produksi sudah aktif. Status kunci dan transaksi produksi belum diverifikasi. Jangan mengubah aturan bisnis atau deploy tanpa persetujuan.
 - Saat menerima perubahan, catat tujuan, role, alur, aturan gagal, dampak data lama, tes dan batasan. Cek tampilan HP dan desktop. Perbarui dokumen bersama kode. Untuk perubahan lintas fitur, uji transaksi dari awal sampai laporan termasuk pembatalan, duplikasi dan pembatasan outlet.
