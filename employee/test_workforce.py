@@ -22,6 +22,15 @@ class WorkforceTests(TestCase):
         cls.other_manager = users.create_user(username="dummy-b", role="manager", store=cls.b)
         cls.emp = Employee.objects.create(name="Dummy employee", daily_salary=100000)
 
+    def test_daily_bonus_threshold(self):
+        from unittest.mock import patch
+        start = ZoneInfo("Asia/Jakarta").localize(datetime(2026, 5, 1, 8))
+        shift = Attendance(employee=self.emp, store=self.a, check_in=start, check_out=start+timedelta(hours=9))
+        with patch("employee.models.OrderItem.objects.filter") as items:
+            for cups, bonus in [(79, 0), (80, 0), (81, 31000), (85, 35000)]:
+                items.return_value.aggregate.return_value = {"total": cups}
+                self.assertEqual(shift.salary_breakdown(), (100000, bonus))
+
     def test_blendie_can_submit_sick_leave_and_only_see_own(self):
         url = reverse("leave_requests")
         self.client.force_login(self.blendie)

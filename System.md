@@ -51,7 +51,7 @@ Nama outlet untuk Tim Shooties memakai `Store.member_name`, yang membaca `displa
 
 1. **Order dan stok.** Staf memilih menu yang tersedia di store akun, jumlah cup, add-on, metode pembayaran, dan member jika ada. Sistem menyimpan order serta itemnya, lalu mengurangi stok bahan sesuai resep dan mencatat mutasinya. Order masuk ke antrean **Pending**, lalu staf dapat memindahkan ke **Ready** dan **Served**.
 2. **Order dan Passport.** Untuk transaksi tanpa metode Passport yang terhubung ke pelanggan, jumlah cup menambah stamp sampai 5. Setelah 5 stamp, member dapat membuat QR. Saat staf menggunakan klaim yang valid pada order Passport dengan satu cup, sistem menandai hadiah terpakai dan membuka kartu baru.
-3. **Absensi dan gaji.** Staf mencatat check-in dan check-out. Absensi dapat dipilih per karyawan untuk dibuatkan payroll. Sistem sudah menjumlahkan gaji berdasarkan durasi kerja dan bonus berdasarkan cup yang dilayani di store pada hari absensi. Ambang bonus sekarang **lebih dari 100 cup**. Aksi bayar hanya menandai payroll dibayar di aplikasi.
+3. **Absensi dan gaji.** Staf mencatat check-in dan check-out. Absensi dapat dipilih per karyawan untuk dibuatkan payroll. Sistem sudah menjumlahkan gaji berdasarkan durasi kerja dan bonus berdasarkan cup yang dilayani di store pada hari absensi. Ambang bonus sekarang **lebih dari 80 cup**. Aksi bayar hanya menandai payroll dibayar di aplikasi.
 4. **Order Tim Shooties.** Member memilih outlet dan jumlah cup, membayar via QRIS, lalu mengirim nomor referensi. Founder/Manager mencocokkan transaksi masuk. Konfirmasi membuat order POS, mutasi stok, dan stamp dalam satu transaksi database. Blendist melihat order setelah transaksi tersebut berhasil.
 
 ### Ingin ditambahkan
@@ -60,7 +60,7 @@ Nama outlet untuk Tim Shooties memakai `Store.member_name`, yang membaca `displa
 | --- | --- |
 | Setiap order mencatat revenue & cost COGS dari form expense terbaru. | Order sudah menyimpan `total_price`. OrderItem menyimpan HPP per cup saat penjualan. Lihat D10. |
 | Menambahkan Expense, untuk bisa mencatat inflow dan outflow kas bisnis. | Pencatatan penjualan dan status pembayaran payroll sudah ada. Finance membaca Sales otomatis dan mencatat uang masuk serta keluar. Gaji dicatat manual. |
-| Menghitung gaji staff dari kehadiran serta bonus (dari penjualan per hari yang lebih dari 80 cup). | Ubah aturan bonus yang saat ini berlaku di atas 100 cup. Nominal bonus dan perlakuan terhadap order Passport untuk aturan baru belum ditetapkan di sini. |
+| Bonus harian Blendist | Berlaku mulai cup ke-81 per cabang per hari. |
 | Menambah fitur izin dari sisi staff, dan diapprove oleh Founder (Admin). | Alur izin dan persetujuan akan terhubung dengan absensi. Saat ini absensi mencatat check-in dan check-out. |
 
 ## D. Feature Detail
@@ -114,10 +114,10 @@ Nama outlet untuk Tim Shooties memakai `Store.member_name`, yang membaca `displa
 
 - **Success Criteria** — Blendist bisa mencatat jam masuk dan keluar. Founder/Manager dapat menyusun payroll untuk satu karyawan dan menandai bahwa gajinya sudah dibayar.
 - **Flow & Access** — Pilih karyawan saat check-in, lalu buka absensi yang sama untuk check-out. Foto bisa disertakan. `cashier` melihat absensi hari ini di store akun. Role lain bisa memfilter lintas store. Dari daftar absensi pilih beberapa record untuk satu karyawan dan klik **Do Payroll**. Kontrol ini tampil untuk `admin`/`manager`, sementara POST dan halaman payroll hanya mewajibkan login. Model `Employee` dan akun login tidak dipasangkan lewat FK.
-- **Business Rule** — Gaji dasar memakai durasi check-in sampai check-out. Durasi ≥9 jam mendapat gaji harian penuh, ≥8,5 dan <9 jam mendapat gaji harian dikurangi Rp10.000, ≥5 dan <8,5 jam mendapat setengah gaji harian, dan <5 jam mendapat Rp0. Bonus untuk **lebih dari 100 cup** adalah Rp30.000 ditambah Rp1.000 per cup di atas 100. Perhitungan memakai kuantitas item pada order dengan `served_at` di tanggal check-in dan store absensi. Payroll mengaitkan absensi yang belum punya payroll, mengambil rentang tanggal dari absensi terpilih, dan menyimpan jumlah gaji saat dibuat. Pembayaran menyimpan `is_paid` dan `paid_at`.
+- **Business Rule** — Gaji dasar memakai durasi check-in sampai check-out. Durasi ≥9 jam mendapat gaji harian penuh, ≥8,5 dan <9 jam mendapat gaji harian dikurangi Rp10.000, ≥5 dan <8,5 jam mendapat setengah gaji harian, dan <5 jam mendapat Rp0. Bonus untuk **lebih dari 80 cup** adalah Rp30.000 ditambah Rp1.000 per cup di atas 80. Perhitungan memakai kuantitas item pada order dengan `served_at` di tanggal check-in dan store absensi. Payroll mengaitkan absensi yang belum punya payroll, mengambil rentang tanggal dari absensi terpilih, dan menyimpan jumlah gaji saat dibuat. Pembayaran menyimpan `is_paid` dan `paid_at`.
 - **Data & Relational** — `Employee.daily_salary`, `Attendance` → `Employee`, `Store`, dan `Payroll`; gaji membaca `Order` dan `OrderItem`. Foto lokal memakai penyimpanan media Django.
 - **Source code** — [`employee/urls.py`](employee/urls.py), [`employee/views.py`](employee/views.py), [`employee/models.py`](employee/models.py) (`Attendance.salary_earned`), [`employee/forms.py`](employee/forms.py), dan [`templates/employee/`](templates/employee/).
-- **Cara verifikasi** — Untuk karyawan demo dengan gaji harian Rp100.000, siapkan absensi 9 jam dan 101 cup Served pada store dan tanggal yang sama. Buat payroll dan cek Rp131.000, lalu tandai dibayar. Untuk perubahan bonus, uji tepat di batas dan satu cup di atas batas. Cocokkan tanggal saat menguji absensi atau order di sekitar tengah malam.
+- **Cara verifikasi** — Untuk karyawan demo dengan gaji harian Rp100.000, siapkan absensi 9 jam dan 81 cup Served pada store dan tanggal yang sama. Buat payroll dan cek Rp131.000, lalu tandai dibayar. Untuk perubahan bonus, uji tepat di batas dan satu cup di atas batas. Cocokkan tanggal saat menguji absensi atau order di sekitar tengah malam.
 
 ### D7. Analitik
 

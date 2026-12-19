@@ -67,9 +67,9 @@ class Attendance(models.Model):
         ).aggregate(total=Sum('quantity'))['total'] or 0
         # --- BONUS RULES ---
         bonus = 0
-        if total_cups > 100:
+        if total_cups > 80:
             bonus += 30000  # base bonus
-            bonus += (total_cups - 100) * 1000  # extra per cup
+            bonus += (total_cups - 80) * 1000  # extra per cup
 
         return base_salary, bonus
 
