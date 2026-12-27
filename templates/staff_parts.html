@@ -48,12 +48,7 @@ table:has(thead) tbody tr:last-child td{border-bottom:0}
 [hidden]{display:none!important}
 .btn.round{width:44px;min-height:44px;padding:0;border-radius:50%}
 /* Notifikasi: ikon, judul tebal, penjelasan, lalu satu tombol. */
-.msg{position:relative;margin:0 0 16px;padding:14px 16px 14px 52px;border:1px solid #ffb469;border-radius:16px;background:linear-gradient(100deg,#ffeed9,#fffaf4 70%);box-shadow:0 8px 24px #f28f3b24;color:var(--ink)}
-.msg:before{content:"";position:absolute;left:16px;top:14px;width:24px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.3 3.6 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z' fill='%23ff7a00'/%3E%3Cpath d='M12 9v5M12 17.3v.2' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
-.msg.error{border-color:#eba3ab;background:linear-gradient(100deg,#fde7ea,#fffafa 70%);box-shadow:0 8px 24px #ae304018}
-.msg.error:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23ae3040'/%3E%3Cpath d='M12 6.5v6.5M12 17v.2' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
-.msg.success{border-color:#bcdc7c;background:linear-gradient(100deg,#f0f8df,#fdfffa 70%);box-shadow:0 8px 24px #9ccc3c20}
-.msg.success:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%2379a821'/%3E%3Cpath d='m7 12.5 3.3 3.3L17 9' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+{% include "msg_style.html" %}
 .msg.act{display:flex;align-items:center;gap:8px 12px}.msg.act p{flex:1;margin:0}.msg.act p span{display:block;color:var(--soft)}
 @media(max-width:600px){.msg.act{flex-wrap:wrap}.msg.act p{flex:1 1 60%}.msg.act .btn.ask{order:3;flex:1 0 100%;margin-left:-36px;width:calc(100% + 36px)}}
 

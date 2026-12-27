@@ -86,6 +86,8 @@ FOUNDER_EN = {
     'Ubah catatan stok': 'Edit stock record', 'Hapus catatan stok': 'Delete stock record', 'Hapus bahan': 'Delete ingredient',
     'Hapus menu': 'Delete menu', 'Hapus bahan dari resep': 'Remove ingredient from recipe', 'Hapus': 'Delete', 'Ubah': 'Edit', 'Batal': 'Cancel',
     'Simpan': 'Save', 'Kembali': 'Back', 'Cabang': 'Branch', 'Outlet': 'Branch', 'Kosongkan': 'Clear', 'Kurangi': 'Less', 'Tambah': 'Add',
+    'Tutup pesanan online?': 'Pause online orders?', 'Buka pesanan online lagi?': 'Reopen online orders?',
+    'Ya, tutup': 'Yes, pause', 'Ya, buka': 'Yes, reopen',
     'Pesanan': 'Orders', 'Pesanan baru': 'New order', 'Tutup pesanan online': 'Pause online orders', 'Buka lagi': 'Reopen',
     'Alasan pembatalan': 'Cancellation reason', 'Salah input': 'Wrong input', 'Pelanggan batal': 'Customer cancelled', 'Bahan habis': 'Out of stock',
     'Batalkan pesanan': 'Cancel order', 'Masuk': 'In', 'Nama': 'Name', 'Ambil': 'Pickup', 'Langsung': 'Walk-in', 'Baru': 'New',

@@ -53,7 +53,7 @@ Disepakati Faris pada 27 Desember 2026. Target: versi pertama siap dicoba founde
 | P-6 | Pembenahan data | Stok antar cabang, hapus menu, dan celah kasir. Agent mengerjakan logikanya, Faris mengecek hasilnya. | 6, 7, 8 | Selesai dikoding 27 Des 2026, menunggu dicek Faris |
 | P-7 | Server UAT | Alamat yang bisa dibuka founder dari HP, database terpisah dari produksi, setelan aman, dan penyimpanan foto. | 11 (sebagian) | Belum dibahas |
 
-**Hasil coding 27 Desember 2026.** Semua P-1 sampai P-6 sudah ada di working tree dan belum di-commit. 118 tes lulus di Python 3.12, `makemigrations --check` bersih, dan semua halaman dibuka dengan empat role tanpa error. Tampilan dicek di browser pada 1366, 1180, 820, 390 dan 360 px.
+**Hasil coding 27 Desember 2026.** Semua P-1 sampai P-6 sudah ada di working tree dan belum di-commit. 119 tes lulus di Python 3.12, `makemigrations --check` bersih, dan semua halaman dibuka dengan empat role tanpa error. Tampilan dicek di browser pada 1366, 1180, 820, 390 dan 360 px.
 
 Pilihan agent yang perlu dilihat Faris saat UAT:
 
@@ -190,7 +190,7 @@ Pedoman desain lengkap ada di bagian Prinsip UI/UX. Poin bertanda "Usulan" adala
   - [Keputusan Faris] Namanya di menu diganti menjadi **Web V1**.
 - [Disetujui] Urutan merapikan tampilan: Blendist dulu, mulai dari layar antrean, lalu founder.
 - [Keputusan Faris] UI/UX member tidak diubah dulu. Perapian spacing member (QA poin 3) dan halaman lupa password sudah dikerjakan sebelum keputusan ini.
-  - [Disetujui, pengecualian untuk versi UAT] Bar kecil di halaman pesan member berisi jumlah cup, total, dan tombol Cek pesanan. Muncul di atas navigasi setelah ada menu dipilih, dan tidak menutupi isi halaman. Alasannya, di layar 390 px tombol sekarang ada 1.723 px dari atas.
+  - [Disetujui, pengecualian untuk versi UAT] Bar kecil di halaman pesan member berisi jumlah cup, total, dan tombol Checkout. Muncul di atas navigasi setelah ada menu dipilih, dan tidak menutupi isi halaman. Alasannya, di layar 390 px tombol sekarang ada 1.723 px dari atas.
   - Saran untuk nanti, belum disetujui: menu yang belum tersedia dibuat lebih ringkas, karena di data demo 3 dari 5 menu memakai kartu penuh padahal tidak bisa dipesan.
 - [Disetujui] Semua tampilan mengikuti gaya halaman member: oranye Shooties dengan latar terang, serta warna, font, tombol, dan jarak yang sama. Acuannya `templates/members/base.html`.
 - [Keputusan Faris] Tampilan founder boleh memakai bahasa Inggris, terutama untuk nama menu, judul, dan istilah yang terdengar aneh dalam bahasa Indonesia.
@@ -220,7 +220,7 @@ Pedoman desain lengkap ada di bagian Prinsip UI/UX. Poin bertanda "Usulan" adala
     - Usulan teks di atas menu: "Lagi ramai pesanan nih, jadi pesanan online tutup sebentar. Tunggu ya, coba lagi sekitar 10 menit lagi."
     - Usulan: 10 menit adalah perkiraan, bukan hitung mundur. Kalau setelah 10 menit masih tutup, teksnya menjadi "Outlet masih ramai. Tunggu sebentar lagi ya."
     - [Disetujui] Blendist diingatkan untuk membuka lagi setelah 10 menit, walaupun antrean belum sepi.
-    - Usulan: menu dan harga tetap bisa dilihat, tetapi tombol tambah dan Cek pesanan nonaktif. Isi keranjang tidak hilang.
+    - Usulan: menu dan harga tetap bisa dilihat, tetapi tombol tambah dan Checkout nonaktif. Isi keranjang tidak hilang.
     - [Keputusan Faris] Jangan menyarankan cabang lain. Saat ini belum ada cabang lain, dan kalaupun nanti ada, jaraknya kemungkinan jauh.
     - Usulan: kalau outlet tutup saat member sedang di ringkasan, tampilkan pesan yang sama sebelum pembayaran dimulai. Saat outlet buka lagi, halaman ikut terbuka tanpa dimuat ulang.
   - [Disetujui] Besoknya pesanan online otomatis terbuka lagi.
@@ -253,6 +253,9 @@ Pedoman desain lengkap ada di bagian Prinsip UI/UX. Poin bertanda "Usulan" adala
 - [Keputusan Faris] Founder memegang semua cabang. Halaman founder dibuka dengan semua cabang, lalu bisa disaring per cabang lewat dropdown. Logikanya di `core/branches.py`. Web V1 tidak ikut berubah.
 - [Keputusan Faris] Home founder: banner seperti Home Blendist dengan tanggal dan jam server yang berjalan (WIB), lalu Today dan Needs attention, lalu Shooties Update dan Shooties Gallery. Founder bisa upload foto ke galeri, dan foto hanya terlihat oleh founder.
 - [Keputusan Faris] Analytics founder berisi Profit (`/analytics/`) dan Sales (`/analytics/sales/`, `analytics/sales_report.py`). Sales memuat grafik harian penjualan dan cup, pie menu dan metode bayar, jam ramai, add-on, dan tabel harian. Total Sales harus sama dengan Profit. Manager hanya punya Sales dan Operations.
+- [Keputusan Faris] Membuka dan menutup pesanan online di Queue selalu lewat dialog konfirmasi.
+- [Keputusan Faris] Riwayat pesanan member menampilkan 10 pesanan per halaman.
+- [Keputusan Faris] Tiap status di riwayat pesanan member punya warna sendiri (`MemberCheckout.status_color`). Notifikasi tutup di member memakai gaya peringatan staff (`msg_style.html`), pesan ramai ditambah gambar cup minta maaf.
 - [Keputusan Faris] Profit dibagi dua bagian berurutan: **Yearly view** dengan keterangan tahun, lalu **Monthly view** dengan keterangan bulan. Keterangannya tidak tebal.
 - [Keputusan Faris] Rata-rata dan median penjualan di Analytics tidak menghitung hari atau bulan tanpa penjualan.
 - [Keputusan Faris] Filter langsung berlaku saat dipilih, tanpa tombol Apply atau Show. Pakai atribut `data-auto` pada form (skripnya di `founder/base.html`).

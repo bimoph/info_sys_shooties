@@ -180,10 +180,20 @@ class MemberCheckout(models.Model):
         if self.payment_expired:
             return 'Waktu pembayaran habis · Otomatis dibatalkan'
         if self.pickup_expired:
-            return 'Waktu pengambilan lewat'
+            return 'Belum dibayar · Jadwal lewat'
         if self.waiting_qris:
             return 'Menyiapkan QRIS'
         return 'Hubungi outlet' if self.payment_reference else 'Menunggu pembayaran'
+
+    @property
+    def status_color(self):
+        """Colour class for member_status in the member's order history."""
+        return {
+            'Sudah diambil': 'done', 'Siap diambil': 'pick-up', 'Sedang disiapkan': 'making',
+            'Pesanan dibatalkan': 'missed', 'Belum dibayar · Jadwal lewat': 'missed',
+            'Waktu pembayaran habis · Otomatis dibatalkan': 'expired',
+            'Menyiapkan QRIS': 'waiting', 'Menunggu pembayaran': 'waiting',
+        }.get(self.member_status, 'contact')
 
     is_simulated = models.BooleanField(default=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

@@ -32,7 +32,6 @@
 .pickup-rules[open]:not(:modal){position:static;width:100%;box-shadow:none;padding:0}
 .pickup-rules p{margin:16px 0}
 .summary button:disabled{background:#eee;color:#625b55;cursor:default}
-.busy{margin:16px 0;padding:16px;border-radius:12px;background:#fff4e8;color:#522110}.busy p{margin:0}
 .counter button:disabled{opacity:.45;cursor:default}
 .order-bar{position:fixed;z-index:98;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(480px,calc(100% - 32px));
  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;border-radius:20px;background:#522110;color:#fff;animation:rise .2s ease-out}
@@ -55,10 +54,10 @@
 <h1>Mau smoothies apa hari ini?</h1>
 </div>
 {% include 'members/promos.html' %}
-{% if online_closed %}<div class="busy" id="busy" role="status"><p><strong>Lagi ramai pesanan nih, jadi pesanan online tutup sebentar.</strong></p>
-<p id="busy-wait">{% if closed_for >= 600 %}Outlet masih ramai. Tunggu sebentar lagi ya.{% else %}Tunggu ya, coba lagi sekitar 10 menit lagi.{% endif %}</p></div>{% endif %}
+{% if online_closed %}<div class="msg friendly" id="busy" role="status"><div><p><strong>Lagi ramai pesanan nih, jadi pesanan online tutup sebentar.</strong></p>
+<p id="busy-wait">{% if closed_for >= 600 %}Outlet masih ramai. Tunggu sebentar lagi ya.{% else %}Tunggu ya, coba lagi sekitar 10 menit lagi.{% endif %}</p></div>{% include 'members/sorry.html' %}</div>{% endif %}
 <h2>Smoothies Menu</h2>
-<p class="note" id="closed" {% if has_slots %}hidden{% endif %}>Pemesanan hari ini sudah ditutup. Kembali besok pagi untuk memesan.</p>
+<div class="msg" id="closed" role="status" {% if has_slots %}hidden{% endif %}><p><strong>Pemesanan hari ini sudah ditutup.</strong></p><p>Kembali besok pagi untuk memesan.</p></div>
 <!-- <p class="muted">Ambil di {{ store.member_name }}{% if store.address %} · {{ store.address }}{% endif %}</p> -->
 <form method="post" id="menu-form" action="{% url 'member_menu' store.pk %}">
 {% csrf_token %}{{ form.non_field_errors }}
@@ -124,9 +123,9 @@
 <div class="row"><span id="cup-count"></span><span id="subtotal"></span></div>
 </div>
 <p class="muted">Pilih QRIS atau Shooties Passport di ringkasan.{% if not user.is_authenticated %} Masuk atau daftar dulu. Pilihanmu tersimpan.{% endif %}</p>
-<button id="pay" {% if not has_slots or online_closed %}disabled{% endif %}>{% if online_closed %}Online tutup sebentar{% elif has_slots %}Cek pesanan{% else %}Kembali besok pagi{% endif %}</button>
+<button id="pay" {% if not has_slots or online_closed %}disabled{% endif %}>{% if online_closed %}Online tutup sebentar{% elif has_slots %}Checkout <span aria-hidden="true">→</span>{% else %}Kembali besok pagi{% endif %}</button>
 </div>
-{% if has_slots and not online_closed %}<div class="order-bar" id="order-bar" hidden><span><strong id="bar-cups"></strong><br><span id="bar-total"></span></span><button>Cek pesanan</button></div>{% endif %}
+{% if has_slots and not online_closed %}<div class="order-bar" id="order-bar" hidden><span><strong id="bar-cups"></strong><br><span id="bar-total"></span></span><button>Checkout <span aria-hidden="true">→</span></button></div>{% endif %}
 {% endif %}
 {% if store %}</form>{% endif %}
 {% endblock %}

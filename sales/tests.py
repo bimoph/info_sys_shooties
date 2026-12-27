@@ -77,6 +77,14 @@ class MemberOrderTests(TestCase):
         self.assertEqual(self.customer.active_passport().stamps, 0)
         self.assertEqual(StockEntry.objects.count(), 1)
 
+    def test_order_history_shows_ten_per_page(self):
+        self.client.force_login(self.member)
+        MemberCheckout.objects.bulk_create(MemberCheckout(member=self.member, store=self.store, total_price=20000) for _ in range(11))
+        first, second = (self.client.get(reverse('member_history'), {'page': page}) for page in (1, 2))
+        self.assertEqual([len(first.context['checkouts']), len(second.context['checkouts'])], [10, 1])
+        self.assertContains(first, '?page=2')
+        self.assertContains(second, '?page=1')
+
     @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
     def test_cancel_and_expiry_block_payment(self):
         self.client.force_login(self.member)
@@ -91,6 +99,7 @@ class MemberOrderTests(TestCase):
                 MemberCheckout.objects.filter(pk=checkout.pk).update(payment_deadline=timezone.now())
             self.client.post(detail, {'action':'check_payment'})
             self.assertContains(self.client.get(detail), 'Pesanan dibatalkan' if cancel else 'Waktu pembayaran habis')
+            self.assertContains(self.client.get(reverse('member_history')), 'class="status missed"' if cancel else 'class="status expired"')
         self.assertFalse(Order.objects.exists())
         self.assertFalse(StockEntry.objects.exists())
 

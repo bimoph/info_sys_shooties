@@ -31,6 +31,9 @@ input:focus{border-color:#ff8c00;background:white}
 .order-link{color:inherit;text-decoration:none}.order-link:hover{border-color:#ff8c00}
 .qr{display:block;max-width:min(100%,280px);margin:16px auto}.back{font-size:14px}.checkout-total{margin-bottom:16px}
 .pickup h2{font-size:32px}
+{% include 'msg_style.html' %}.msg p{margin:0}.msg:before{top:calc(50% - 12px)}
+.msg.friendly{display:flex;align-items:center;gap:12px}.friendly>div{flex:1}.sorry{flex:none;width:72px;transform-origin:50% 100%;animation:sorry 3s ease-in-out infinite}
+@keyframes sorry{0%,55%,100%{transform:none}70%,85%{transform:rotate(-9deg)}}@media(prefers-reduced-motion:reduce){.sorry{animation:none}}
 </style>{% include 'members/nav_style.html' %}{% block styles %}{% endblock %}</head>
 <body>
 {% include 'members/brand.html' %}

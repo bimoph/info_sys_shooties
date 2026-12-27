@@ -1,6 +1,6 @@
 {% extends 'members/base.html' %}
 {% load currency_filters %}
-{% block title %}Cek pesanan · Shooties!{% endblock %}
+{% block title %}Checkout · Shooties!{% endblock %}
 {% block styles %}
 {% include 'members/receipt_style.html' %}
 <style>
@@ -37,7 +37,7 @@
   {% endfor %}
 <div class="bill bill-line"><span>Subtotal · {{ cups }} cup</span><strong>{{ subtotal|rupiah }}</strong></div>
 </section>
-{% if online_closed %}<section role="status"><strong>Lagi ramai pesanan nih, jadi pesanan online tutup sebentar.</strong><br>Tunggu ya, coba lagi sekitar 10 menit lagi. Pilihanmu tetap tersimpan.</section>{% endif %}
+{% if online_closed %}<div class="msg friendly" role="status"><div><p><strong>Lagi ramai pesanan nih, jadi pesanan online tutup sebentar.</strong></p><p>Tunggu ya, coba lagi sekitar 10 menit lagi. Pilihanmu tetap tersimpan.</p></div>{% include 'members/sorry.html' %}</div>{% endif %}
 <form method="post" id="confirm-order">{% csrf_token %}{{ form.non_field_errors }}
 <section class="options">
 <h2><label for="payment-method">Metode pembayaran</label></h2>

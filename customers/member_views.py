@@ -1,5 +1,6 @@
 from django import forms
 from datetime import timedelta
+from django.core.paginator import Paginator
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 from django.conf import settings
@@ -97,9 +98,8 @@ def home(request):
 @member_required
 @never_cache
 def orders(request):
-    return render(request, 'members/orders.html', {
-        'checkouts': request.user.checkouts.select_related('store', 'order').prefetch_related('items__smoothie').order_by('-created_at'),
-    })
+    checkouts = request.user.checkouts.select_related('store', 'order').prefetch_related('items__smoothie').order_by('-created_at')
+    return render(request, 'members/orders.html', {'checkouts': Paginator(checkouts, 10).get_page(request.GET.get('page'))})
 
 
 @member_required

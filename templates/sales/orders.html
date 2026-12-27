@@ -69,11 +69,18 @@ td.total{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}td
 <p role="alert" id="cancel-error"></p>
 <div class="dialog-actions"><button type="button" class="btn plain" id="keep">{% say 'Kembali' %}</button><button type="button" class="btn danger" id="confirm-cancel">{% say 'Batalkan pesanan' %}</button></div>
 </dialog>
+{% if store %}<dialog id="switch" aria-labelledby="switch-title">
+<h2 id="switch-title" data-closed="{% say 'Tutup pesanan online?' %}" data-open="{% say 'Buka pesanan online lagi?' %}"></h2>
+<p class="muted" id="switch-why" data-closed="Member tidak bisa memesan di {{ store.member_name }} sampai dibuka lagi. Pesanan yang sudah masuk tetap dibuat." data-open="Member langsung bisa memesan di {{ store.member_name }}."></p>
+<p role="alert" id="switch-error"></p>
+<div class="dialog-actions"><button type="button" class="btn plain" id="switch-back">{% say 'Kembali' %}</button><button type="button" class="btn main" id="switch-yes" data-closed="{% say 'Ya, tutup' %}" data-open="{% say 'Ya, buka' %}"></button></div>
+</dialog>{% endif %}
 {% endblock %}
 {% block extra_js %}
 <script>
 const $ = id => document.getElementById(id);
-const board = $('board'), dialog = $('cancel');
+const board = $('board'), dialog = $('cancel'), online = $('switch');
+const asking = () => dialog.open || online?.open;
 const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const pending = () => $('board-state').dataset.pending.trim().split(' ').filter(Boolean);
 let known = new Set(pending()), fresh = new Set(), busy = false, target = '', snoozed = 0, sound = store.get('queue-sound') !== 'off', audio;
@@ -126,13 +133,13 @@ addEventListener('resize', closeMenu);
 addEventListener('keydown', event => {if(event.key === 'Escape') closeMenu()});
 
 async function refresh(){
-  if(busy || dialog.open || openMenu()) return;
+  if(busy || asking() || openMenu()) return;
   try{
     const response = await fetch('?board=1&branch={{ branch.pk }}', {cache:'no-store', signal:AbortSignal.timeout(8000)});
     if(!response.ok || response.redirected) throw 0;
     const html = await response.text();
     $('offline').hidden = true;
-    if(busy || dialog.open || openMenu()) return;
+    if(busy || asking() || openMenu()) return;
     const at = $('served-scroll').scrollTop;
     board.innerHTML = html; $('served-scroll').scrollTop = at;
     const arrived = pending().filter(id => !known.has(id));
@@ -159,7 +166,11 @@ document.addEventListener('click', event => {
   if(button && 'more' in button.dataset) return showMenu(button);
   closeMenu(); if(!button) return;
   if(button.dataset.post) act(button, button.dataset.post);
-  else if(button.dataset.online) act(button, '{% url "toggle_online" %}?branch={{ branch.pk }}', {state:button.dataset.online});
+  else if(button.dataset.online){
+    target = button.dataset.online;
+    for(const id of ['switch-title','switch-why','switch-yes']) $(id).textContent = $(id).dataset[target];
+    $('switch-error').textContent = ''; online.showModal();
+  }
   else if(button.dataset.cancel){
     target = button.dataset.cancel; $('cancel-title').textContent = `Batalkan pesanan ${button.dataset.name}?`;
     $('reason').value = ''; $('cancel-error').textContent = ''; dialog.showModal();
@@ -174,6 +185,15 @@ $('confirm-cancel').onclick = async event => {
   try{await send(target, {reason:$('reason').value}); dialog.close()}catch(error){$('cancel-error').textContent = error.message}
   event.target.disabled = false;
 };
+if(online){
+  $('switch-back').onclick = () => online.close();
+  $('switch-yes').onclick = async event => {
+    event.target.disabled = true;
+    try{await send('{% url "toggle_online" %}?branch={{ branch.pk }}', {state:target}); online.close(); refresh()}
+    catch(error){$('switch-error').textContent = error.name === 'TypeError' ? 'Belum tersimpan. Cek koneksi lalu coba lagi.' : error.message}
+    event.target.disabled = false;
+  };
+}
 showSound(); decorate(); setInterval(refresh, 8000);
 document.addEventListener('visibilitychange', () => {if(!document.hidden) refresh()});
 </script>
