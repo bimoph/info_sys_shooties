@@ -24,7 +24,7 @@ def catalog(branch, at, menus):
     for menu in menus.prefetch_related('smoothieingredient_set__ingredient'):
         lines = []
         for part in menu.smoothieingredient_set.all():
-            if not part.amount:
+            if not part.amount or part.ingredient.deleted_at or part.ingredient.store_id not in (None, branch.pk if branch else None):
                 continue
             rate = prices.get(part.ingredient_id,{}).get('rate')
             qty = Decimal(str(part.amount))
@@ -40,7 +40,7 @@ def catalog(branch, at, menus):
 def record_costs(order):
     """Called inside the sale transaction. Never recalculate a recorded item."""
     items = list(order.orderitem_set.filter(cost_snapshot__isnull=True))
-    menus = SmoothieMenu.objects.filter(pk__in={i.smoothie_id for i in items})
+    menus = SmoothieMenu.all_objects.filter(pk__in={i.smoothie_id for i in items})
     prices, recipes = catalog(order.store, order.created_at, menus)
     by_menu = {r['menu'].pk:r for r in recipes}
     for item in items:

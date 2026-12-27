@@ -1,23 +1,20 @@
 {% extends "employee/workforce_base.html" %}
-{% block title %}Dashboard Izin | Shooties{% endblock %}
-{% block workforce_heading %}<h2>Dashboard izin</h2><p>Tinjau pengajuan tim. Persetujuan izin tidak otomatis mengubah payroll.</p>{% endblock %}
+{% load staff %}
+{% block title %}{% say 'Izin tim' %} · Shooties{% endblock %}
+{% block extra_css %}<style>.leave form{display:flex;gap:8px;flex-wrap:wrap;margin:0}.leave .btn{padding:0 12px}.leave .none{color:var(--soft)}
+@media(min-width:1001px){.leave{table-layout:fixed}.leave th:nth-child(1),.leave th:nth-child(5){width:12%}.leave th:nth-child(2){width:15%}.leave th:nth-child(3){width:8%}.leave th:nth-child(4),.leave th:nth-child(6){width:11%}.leave th:last-child{width:19%}.leave th:last-child:nth-child(9){width:12%}}
+@media(min-width:701px) and (max-width:1000px){.leave:has(thead) :is(th,td):is(:first-child,:last-child,*){padding-inline:7px}.leave .btn{padding:0 10px}.leave td:last-child .i{display:none}}
+@media(max-width:700px){.leave .none{display:block;text-align:left;font-size:16px!important}}</style>{% endblock %}
 {% block workforce_content %}
-<form class="wf-filter" method="get"><label for="leave-status">Status</label>
-  <select name="status" id="leave-status"><option value="all">Semua</option>
-    {% for value, label in statuses %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select><button type="submit">Tampilkan</button>
-</form>
-<div class="wf-grid">
-  {% for leave in entries %}<article class="wf-card">
-    <span class="wf-pill {{ leave.status }}">{{ leave.get_status_display }}</span>
-    <h3>{{ leave.requester.get_full_name|default:leave.requester.username }}</h3>
-    <p class="wf-mute">{{ leave.store.member_name }} · {{ leave.start_date|date:"d M Y" }} – {{ leave.end_date|date:"d M Y" }}</p>
-    <p><strong>{{ leave.get_kind_display }}</strong></p>
-    <p>{{ leave.reason|linebreaksbr }}</p>
-    {% if leave.status == 'pending' and leave.requester_id != request.user.pk %}<form class="wf-actions" method="post" action="{% url 'review_leave' leave.pk %}">{% csrf_token %}
-      <button class="is-primary" name="decision" value="approved" type="submit">Setujui</button>
-      <button name="decision" value="rejected" type="submit">Tolak</button>
-    </form>{% elif leave.reviewed_at %}<p class="wf-mute">Ditinjau {{ leave.reviewed_at|date:"d M Y H:i" }}</p>{% endif %}
-  </article>{% empty %}<p class="wf-hint">Tidak ada pengajuan dengan status ini.</p>{% endfor %}
-</div>
+<h1>{% say 'Izin tim' %}</h1>
+<p class="muted">Izin muncul sebagai catatan di payroll dan tidak mengubah gaji.</p>
+<h2>{% say 'Menunggu persetujuan' %}</h2>
+<table class="cards leave"><thead><tr><th>{% say 'Nama' %}</th><th>{% say 'Cabang' %}</th><th>{% say 'Jenis' %}</th><th>{% say 'Tanggal izin' %}</th><th>{% say 'Alasan' %}</th><th>{% say 'Status' %}</th><th>{% say 'Diajukan' %}</th><th>{% say 'Aksi' %}</th></tr></thead>
+<tbody>{% for leave in waiting %}<tr><td><strong>{{ leave.requester.get_full_name|default:leave.requester.username }}</strong></td><td data-label="{% say 'Cabang' %}">{{ leave.store.member_name }}</td><td data-label="{% say 'Jenis' %}">{% say leave.get_kind_display %}</td><td data-label="{% say 'Tanggal izin' %}">{% when leave.start_date "j M Y" %}{% if leave.end_date != leave.start_date %} – {% when leave.end_date "j M Y" %}{% endif %}</td><td data-label="{% say 'Alasan' %}">{{ leave.reason|default:"–" }}</td><td data-label="{% say 'Status' %}"><span class="pill">{% say leave.get_status_display %}</span></td><td data-label="{% say 'Diajukan' %}">{% when leave.created_at "j M Y, H.i" %}</td><td data-label="{% say 'Aksi' %}">{% if leave.requester_id != request.user.pk %}<form method="post" action="{% url 'review_leave' leave.pk %}">{% csrf_token %}<button class="btn main" name="decision" value="approved">{% say 'Setujui' %}</button><button class="btn plain" name="decision" value="rejected">{% say 'Tolak' %}</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="none">Tidak ada pengajuan yang menunggu.</td></tr>{% endfor %}</tbody></table>
+<h2 style="margin-top:32px">{% say 'Riwayat' %}</h2>
+<table class="cards leave"><thead><tr><th>{% say 'Nama' %}</th><th>{% say 'Cabang' %}</th><th>{% say 'Jenis' %}</th><th>{% say 'Tanggal izin' %}</th><th>{% say 'Alasan' %}</th><th>{% say 'Status' %}</th><th>{% say 'Ditinjau oleh' %}</th><th>{% say 'Ditinjau' %}</th><th>{% say 'Aksi' %}</th></tr></thead>
+<tbody>{% for leave in history %}<tr><td><strong>{{ leave.requester.get_full_name|default:leave.requester.username }}</strong></td><td data-label="{% say 'Cabang' %}">{{ leave.store.member_name }}</td><td data-label="{% say 'Jenis' %}">{% say leave.get_kind_display %}</td><td data-label="{% say 'Tanggal izin' %}">{% when leave.start_date "j M Y" %}{% if leave.end_date != leave.start_date %} – {% when leave.end_date "j M Y" %}{% endif %}</td><td data-label="{% say 'Alasan' %}">{{ leave.reason|default:"–" }}</td><td data-label="{% say 'Status' %}"><span class="pill{% if leave.status == 'approved' %} ok{% else %} no{% endif %}">{% say leave.get_status_display %}</span></td><td data-label="{% say 'Ditinjau oleh' %}">{{ leave.reviewed_by.get_full_name|default:leave.reviewed_by.username|default:"–" }}</td><td data-label="{% say 'Ditinjau' %}">{% if leave.reviewed_at %}{% when leave.reviewed_at "j M Y, H.i" %}{% else %}–{% endif %}</td><td data-label="{% say 'Aksi' %}">{% if leave.requester_id != request.user.pk %}<form method="post" action="{% url 'review_leave' leave.pk %}">{% csrf_token %}<button class="btn plain" name="decision" value="pending" aria-label="{% say 'Batalkan keputusan' %}: {{ leave.requester.username }}">{% icon 'undo' %}{% say 'Batalkan' %}</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="9" class="none">Belum ada izin yang ditinjau.</td></tr>{% endfor %}</tbody></table>
+{% if history.has_other_pages %}<nav class="bar" style="margin-top:16px" aria-label="Halaman riwayat">{% if history.has_previous %}<a class="btn plain" href="?page={{ history.previous_page_number }}">{% say 'Sebelumnya' %}</a>{% endif %}<span class="muted">{{ history.number }} / {{ history.paginator.num_pages }}</span>{% if history.has_next %}<a class="btn plain" href="?page={{ history.next_page_number }}">{% say 'Berikutnya' %}</a>{% endif %}</nav>{% endif %}
 {% endblock %}

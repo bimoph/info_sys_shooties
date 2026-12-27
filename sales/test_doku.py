@@ -113,19 +113,15 @@ class DokuCheckoutTests(TestCase):
         self.assertNotContains(page, 'Nomor referensi QRIS')
         self.assertEqual(MemberCheckout.objects.get().payment_reference, '')
 
-    def test_doku_outage_offers_manual_qris(self):
+    def test_doku_outage_can_be_retried(self):
         checkout = self.checkout(waiting_qris=True)
         with patch('sales.doku._send', side_effect=doku.DokuError('down')):
             page = self.client.post(self.detail(checkout), {'action': 'qris_ready'})
         self.assertContains(page, 'belum bisa dibuka')
-        self.assertContains(page, 'Bayar manual via QRIS outlet')
+        self.assertNotContains(page, 'Bayar manual')
+        self.assertContains(page, 'Bayar dengan QRIS')
         checkout.refresh_from_db()
         self.assertTrue(checkout.waiting_qris)
-        self.client.post(self.detail(checkout), {'action': 'qris_ready', 'manual': '1'})
-        checkout.refresh_from_db()
-        self.assertFalse(checkout.waiting_qris)
-        self.assertEqual(checkout.gateway_invoice, '')
-        self.assertContains(self.client.get(self.detail(checkout)), 'Nomor referensi QRIS')
 
     def test_notification_creates_order_once(self):
         checkout = self.gateway_checkout()

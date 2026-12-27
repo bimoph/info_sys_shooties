@@ -1,21 +1,8 @@
 {% extends 'base.html' %}
-
-{% block title %}Delete Smoothie{% endblock %}
-
+{% load staff %}
+{% block title %}{% say 'Hapus menu' %}{% endblock %}
 {% block content %}
-<div class="card" style="max-width:500px; margin:40px auto; background:#fff; padding:30px; border-radius:8px; box-shadow:0 4px 8px rgba(0,0,0,0.1);">
-  <h1 style="color:#222; margin-bottom:16px;">Confirm Delete</h1>
-  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-  <p>Are you sure you want to delete the smoothie <strong>{{ smoothie.name }}</strong>?</p>
-
-  <form method="post" style="margin-top:24px;">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-danger" style="padding:10px 16px; border:none; border-radius:6px; cursor:pointer; background:#dc3545; color:#fff; font-weight:600; margin-right:12px;">
-      Yes, Delete
-    </button>
-    <a href="{% url 'smoothie_menu_list' %}" class="btn btn-secondary" style="padding:10px 16px; border-radius:6px; background:#6c757d; color:#fff; text-decoration:none; font-weight:600;">
-      Cancel
-    </a>
-  </form>
-</div>
+<div class="narrow"><h1>{% say 'Hapus menu' %}</h1>{% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+<p>{% say 'Hapus' %} <strong>{{ smoothie.name }}</strong> dari daftar menu?</p>
+{% url 'smoothie_menu_list' as back %}<form method="post">{% csrf_token %}<div class="close-row"><a class="btn plain" href="{{ back }}">{% say 'Batal' %}</a><button class="btn danger">{% say 'Hapus' %}</button></div></form></div>
 {% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static staff %}
+{% block title %}Shooties {{ store.member_name }}{% endblock %}
+{% block extra_css %}<style>
+.hero{display:flex;align-items:center;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;padding:32px;border-radius:20px;background:var(--brand);color:#1c1c1c}
+.hero p{margin:0}.hero>div{flex:1 1 320px}.hero img{width:240px;height:92px;object-fit:cover;object-position:50% 44%}.hero h1{margin:4px 0;font-size:32px}
+.hero .btn{min-height:60px;padding:0 32px;border:0;background:#fff;font-size:19px}
+.go{margin:16px 0 0;padding:0;list-style:none}
+.go a{display:grid;grid-template-columns:44px 160px minmax(0,1fr) 16px;align-items:center;gap:16px;min-height:76px;border-bottom:1px solid var(--line);text-decoration:none}
+.go li:last-child a{border:0}.go a:hover strong{text-decoration:underline;text-decoration-color:var(--brand)}
+.go .ic{width:44px;height:44px;padding:10px;border-radius:12px;background:var(--tint);color:#ff6000}.go .to{width:16px;height:16px;color:var(--soft)}
+.go strong{font-size:19px}.go span{color:var(--soft);overflow-wrap:anywhere}.go b{color:var(--red)}
+@media(max-width:900px){.hero img{display:none}}
+@media(max-width:760px){.hero{padding:24px}.hero>div{flex-basis:100%}.hero h1{font-size:25px}.hero .btn{width:100%}
+.go a{grid-template-columns:44px minmax(0,1fr) 16px;gap:0 16px;padding:12px 0}.go .ic,.go .to{grid-row:1/3}.go .to{grid-column:3}.go strong{align-self:end}.go span{grid-column:2;align-self:start;font-size:15px}}
+</style>{% endblock %}
+{% block content %}
+<div class="hero"><img src="{% static 'branding/shooties_logo.png' %}" alt=""><div><p>{% say 'Hai' %}, {{ employee.name|default:user.first_name|default:user.username }} 👋</p><h1>{% say 'Siap bikin smoothies hari ini?' %}</h1>{% include 'clock.html' %}<p>{% if store %}{{ store.member_name }}{% else %}{% say 'Akunmu belum terhubung ke outlet' %}{% endif %}</p></div>
+<a class="btn" href="{% url 'create_order' %}">{% icon 'plus' %}{% say 'Pesanan baru' %}</a></div>
+<ul class="go">
+{% if role == 'manager' %}<li><a href="{% url 'analytics_dashboard' %}">{% icon 'chart' 'ic' %}<strong>Analytics</strong><span>Branch sales and service time</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'view_order' %}">{% icon 'order' 'ic' %}<strong>{% say 'Pesanan' %}</strong><span>{% if pending %}<b>{{ pending }} {% say 'menunggu dibuat' %}</b>{% else %}{% say 'Tidak ada yang menunggu' %}{% endif %}{% if store.online_closed %} · <b>{% say 'Online tutup' %}</b>{% endif %}</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'inventory_dashboard' %}">{% icon 'stock' 'ic' %}<strong>{% say 'Stok' %}</strong><span>{% if low %}<b>{{ low|length }} {% say 'bahan menipis' %}</b> · {% for i in low|slice:":3" %}{{ i.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{% say 'Tidak ada bahan yang menipis' %}{% endif %}</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'payroll_list' %}">{% icon 'money' 'ic' %}<strong>Payroll</strong><span>Work days and salary</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'attendance_list' %}">{% icon 'clock' 'ic' %}<strong>Attendance</strong><span>Branch attendance</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'leave_dashboard' %}">{% icon 'calendar' 'ic' %}<strong>Leave</strong><span>{% if leave_waiting %}<b>{{ leave_waiting }} waiting for approval</b>{% else %}Nothing waiting for approval{% endif %}</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'customer_list' %}">{% icon 'person' 'ic' %}<strong>{% say 'Pelanggan' %}</strong><span>{% say 'Cari atau tambah pelanggan' %}</span>{% icon 'next' 'to' %}</a></li>
+{% else %}<li><a href="{% url 'view_order' %}">{% icon 'order' 'ic' %}<strong>{% say 'Pesanan' %}</strong><span>{% if pending %}<b>{{ pending }} {% say 'menunggu dibuat' %}</b>{% else %}{% say 'Tidak ada yang menunggu' %}{% endif %}{% if store.online_closed %} · <b>{% say 'Online tutup' %}</b>{% endif %}</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'attendance_list' %}">{% icon 'clock' 'ic' %}<strong>Absen</strong><span>{% if not employee %}Akunmu belum terhubung ke data karyawan{% elif not shift %}<b>Belum absen masuk</b>{% elif shift.check_out %}Masuk {{ shift.check_in|date:"H.i" }}, pulang {{ shift.check_out|date:"H.i" }}{% else %}Masuk {{ shift.check_in|date:"H.i" }}{% endif %}</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'inventory_dashboard' %}">{% icon 'stock' 'ic' %}<strong>{% say 'Stok' %}</strong><span>{% if low %}<b>{{ low|length }} {% say 'bahan menipis' %}</b> · {% for i in low|slice:":3" %}{{ i.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{% say 'Tidak ada bahan yang menipis' %}{% endif %}</span>{% icon 'next' 'to' %}</a></li>
+<li><a href="{% url 'customer_list' %}">{% icon 'person' 'ic' %}<strong>{% say 'Pelanggan' %}</strong><span>{% say 'Cari atau tambah pelanggan' %}</span>{% icon 'next' 'to' %}</a></li>
+{% endif %}</ul>{% endblock %}

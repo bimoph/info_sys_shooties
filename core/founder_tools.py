@@ -4,18 +4,15 @@ from uuid import uuid4
 
 from PIL import Image, UnidentifiedImageError
 from django import forms
-from django.contrib import messages
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_safe, require_http_methods
+from django.views.decorators.http import require_safe
 
 from core.decorators import role_required
-from employee.models import Employee
-from employee.views import payroll_scope
-from inventory.models import SmoothieMenu
+from employee.workforce import payroll_scope
 
 founder_only = role_required("admin")
 
@@ -37,73 +34,6 @@ def normalized_photo(photo):
     except (OSError,ValueError,UnidentifiedImageError,Image.DecompressionBombError) as exc:
         raise forms.ValidationError("File foto tidak bisa dibuka.") from exc
     return ContentFile(data.getvalue(),name=f"{uuid4().hex}.jpg")
-
-
-class EmployeeEditor(forms.ModelForm):
-    class Meta:
-        model=Employee
-        fields=("name","daily_salary","photo")
-        labels={"name":"Nama karyawan","daily_salary":"Gaji harian (Rp)","photo":"Foto karyawan"}
-
-    def clean_photo(self):
-        return normalized_photo(self.cleaned_data["photo"])
-
-
-class MenuEditor(forms.ModelForm):
-    class Meta:
-        model=SmoothieMenu
-        fields=("name","price","picture","stores")
-        labels={"name":"Nama menu","price":"Harga (Rp)","picture":"Foto menu","stores":"Outlet yang menjual menu"}
-        help_texts={"stores":"Kosongkan pilihan outlet untuk menghentikan penjualan tanpa menghapus riwayat."}
-        widgets={"stores":forms.CheckboxSelectMultiple}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["stores"].required = False
-
-    def clean_picture(self):
-        return normalized_photo(self.cleaned_data["picture"])
-
-    def clean_price(self):
-        price=self.cleaned_data["price"]
-        if price <= 0:
-            raise forms.ValidationError("Harga harus lebih dari nol.")
-        return price
-
-
-@founder_only
-@never_cache
-@require_safe
-def settings_index(request):
-    return render(request,"founder/manage.html",{
-        "page":"manage","employees":Employee.objects.order_by("name","pk"),
-        "menus":SmoothieMenu.objects.prefetch_related("stores").order_by("name","pk"),
-    })
-
-
-def edit_form(request, model, form_class, label, pk):
-    instance=get_object_or_404(model,pk=pk) if pk is not None else None
-    form=form_class(request.POST if request.method=="POST" else None,
-                    request.FILES if request.method=="POST" else None,instance=instance)
-    if request.method=="POST" and form.is_valid():
-        form.save()
-        messages.success(request,f"{label} disimpan.")
-        return redirect("founder_manage")
-    return render(request,"founder/manage_edit.html",{"page":"manage","form":form,"label":label,"editing":instance is not None})
-
-
-@founder_only
-@never_cache
-@require_http_methods(["GET","HEAD","POST"])
-def employee_edit(request,pk=None):
-    return edit_form(request,Employee,EmployeeEditor,"Karyawan",pk)
-
-
-@founder_only
-@never_cache
-@require_http_methods(["GET","HEAD","POST"])
-def menu_edit(request,pk=None):
-    return edit_form(request,SmoothieMenu,MenuEditor,"Menu",pk)
 
 
 @founder_only

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% load staff %}
+{% block title %}Edit record · Shooties{% endblock %}
+{% block content %}<div class="narrow" style="margin:0"><p><a href="{% url 'finance_import' %}">← Import</a></p><h1>Edit record</h1>
+<p class="muted">Dari {{ entry.batch.name }}{% if entry.source %} · kategori lama: {{ entry.source }}{% endif %}</p>
+<form method="post" class="panel">{% csrf_token %}{% for f in form %}<div class="field"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{{ f.errors }}</div>{% endfor %}<div class="close-row"><button class="btn main">Save</button><button class="btn plain" name="action" value="void" formnovalidate onclick="return confirm('Batalkan baris ini?')">Void record</button></div></form>
+{% if history %}<h2>History</h2>{% for h in history %}<p class="muted">{{ h.action_time|edate:"j M Y H.i" }} · {{ h.user.username }}<br>{{ h.change_message }}</p>{% endfor %}{% endif %}</div>{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ s.title }} · Shooties{% endblock %}
+{% block extra_css %}<style>.rows{list-style:none;padding-block:8px!important}.rows li:last-child{border-bottom:0}.rows li{display:flex;align-items:center;gap:16px;min-height:64px;border-bottom:1px solid var(--line)}.rows a{flex:1;min-width:0;padding:12px 0;color:inherit;text-decoration:none;overflow-wrap:anywhere}.rows a:hover strong{color:var(--orange)}.rows a span{display:block}</style>{% endblock %}
+{% block content %}
+<div class="bar"><h1>{{ s.title }}</h1><a class="btn main" href="{% url 'manage_create' key %}">Add {{ s.one }}</a></div>
+<p>{{ s.about }}</p>{% include 'messages.html' %}
+<form class="bar" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Search" aria-label="Search {{ s.title }}">{% if roles %}<select name="role" aria-label="Role" onchange="this.form.submit()"><option value="">All roles</option>{% for value, label in roles %}<option value="{{ value }}"{% if request.GET.role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}{% if deleted %}<input type="hidden" name="show" value="deleted">{% endif %}<button class="btn">Search</button>
+{% if deleted %}<a class="btn plain" href="{% url 'manage_list' key %}">Back to active</a>{% elif gone %}<a class="btn plain" href="?show=deleted">{% if key == 'accounts' %}Inactive{% elif key == 'branches' %}Closed{% else %}Deleted{% endif %} ({{ gone }})</a>{% endif %}</form>
+<ul class="rows panel">{% for row, name, detail in rows %}<li><a href="{% url 'manage_edit' key row.pk %}"><strong>{{ name }}</strong><span class="muted">{{ detail }}</span></a>{% if deleted %}<form method="post" action="{% url 'manage_state' key row.pk %}">{% csrf_token %}<button class="btn" name="action" value="restore">Restore</button></form>{% endif %}</li>{% empty %}<li>{% if q %}Tidak ada yang cocok dengan “{{ q }}”.{% elif deleted %}Tidak ada data yang dihapus.{% else %}Belum ada data. Tekan Add {{ s.one }} untuk mulai.{% endif %}</li>{% endfor %}</ul>
+{% if total > 200 %}<p class="muted">Menampilkan 200 dari {{ total }}. Gunakan pencarian untuk menemukan yang lain.</p>{% endif %}
+{% endblock %}

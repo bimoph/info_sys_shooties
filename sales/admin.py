@@ -4,5 +4,11 @@ from django.contrib import admin
 from .models import Order, OrderItem, PaymentMethod
 
 admin.site.register(PaymentMethod)
-admin.site.register(Order)
-admin.site.register(OrderItem)
+class KeptAdmin(admin.ModelAdmin):
+    """Orders are cancelled from the queue, never deleted."""
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+admin.site.register(Order, KeptAdmin)
+admin.site.register(OrderItem, KeptAdmin)

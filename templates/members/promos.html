@@ -1,24 +1,24 @@
 {% load static %}
 <style>
-.promos{position:relative;width:94%;margin:-42px auto 22px}
+.promos{position:relative;width:calc(100% - 2*var(--card-space));margin:-40px auto 24px}
 .promo-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:20px;box-shadow:0 7px 20px #67351120}
 .promo-track>*{flex:0 0 100%;min-width:0;scroll-snap-align:start}
-.passport-ticket{display:grid;grid-template-columns:58% 42%;align-items:center;position:relative;overflow:hidden;padding:clamp(13px,4vw,20px);border-radius:20px;background:#fff5e3;border:2px solid white;color:#522110;text-decoration:none}
+.passport-ticket{display:grid;grid-template-columns:58% 42%;align-items:center;position:relative;overflow:hidden;padding:16px;border-radius:20px;background:#fff5e3;border:2px solid white;color:#522110;text-decoration:none}
 .passport-ticket:focus-visible{outline-offset:-4px}
 .ticket-copy{position:relative;z-index:1}
-.ticket-tag{display:table;margin-bottom:6px;padding:2px 10px;border-radius:12px;background:#af303e;color:white;font-size:12px;font-weight:700}
+.ticket-tag{display:table;margin-bottom:8px;padding:4px 8px;border-radius:12px;background:#af303e;color:white;font-size:12px;font-weight:700}
 .ticket-kicker{display:block;font-size:clamp(11px,3vw,13px);letter-spacing:.2px;font-weight:800;color:#913911}
-.ticket-title{display:block;margin:6px 0 12px;font-size:clamp(21px,6.6vw,32px);letter-spacing:-.8px;font-weight:900;line-height:1.1}
+.ticket-title{display:block;margin:8px 0 12px;font-size:clamp(21px,6.6vw,32px);letter-spacing:-.8px;font-weight:900;line-height:1.1}
 .ticket-title b{display:table;color:#482309;background:linear-gradient(transparent 56%,#bfdf64 56%);font-weight:inherit}
 .ticket-link{font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .ticket-art{position:relative;aspect-ratio:1}
 .ticket-art::before{content:"";position:absolute;inset:-18% -65% -18% 5%;border-radius:50%;background:#ffe1b2}
-.ticket-art img{position:absolute;display:block;height:auto;border:2px solid white;border-radius:9px;box-shadow:0 5px 10px #642b132b}
+.ticket-art img{position:absolute;display:block;height:auto;border:2px solid white;border-radius:8px;box-shadow:0 5px 10px #642b132b}
 .ticket-cover{width:86%;right:5%;top:0;transform:rotate(9deg)}
 .ticket-stamps{width:97%;left:1%;bottom:0;transform:rotate(-7deg)}
 .promo-pages{display:flex;justify-content:center;flex-wrap:wrap}
 .promo-pages button{width:44px;height:44px;display:grid;place-items:center;background:none;padding:0}
-.promo-pages button::before{content:"";width:9px;height:9px;background:#89776b;border-radius:9px}
+.promo-pages button::before{content:"";width:9px;height:9px;background:#89776b;border-radius:8px}
 .promo-pages [aria-current=true]::before{width:23px;background:#aa450e}
 </style>
 <aside class="promos" aria-label="Promo Shooties">

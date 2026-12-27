@@ -1,0 +1,3 @@
+{# Founder only: all branches first, then one at a time. Context from core/branches.py. #}
+{% if branches %}<form method="get" class="branch-filter">{% if start_date %}<input type="hidden" name="start_date" value="{{ start_date }}">{% endif %}{% if end_date %}<input type="hidden" name="end_date" value="{{ end_date }}">{% endif %}
+<select name="branch" aria-label="Branch" onchange="this.form.submit()"><option value="">{{ all_label|default:"All branches" }}</option>{% for s in branches %}<option value="{{ s.pk }}"{% if s == branch %} selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select><noscript><button class="btn">Show</button></noscript></form>{% endif %}

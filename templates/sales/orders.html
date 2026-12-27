@@ -1,457 +1,180 @@
 {% extends 'base.html' %}
-{% load currency_filters %}
-{% block title %}All Orders{% endblock %}
-
+{% load staff %}
+{% block title %}{% say 'Antrean pesanan' %}{% endblock %}
 {% block extra_css %}
 <style>
-    /* ── Design tokens ───────────────────────── */
-    :root {
-        --orange:        #F97316;
-        --orange-dark:   #EA6C0A;
-        --orange-light:  #FFF7ED;
-        --orange-border: #FDBA74;
-        --text-primary:  #1C1C1E;
-        --text-secondary:#6B7280;
-        --bg:            #F9FAFB;
-        --card:          #FFFFFF;
-        --border:        #E5E7EB;
-        --radius:        12px;
-        --radius-sm:     8px;
-    }
-
-    /* ── Page layout ─────────────────────────── */
-    body { background: var(--bg); }
-
-    .page-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 24px;
-        flex-wrap: wrap;
-    }
-
-    .page-title {
-        font-size: 22px;
-        font-weight: 700;
-        color: var(--text-primary);
-        margin: 0;
-    }
-
-    .header-actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-
-    .btn-primary {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 10px 18px;
-        background: var(--orange);
-        color: #fff;
-        border: none;
-        border-radius: var(--radius-sm);
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-        cursor: pointer;
-        transition: background 0.15s;
-    }
-    .btn-primary:hover { background: var(--orange-dark); }
-
-    .btn-outline {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 10px 18px;
-        background: transparent;
-        color: var(--text-secondary);
-        border: 1.5px solid var(--border);
-        border-radius: var(--radius-sm);
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-        cursor: pointer;
-        transition: border-color 0.15s, color 0.15s;
-    }
-    .btn-outline:hover { border-color: var(--orange); color: var(--orange); }
-
-    /* ── Section ─────────────────────────────── */
-    .section { margin-bottom: 32px; }
-
-    .section-header {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 10px;
-        flex-wrap: wrap;
-    }
-
-    .section-title {
-        font-size: 15px;
-        font-weight: 700;
-        color: var(--text-primary);
-        margin: 0;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-
-    .status-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 10px;
-        border-radius: 99px;
-        font-size: 12px;
-        font-weight: 600;
-    }
-    .badge-pending  { background: #FEF3C7; color: #92400E; }
-    .badge-ready    { background: #D1FAE5; color: #065F46; }
-    .badge-served   { background: #DBEAFE; color: #1E40AF; }
-
-    .pending-summary {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-left: auto;
-    }
-    .pending-summary span {
-        font-size: 12px;
-        font-weight: 600;
-        color: #92400E;
-        background: #FEF3C7;
-        padding: 2px 10px;
-        border-radius: 99px;
-    }
-
-    /* ── Card / table wrapper ────────────────── */
-    .order-card {
-        background: var(--card);
-        border: 1.5px solid var(--border);
-        border-radius: var(--radius);
-        overflow: hidden;
-    }
-
-    /* Scrollable when >4 rows */
-    .order-scroll {
-        max-height: calc(4 * 72px + 48px);
-        overflow-y: auto;
-    }
-
-    table {
-        border-collapse: collapse;
-        width: 100%;
-    }
-
-    thead th {
-        background: var(--orange-light);
-        color: var(--text-secondary);
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        padding: 10px 16px;
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        border-bottom: 1.5px solid var(--orange-border);
-    }
-
-    tbody tr {
-        border-bottom: 1px solid var(--border);
-        transition: background 0.1s;
-    }
-    tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover { background: #FFFBF5; }
-
-    td {
-        padding: 12px 16px;
-        vertical-align: middle;
-        font-size: 14px;
-        color: var(--text-primary);
-    }
-
-    .td-time {
-        white-space: nowrap;
-        color: var(--text-secondary);
-        font-size: 13px;
-        min-width: 80px;
-    }
-
-    .td-name { font-weight: 600; }
-
-    .td-total {
-        font-weight: 700;
-        color: var(--orange-dark);
-        white-space: nowrap;
-    }
-
-    .menu-list {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        font-size: 13px;
-        color: var(--text-secondary);
-    }
-    .menu-list li { line-height: 1.6; }
-
-    /* ── Action buttons ──────────────────────── */
-    .action-cell {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-
-    .btn-action {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        min-height: 44px;
-        padding: 0 16px;
-        border: none;
-        border-radius: var(--radius-sm);
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: opacity 0.15s, transform 0.1s;
-        -webkit-tap-highlight-color: transparent;
-    }
-    .btn-action:active { opacity: 0.8; transform: scale(0.97); }
-
-    .btn-mark-ready  { background: #D1FAE5; color: #065F46; }
-    .btn-mark-ready:hover  { background: #A7F3D0; }
-
-    .btn-mark-served { background: var(--orange); color: #fff; }
-    .btn-mark-served:hover { background: var(--orange-dark); }
-
-    /* ── Overflow / more menu ────────────────── */
-    .dropdown { position: relative; }
-
-    .btn-more {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 44px;
-        min-width: 44px;
-        background: var(--bg);
-        border: 1.5px solid var(--border);
-        border-radius: var(--radius-sm);
-        font-size: 20px;
-        cursor: pointer;
-        color: var(--text-secondary);
-        transition: border-color 0.15s;
-        -webkit-tap-highlight-color: transparent;
-    }
-    .btn-more:hover { border-color: var(--orange); color: var(--orange); }
-
-    .dropdown-menu {
-        display: none;
-        position: fixed;
-        background: var(--card);
-        border: 1.5px solid var(--border);
-        border-radius: var(--radius-sm);
-        min-width: 180px;
-        z-index: 9999;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.10);
-        overflow: hidden;
-    }
-
-    .dropdown-menu button {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        width: 100%;
-        padding: 12px 16px;
-        background: none;
-        border: none;
-        font-size: 14px;
-        font-weight: 500;
-        text-align: left;
-        cursor: pointer;
-        color: var(--text-primary);
-        transition: background 0.1s;
-    }
-    .dropdown-menu button:hover { background: var(--bg); }
-    .dropdown-menu button.btn-danger { color: #DC2626; }
-    .dropdown-menu button.btn-danger:hover { background: #FEE2E2; }
-
-    /* ── Empty state ─────────────────────────── */
-    .empty-state {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 36px 16px;
-        color: var(--text-secondary);
-        gap: 8px;
-    }
-    .empty-state .empty-icon { font-size: 32px; opacity: 0.4; }
-    .empty-state p { margin: 0; font-size: 14px; font-weight: 500; }
-
-    /* ── Mobile tweaks ───────────────────────── */
-    @media (max-width: 600px) {
-        .page-title { font-size: 18px; }
-        td, thead th { padding: 10px 12px; }
-        .btn-action { min-height: 48px; font-size: 12px; padding: 0 12px; }
-        .btn-more   { min-height: 48px; min-width: 48px; }
-    }
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.top h1{margin:0}.top .gap{flex:1}#sound{color:#ff6000}#sound span{display:flex}#sound.off{border-color:#ff6000;background:var(--main);color:#fff}
+.top{margin-bottom:16px}.msg.act{margin-bottom:24px}
+.msg.ask{position:sticky;top:calc(var(--bar,64px) + 8px);z-index:3}
+.stage{margin-bottom:32px}
+.stage-head{display:flex;align-items:baseline;gap:8px 24px;flex-wrap:wrap;margin-bottom:8px}
+.stage-head{align-items:center}.stage-head h2{display:flex;align-items:center;gap:8px;margin:0;font-size:19px}.stage-head .i{color:#ff6000}
+.stage-head h2 span{min-width:32px;padding:2px 8px;border-radius:99px;background:#ffd9ab;color:var(--ink);font-size:16px;text-align:center}#ready span{background:#ffecd2}#served span{background:#e8e8e4}
+.make{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:0 0 16px;padding:0;list-style:none}
+.make li{padding:12px 16px;border:1px solid #dcdcd6;border-radius:12px;background:#fff}.make span{display:block;font-size:15px;font-weight:600}.make strong{display:block;font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}.make .none{background:none;color:var(--soft)}
+.stage table{table-layout:fixed}.stage th.total{width:120px}.stage th.act{width:316px;text-align:right}
+.stage th.few{width:104px}
+.served-scroll th{position:sticky;top:0;z-index:1}
+.stage td{vertical-align:middle}
+.stage small{display:block}
+td.time{white-space:nowrap;color:var(--soft);font-variant-numeric:tabular-nums}th.time{width:88px}th.when{width:112px}
+.who strong{font-size:17px;overflow-wrap:anywhere}.pickup strong{color:var(--red);font-size:17px}
+.items ul{margin:0;padding:0;list-style:none;font-size:17px;line-height:1.5}.addon{color:var(--ink)}
+td.total{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}td.total small{font-weight:400}
+.act>div:first-child{display:flex;justify-content:flex-end;gap:8px}.stage .act .btn:not(.more){min-width:112px}.more{min-width:48px;padding:0;font-size:20px}
+.menu{position:fixed;z-index:20;min-width:220px;max-width:280px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 8px 24px #0002;overflow:hidden}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 16px;border:0;background:none;color:var(--ink);font:16px "Segoe UI",sans-serif;text-align:left;cursor:pointer}
+.menu button:hover{background:var(--tint)}.menu .danger{color:#aa2532}.menu p{margin:0;padding:12px 16px;font-size:14px;color:var(--soft)}
+.served-scroll{max-height:380px;overflow-y:auto}
+.new{padding:2px 8px;border-radius:6px;background:var(--brand);color:#1c1c1c;font-size:13px;font-style:normal;font-weight:700}
+.stage .who{overflow-wrap:normal}
+@media(max-width:1000px){.stage .cost{display:none}}
+.order:has(.new:not([hidden])) td{background:#fff0df}.stage .cost{font-variant-numeric:tabular-nums}.stage td.cost ul{font-size:15px;line-height:1.7}
+.order.fresh{animation:arrive .5s ease-out}
+@keyframes arrive{from{background:#ffd9ab}to{background:#fff}}
+.stage .empty{padding:24px 16px;color:var(--soft)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.reasons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#reason{width:100%;min-height:80px;padding:12px;border:1.5px solid #ccc;border-radius:12px}
+.dialog-actions{display:flex;gap:8px;margin-top:16px}.dialog-actions .btn{flex:1}
+[hidden]{display:none!important}
+@media(max-width:1000px){.stage table:has(thead) :is(th,td):is(:first-child,:last-child,*){padding-inline:10px}.stage th.time{width:72px}.stage th.when{width:88px}.stage th.total{width:100px}.stage th.act{width:228px}.stage th.few{width:88px}.stage .act .btn{padding:0 10px}.stage .act .btn:not(.more){min-width:72px}.stage .act .btn:not(.more) .i{display:none}.stage .more{min-width:44px}}
+@media(max-width:760px){.top .gap{flex-basis:100%;height:0}.top .btn:not(.round){flex:1;padding:0 8px;font-size:15px}
+/* Di HP tiap pesanan jadi satu blok: nama dan total, isi pesanan, lalu tombol. */
+.stage table,.stage tbody{display:block}.stage thead{display:none}.make{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.make li{padding:8px 12px}
+.stage tr.order{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 8px;padding:16px;border-bottom:1px solid var(--line)}.stage tr.order:last-child{border-bottom:0}
+.stage tr.order td.time,.stage tr.order td{width:auto;padding:0!important;border:0;vertical-align:top}.stage .who{grid-area:1/2}.stage .pickup{grid-area:2/2/3/4}.stage .pickup:before{content:attr(data-label) ': '}.stage .outlet{grid-area:3/2/4/4;color:var(--soft)}.stage .items{grid-area:4/2/5/4}.stage .items.cost{grid-area:4/3;text-align:right;color:var(--soft)}.stage td.total{grid-area:1/3;text-align:right}.stage .act{grid-area:5/1/6/4;margin-top:8px}.stage .few{grid-area:3/3/5/4;align-self:end;margin:0}.stage .outlet:has(~.few){grid-area:3/2/4/3}
+.act>div:first-child .btn:not(.more){flex:1}.stage .act .btn:not(.more) .i{display:block}.stage tr:not(.order),.stage .empty{display:block}}
 </style>
 {% endblock %}
-
 {% block content %}
-<!-- ── Header ─────────────────────────────── -->
-<div class="page-header">
-    <h1 class="page-title">Orders</h1>
-    <div class="header-actions">
-        <a href="{% url 'create_order' %}" class="btn-primary">➕ New Order</a>
-        {% if role == 'admin' or role == 'manager' %}
-        <a href="{% url 'order_list' %}" class="btn-outline">Order List</a>
-        <a href="{% url 'member_payment_queue' %}" class="btn-outline">Verifikasi QRIS Member</a>
-        {% endif %}
-    </div>
+<div class="top">
+<h1>{% say 'Antrean pesanan' %}</h1>{% include 'branch_filter.html' %}
+<button class="btn plain round" id="sound" aria-pressed="true"><span data-on>{% icon 'bell' %}</span><span data-off hidden>{% icon 'bell-off' %}</span></button>
+<span class="gap"></span>
+{% if store %}<button class="btn plain" id="online" data-online="closed">{% icon 'pause' %}{% say 'Tutup pesanan online' %}</button>{% endif %}
+<a class="btn main" href="{% url 'create_order' %}{% if branch %}?branch={{ branch.pk }}{% endif %}">{% icon 'plus' %}{% say 'Pesanan baru' %}</a>
 </div>
-
-<!-- ── Pending ────────────────────────────── -->
-<div class="section">
-    <div class="section-header">
-        <h2 class="section-title">Pending</h2>
-        <span class="status-badge badge-pending">{{ pending_orders|length }}</span>
-        {% if pending_items_summary %}
-        <div class="pending-summary">
-            {% for item in pending_items_summary %}
-            <span>{{ item.smoothie__name }}: {{ item.pending_qty }} cup{% if item.pending_qty > 1 %}s{% endif %}</span>
-            {% endfor %}
-        </div>
-        {% endif %}
-    </div>
-    <div class="order-card">
-        <div class="order-scroll">
-            <table>
-                {% include "sales/partials/order_table.html" with orders=pending_orders table_type="pending" %}
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- ── Ready ──────────────────────────────── -->
-<div class="section">
-    <div class="section-header">
-        <h2 class="section-title">Ready</h2>
-        <span class="status-badge badge-ready">{{ ready_orders|length }}</span>
-    </div>
-    <div class="order-card">
-        <div class="order-scroll">
-            <table>
-                {% include "sales/partials/order_table.html" with orders=ready_orders table_type="ready" %}
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- ── Served ─────────────────────────────── -->
-<div class="section">
-    <div class="section-header">
-        <h2 class="section-title">Served</h2>
-        <span class="status-badge badge-served">{{ served_orders|length }}</span>
-    </div>
-    <div class="order-card">
-        <div class="order-scroll">
-            <table>
-                {% include "sales/partials/order_table.html" with orders=served_orders table_type="served" %}
-            </table>
-        </div>
-    </div>
-</div>
+<p class="msg error" id="offline" role="alert" hidden>Koneksi terputus. Antrean ini mungkin belum yang terbaru. Mencoba lagi…</p>
+{% if store %}<div class="msg act" id="closed" role="status" hidden><p><strong>Pesanan online sedang tutup</strong><span id="closed-why" data-plain="Member belum bisa memesan di {{ store.member_name }}."></span></p>
+<button class="btn ask" data-online="open">{% say 'Buka lagi' %}</button><button class="btn plain round" id="later" aria-label="Ingatkan 10 menit lagi" title="Ingatkan 10 menit lagi">{% icon 'close' %}</button></div>{% endif %}
+<div id="board">{% include 'sales/partials/board.html' %}</div>
+<dialog id="cancel" aria-labelledby="cancel-title">
+<h2 id="cancel-title"></h2>
+<p class="muted">Stok dan stamp dikembalikan. Pesanan tetap tersimpan di riwayat.</p>
+<label for="reason">{% say 'Alasan pembatalan' %}</label>
+<div class="reasons"><button type="button" class="btn plain">{% say 'Salah input' %}</button><button type="button" class="btn plain">{% say 'Pelanggan batal' %}</button><button type="button" class="btn plain">{% say 'Bahan habis' %}</button></div>
+<textarea id="reason" maxlength="200"></textarea>
+<p role="alert" id="cancel-error"></p>
+<div class="dialog-actions"><button type="button" class="btn plain" id="keep">{% say 'Kembali' %}</button><button type="button" class="btn danger" id="confirm-cancel">{% say 'Batalkan pesanan' %}</button></div>
+</dialog>
 {% endblock %}
-
 {% block extra_js %}
 <script>
-const csrf = '{{ csrf_token }}';
+const $ = id => document.getElementById(id);
+const board = $('board'), dialog = $('cancel');
+const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const pending = () => $('board-state').dataset.pending.trim().split(' ').filter(Boolean);
+let known = new Set(pending()), fresh = new Set(), busy = false, target = '', snoozed = 0, sound = store.get('queue-sound') !== 'off', audio;
 
-async function postAction(url) {
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json' },
-    });
-    if (res.ok) location.reload();
-    else alert('Failed to update order.');
+function showSound(){
+  const button = $('sound'), label = sound ? 'Bunyi pesanan masuk nyala' : 'Bunyi pesanan masuk mati';
+  button.querySelector('[data-on]').hidden = !sound; button.querySelector('[data-off]').hidden = sound;
+  button.setAttribute('aria-pressed', sound); button.setAttribute('aria-label', label); button.title = label; button.classList.toggle('off', !sound);
 }
-
-document.querySelectorAll('.btn-ready').forEach(b =>
-    b.addEventListener('click', () => postAction(`/sales/mark-ready/${b.dataset.id}/`))
-);
-document.querySelectorAll('.btn-served').forEach(b =>
-    b.addEventListener('click', () => postAction(`/sales/mark-served/${b.dataset.id}/`))
-);
-document.querySelectorAll('.btn-delete').forEach(b =>
-    b.addEventListener('click', () => {
-        if (confirm('Delete this order?')) postAction(`/sales/delete-order/${b.dataset.id}/`);
-    })
-);
-document.querySelectorAll('.btn-move-to-pending').forEach(b =>
-    b.addEventListener('click', () => postAction(`/sales/move-to-pending/${b.dataset.id}/`))
-);
-document.querySelectorAll('.btn-move-to-ready').forEach(b =>
-    b.addEventListener('click', () => postAction(`/sales/move-to-ready/${b.dataset.id}/`))
-);
-
-/* ── Dropdown ── */
-function closeAllMenus() {
-    document.querySelectorAll('.dropdown-menu').forEach(m => m.style.display = 'none');
-}
-
-document.querySelectorAll('.btn-more').forEach(btn => {
-    /* Store a stable reference to the sibling menu at bind time,
-       before any DOM movement can break nextElementSibling. */
-    const menu = btn.nextElementSibling;
-
-    btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const isOpen = menu.style.display === 'block';
-        closeAllMenus();
-        if (isOpen) return;
-
-        /* Temporarily show off-screen to measure natural height */
-        menu.style.visibility = 'hidden';
-        menu.style.display = 'block';
-        const menuH = menu.offsetHeight;
-        const menuW = menu.offsetWidth;
-        menu.style.visibility = '';
-
-        const r   = btn.getBoundingClientRect();
-        const vw  = window.innerWidth;
-        const vh  = window.innerHeight;
-
-        /* Flip up if not enough room below */
-        const top = (r.bottom + 4 + menuH > vh)
-            ? r.top - menuH - 4
-            : r.bottom + 4;
-
-        /* Align right edge to button if overflow on right */
-        const left = (r.left + menuW > vw)
-            ? r.right - menuW
-            : r.left;
-
-        menu.style.top  = top  + 'px';
-        menu.style.left = left + 'px';
-        menu.style.display = 'block';
+function beep(){
+  if(!sound) return;
+  try{
+    audio = audio || new AudioContext();
+    [0,.18].forEach(at => {
+      const tone = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + at;
+      tone.frequency.value = at ? 1175 : 880; gain.gain.setValueAtTime(.25,t); gain.gain.exponentialRampToValueAtTime(.001,t+.16);
+      tone.connect(gain).connect(audio.destination); tone.start(t); tone.stop(t+.17);
     });
+  }catch{}
+}
+// Browsers only allow sound after the first tap on the page.
+document.addEventListener('pointerdown', () => {try{audio = audio || new AudioContext(); audio.resume()}catch{}}, {once:true});
+$('sound').onclick = () => {sound = !sound; store.set('queue-sound', sound ? 'on' : 'off'); showSound(); beep()};
+
+function decorate(){
+  board.querySelectorAll('.order').forEach(row => {if(fresh.has(row.dataset.id)) row.querySelector('.new').hidden = false});
+  const state = $('board-state').dataset, closed = 'closedFor' in state, count = Number(state.count);
+  if(!$('closed')) return;
+  $('online').hidden = closed; $('closed').hidden = !closed;
+  const quiet = count <= 1, long = Number(state.closedFor) >= 600;
+  const ask = closed && (quiet && Number(state.closedFor) >= 60 || long) && Date.now() > snoozed;
+  $('closed-why').textContent = !ask ? $('closed-why').dataset.plain : quiet ? 'Antrean sudah sepi. Buka lagi sekarang?' : 'Sudah tutup lebih dari 10 menit. Buka lagi sekarang?';
+  $('closed').classList.toggle('ask', ask); $('later').hidden = !ask;
+  if(!closed) snoozed = 0;
+}
+if($('later')) $('later').onclick = () => {snoozed = Date.now() + 600000; decorate()};
+
+const openMenu = () => board.querySelector('.menu:not([hidden])');
+function closeMenu(){const menu = openMenu(); if(menu) menu.hidden = true}
+function showMenu(button){
+  const menu = button.nextElementSibling, again = !menu.hidden;
+  closeMenu(); if(again) return;
+  menu.hidden = false;
+  const at = button.getBoundingClientRect(), below = at.bottom + 4 + menu.offsetHeight <= innerHeight;
+  menu.style.top = (below ? at.bottom + 4 : at.top - menu.offsetHeight - 4) + 'px';
+  menu.style.left = Math.max(8, at.right - menu.offsetWidth) + 'px';
+}
+addEventListener('scroll', closeMenu, true);
+addEventListener('resize', closeMenu);
+addEventListener('keydown', event => {if(event.key === 'Escape') closeMenu()});
+
+async function refresh(){
+  if(busy || dialog.open || openMenu()) return;
+  try{
+    const response = await fetch('?board=1&branch={{ branch.pk }}', {cache:'no-store', signal:AbortSignal.timeout(8000)});
+    if(!response.ok || response.redirected) throw 0;
+    const html = await response.text();
+    $('offline').hidden = true;
+    if(busy || dialog.open || openMenu()) return;
+    const at = $('served-scroll').scrollTop;
+    board.innerHTML = html; $('served-scroll').scrollTop = at;
+    const arrived = pending().filter(id => !known.has(id));
+    arrived.forEach(id => {
+      fresh.add(id); setTimeout(() => {fresh.delete(id); const tag = board.querySelector(`[data-id="${id}"] .new`); if(tag) tag.hidden = true}, 60000);
+      const row = board.querySelector(`[data-id="${id}"]`); if(row) row.classList.add('fresh');
+    });
+    if(arrived.length) beep();
+    known = new Set([...known, ...pending()]);
+    decorate();
+  }catch{$('offline').hidden = false}
+}
+async function send(url, data = {}){
+  const response = await fetch(url, {method:'POST', headers:{'X-CSRFToken':'{{ csrf_token }}'}, body:new URLSearchParams(data)});
+  if(!response.ok || response.redirected) throw Error(response.status === 409 ? await response.text() : 'Belum tersimpan. Coba lagi.');
+}
+async function act(button, url, data){
+  busy = true; button.disabled = true;
+  try{await send(url, data)}catch(error){alert(error.message || 'Belum tersimpan. Cek koneksi lalu coba lagi.')}
+  busy = false; button.disabled = false; refresh();
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if(button && 'more' in button.dataset) return showMenu(button);
+  closeMenu(); if(!button) return;
+  if(button.dataset.post) act(button, button.dataset.post);
+  else if(button.dataset.online) act(button, '{% url "toggle_online" %}?branch={{ branch.pk }}', {state:button.dataset.online});
+  else if(button.dataset.cancel){
+    target = button.dataset.cancel; $('cancel-title').textContent = `Batalkan pesanan ${button.dataset.name}?`;
+    $('reason').value = ''; $('cancel-error').textContent = ''; dialog.showModal();
+  }
 });
-document.addEventListener('click', () =>
-    document.querySelectorAll('.dropdown-menu').forEach(m => m.style.display = 'none')
-);
-
-document.querySelectorAll('.order-scroll').forEach(el =>
-    el.addEventListener('scroll', () =>
-        document.querySelectorAll('.dropdown-menu').forEach(m => m.style.display = 'none')
-    )
-);
-window.addEventListener('scroll', () =>
-    document.querySelectorAll('.dropdown-menu').forEach(m => m.style.display = 'none')
-);
+dialog.querySelectorAll('.reasons button').forEach(b => b.onclick = () => $('reason').value = b.textContent);
+$('keep').onclick = () => dialog.close();
+dialog.addEventListener('close', refresh);
+$('confirm-cancel').onclick = async event => {
+  if(!$('reason').value.trim()){$('cancel-error').textContent = 'Tulis alasannya dulu.'; $('reason').focus(); return}
+  event.target.disabled = true;
+  try{await send(target, {reason:$('reason').value}); dialog.close()}catch(error){$('cancel-error').textContent = error.message}
+  event.target.disabled = false;
+};
+showSound(); decorate(); setInterval(refresh, 8000);
+document.addEventListener('visibilitychange', () => {if(!document.hidden) refresh()});
 </script>
 {% endblock %}

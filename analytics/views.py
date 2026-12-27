@@ -4,11 +4,12 @@ import json
 from datetime import datetime, date, time, timedelta
 import pytz
 
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.db.models import Sum, F, DecimalField
 from core.models import Store
 from sales.models import Order, OrderItem, OrderItemAddOn
 from inventory.models import SmoothieMenu, Ingredient, StockEntry
+from core.web_v1 import active as web_v1_active
 from core.decorators import role_required, outlet_scope
 from django.contrib.auth.decorators import login_required
 
@@ -16,9 +17,15 @@ from django.contrib.auth.decorators import login_required
 @login_required
 @role_required(['admin', 'manager'])
 def analytics_dashboard(request):
-    if request.user.role == 'admin' and request.resolver_match.url_name == 'analytics_dashboard':
+    if not web_v1_active.get():
+        if request.resolver_match.url_name == 'legacy_analytics':
+            from .sales_report import sales
+            return sales(request)
+        if request.user.role != 'admin':  # profit is for founders
+            return redirect('legacy_analytics')
         from .founder import dashboard
         return dashboard(request)
+    # Everything below is the Sales Analytics page of Web V1.
     jakarta = pytz.timezone("Asia/Jakarta")
 
     # --- Filters from request ---
@@ -163,7 +170,7 @@ def analytics_dashboard(request):
         .annotate(
             units=Sum('order_item__quantity'),
             revenue=Sum(
-                F('order_item__quantity') * F('addon__price'),
+                F('order_item__quantity') * F('unit_price'),
                 output_field=DecimalField(max_digits=12, decimal_places=2),
             ),
         )
@@ -220,6 +227,15 @@ def analytics_dashboard(request):
 
 ## Operations dashboard:
 JKT = pytz.timezone("Asia/Jakarta")
+
+
+def duration_label(minutes):
+    """4.2 min, 3.5 hours or 2.1 days, whichever reads best."""
+    if minutes < 60:
+        return f'{minutes:.1f} min' if minutes else ''
+    if minutes < 1440:
+        return f'{minutes / 60:.1f} hours'
+    return f'{minutes / 1440:.1f} days'
 
 
 def parse_date_param(s):
@@ -365,7 +381,14 @@ def operations_dashboard(request):
     deduct_reasons = {'manual_deduct', 'sale_deduct'}
 
     ingredient_cards = []
-    for ing in Ingredient.objects.filter(store=request.user.store).order_by('name'):
+    # Web V1 keeps showing the account's own outlet. The new page follows the chosen branch.
+    if web_v1_active.get():
+        stock = Ingredient.objects.filter(store=request.user.store)
+    else:
+        stock = outlet_scope(Ingredient.objects.select_related('store'), request.user)
+        if store_id:
+            stock = stock.filter(store_id=store_id)
+    for ing in stock.order_by('name'):
         future_entries = StockEntry.objects.filter(ingredient=ing, timestamp__gt=snapshot_dt)
         future_net = 0.0
         for e in future_entries:
@@ -383,11 +406,20 @@ def operations_dashboard(request):
             'id': ing.id,
             'name': ing.name,
             'unit': ing.unit,
+            'store': ing.store,
             'stock_at_snapshot': round(stock_at_snapshot, 3),
         })
 
+    longest = max(duration_chart_values) or 1
     # --- Context for template ---
     context = {
+        'durations': [(label, duration_label(value), round(100 * value / longest)) for label, value in zip(
+            ('Order to served', 'Order to ready', 'Ready to served'),
+            (duration_chart_values[2], duration_chart_values[0], duration_chart_values[1]))],
+        'order_count': len(orders_list),
+        'store_selected': store_id or '',
+        'times': [('morning', 'Morning (09–11)'), ('lunch', 'Lunch (11–13)'),
+                  ('after_lunch', 'After lunch (13–15)'), ('afternoon', 'Afternoon (15–18)')],
         'stores': outlet_scope(Store.objects.all(), request.user, 'pk'),
         'menus': outlet_scope(SmoothieMenu.objects.all(), request.user, 'stores__pk'),
         'selected_menus': menu_ids,

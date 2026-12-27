@@ -3,27 +3,27 @@
 {% block content %}
 <style>
 #bill{max-width:840px;margin:auto}
-#bill section{margin:14px 0}
+#bill section{margin:24px 0}
 #bill label{display:block;min-width:0}
 #bill .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
 #bill [hidden]{display:none!important}
 #bill fieldset{border:none;padding:0;margin:0;min-width:0}
-#bill .paper{display:grid;place-content:center;position:relative;text-align:center;min-height:155px;background:#fff6eb;padding:16px;border:2px dashed #c6652b;border-radius:18px;overflow-wrap:anywhere}
-#bill .paper:focus-within{outline:3px solid #702800}
+#bill .paper{display:grid;place-content:center;position:relative;text-align:center;min-height:155px;background:#fff4e8;padding:16px;border:2px dashed #f28f3b;border-radius:18px;overflow-wrap:anywhere}
+#bill .paper:focus-within{outline:3px solid #c24a00}
 #bill .tools{display:flex;gap:10px;margin-top:12px}
 #bill .tools>*{flex:1;min-height:48px;justify-content:center}
 #bill #scan,#bill #manual{width:100%;margin-top:12px;min-height:48px}
 #bill #noPhoto{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:8px}
-#bill .rate{color:#743608;font-weight:700}
-#feedback{border:1px solid #edbc91;background:#fff6eb;padding:20px;border-radius:18px;margin:16px auto;scroll-margin-top:90px}
-#feedback strong{display:block;color:#80310c}
-#feedback progress{display:block;width:100%;height:12px;border:0;border-radius:9px;overflow:hidden;margin-top:14px;accent-color:#bd480a}
-#feedback progress:indeterminate{appearance:none;background:linear-gradient(100deg,#ffe4c4 25%,#ef8634 50%,#ffe4c4 75%) 0 0/200% 100%;animation:reading 1.5s linear infinite}
+#bill .rate{color:#c24a00;font-weight:700}
+#feedback{border:1px solid #ffb469;background:#fff4e8;padding:20px;border-radius:18px;margin:16px auto;scroll-margin-top:90px}
+#feedback strong{display:block;color:#c24a00}
+#feedback progress{display:block;width:100%;height:12px;border:0;border-radius:9px;overflow:hidden;margin-top:14px;accent-color:#ff6000}
+#feedback progress:indeterminate{appearance:none;background:linear-gradient(100deg,#ffe4c4 25%,#f28f3b 50%,#ffe4c4 75%) 0 0/200% 100%;animation:reading 1.5s linear infinite}
 #feedback progress:indeterminate::-webkit-progress-bar{background:transparent}
 #feedback.done{background:#f2f8e6;border-color:#bbd486;animation:ready .36s ease-out}
 #feedback.done strong{color:#365717}
 #feedback.failed{border-color:#b33a39}
-#notes summary{cursor:pointer;color:#8e380e;min-height:46px;padding:12px 0}
+#notes summary{cursor:pointer;color:#c24a00;min-height:46px;padding:12px 0}
 #notes[open] .more,#notes:not([open]) .less{display:none}
 @keyframes reading{to{background-position:-200% 0}}
 @keyframes ready{from{transform:scale(.97);opacity:.55}}
@@ -32,12 +32,12 @@
 #photo-list{display:flex;gap:10px;margin:12px 0}
 #photo-list button{flex:1;min-width:0;flex-direction:column;gap:6px;padding:8px;font-size:14px}
 #photo-list img{width:100%;height:110px;object-fit:contain;background:white;border-radius:8px}
-#bill button:not(.accent){color:#993700;background:#fff4e8}
-#bill button:disabled{color:#625955;background:#eee;cursor:wait}
+#bill button:not(.accent){color:#c24a00;background:#fff4e8}
+#bill button:disabled{color:#62625f;background:#eee;cursor:wait}
 #bill .review-bar{position:sticky;top:calc(68px + env(safe-area-inset-top,0px));background:#fafaf8;z-index:2;padding:6px 0;display:flex;gap:8px}
 #bill .review-bar button{flex:1}
 #bill .mismatch{color:#a92337;font-weight:700}
-#bill .incomplete{border:2px solid #bc5912}
+#bill .incomplete{border:2px solid #f28f3b}
 #viewer{width:min(760px,96%)}#viewer img{width:100%;display:block}
 #viewer form{position:sticky;top:0;text-align:right}
 @media(max-width:1000px){#bill .review-bar{top:calc(52px + env(safe-area-inset-top,0px))}}
@@ -48,70 +48,72 @@
 <form id="bill" method="post" enctype="multipart/form-data">
 {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
 <a href="{% url 'finance' %}?branch={{ selected }}">← Finance</a>
-<h1>{% if edit %}Koreksi nota{% elif request.GET.saved %}Scan nota berikutnya{% else %}Tambah transaksi{% endif %}</h1>
+<h1>{% if edit %}Edit receipt{% elif request.GET.saved %}Scan next receipt{% else %}Add transaction{% endif %}</h1>
 <fieldset id="source"><section>
-<label>Cabang<select name="branch" required><option value="">Pilih cabang</option>
+<label>Branch<select name="branch" required><option value="">Choose branch</option>
 {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:'s' == selected %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
 <p id="catalog-note" role="status"></p>
+<label><input type="checkbox" id="single"> Receipt only, no payment proof</label>
+<label class="paper"><b id="picker">＋ Choose or drop photos</b><small>Receipt & payment proof · any order · 3 MB/photo</small><input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
+<input hidden type="file" id="camera" accept="image/*" capture="environment">
+<div class="tools"><button type="button" id="snap">Open camera</button><button type="button" id="clearfiles" hidden>Remove photos</button></div>
+<button type="button" class="accent" id="scan" hidden>Read & fill in</button>
+<button type="button" id="manual" hidden>Fill in manually with photos</button>
+<a class="button" href="/finance/?new=manual&branch={{ selected }}" id="noPhoto">Add without photo</a>
+<p>Scan otomatis saat foto lengkap. OpenAI memakai kredit dan menerima foto serta daftar bahan. Tutupi data pribadi dulu.</p>
+<details><summary style="min-height:48px;padding:12px 0;cursor:pointer">Scan settings</summary>
 <label><input type="checkbox" name="supplier" value="bery"> Nota buah Mas Bery</label>
 <p>Centang untuk membaca 538 sebagai Rp538.000 jika cocok dengan bukti bayar.</p>
-<label>Pembaca nota<select name="reader">
-<option value="local">OCR lokal · Gratis</option>
-<option value="manual">Isi sendiri · Tanpa scan</option>
-<option value="openai" {% if cloud %}selected{% else %}disabled{% endif %}>OpenAI · {% if cloud %}Pakai kredit API{% else %}Key belum diatur{% endif %}</option>
+<label>Receipt reader<select name="reader">
+<option value="local">Local OCR · Free</option>
+<option value="manual">Manual · No scan</option>
+<option value="openai" {% if cloud %}selected{% else %}disabled{% endif %}>OpenAI · {% if cloud %}Uses API credit{% else %}No key set{% endif %}</option>
 </select></label>
-<label><input type="checkbox" id="single"> Hanya nota, tanpa bukti bayar</label>
-<p>Scan otomatis saat foto lengkap. OpenAI memakai kredit dan menerima foto serta daftar bahan. Tutupi data pribadi dulu.</p>
-<label class="paper"><b id="picker">＋ Pilih atau seret foto</b><small>Nota & bukti bayar · urutan bebas · 3 MB/foto</small><input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" required></label>
-<input hidden type="file" id="camera" accept="image/*" capture="environment">
-<div class="tools"><button type="button" id="snap">Buka kamera</button><button type="button" id="clearfiles" hidden>Hapus foto</button></div>
-<button type="button" class="accent" id="scan" hidden>Baca & isi otomatis</button>
-<button type="button" id="manual" hidden>Isi sendiri dengan foto</button>
-<a href="/finance/?new=manual&branch={{ selected }}" id="noPhoto">Catat tanpa foto →</a>
+</details>
 </section></fieldset>
 <div id="feedback" hidden><strong id="status" role="status"></strong><progress id="progress" max="100" aria-label="Progres scan"></progress></div>
 <section id="assignment" hidden>
-<div class="row"><h2 id="branch-title"></h2><button type="button" id="restart">Ganti foto / cabang</button></div>
+<div class="row"><h2 id="branch-title"></h2><button type="button" id="restart">Change photos / branch</button></div>
 <p id="assignment-help" aria-live="polite"></p>
 <div id="photo-list"></div>
-<button id="swap" type="button">⇄ Tukar nota dan bukti</button>
+<button id="swap" type="button">⇄ Swap receipt and proof</button>
 </section>
 <div id="draft" hidden>
-<div class="review-bar"><button type="button" data-view="receipt">Lihat nota</button><button type="button" data-view="proof">Lihat bukti bayar</button></div>
-<section><h2>Periksa transaksi</h2>
-<details id="notes" hidden><summary>Catatan transaksi (<span id="note-count"></span>) · <span class="more">See more</span><span class="less">Tutup</span></summary><div id="warnings"></div></details>
+<div class="review-bar"><button type="button" data-view="receipt">View receipt</button><button type="button" data-view="proof">View payment proof</button></div>
+<section><h2>Review transaction</h2>
+<details id="notes" hidden><summary>Notes (<span id="note-count"></span>) · <span class="more">See more</span><span class="less">Close</span></summary><div id="warnings"></div></details>
 <div class="fields">
-<label>Nama transaksi<input name="name" required maxlength="140"></label>
-<label>Penanggung jawab / penalang<input name="pic" list="founders" required maxlength="100" value="{{ initial.pic }}"></label>
+<label>Transaction name<input name="name" required maxlength="140"></label>
+<label>PIC / paid by<input name="pic" list="founders" required maxlength="100" value="{{ initial.pic }}"></label>
 <datalist id="founders"><option value="Faris"><option value="Dije"><option value="Bimo"></datalist>
-<label>Tanggal belanja<input name="date" type="date" required></label>
-<label>Total nota (Rp)<input name="total" type="number" min="1" required inputmode="numeric"></label>
-<label>Tanggal bayar<input name="paid_on" type="date"></label>
-<label>Nominal bukti bayar (Rp)<input name="paid" type="number" min="1" inputmode="numeric"></label>
+<label>Purchase date<input name="date" type="date" required></label>
+<label>Receipt total (Rp)<input name="total" type="number" min="1" required inputmode="numeric"></label>
+<label>Payment date<input name="paid_on" type="date"></label>
+<label>Payment proof amount (Rp)<input name="paid" type="number" min="1" inputmode="numeric"></label>
 </div>
-<button type="button" id="same">Tanggal belanja sama dengan pembayaran</button>
-<label><input type="checkbox" name="advanced" {% if initial.advanced %}checked{% endif %}> Uang pribadi · perlu diganti</label>
+<button type="button" id="same">Purchase date same as payment</button>
+<label><input type="checkbox" name="advanced" {% if initial.advanced %}checked{% endif %}> Personal money · to be reimbursed</label>
 </section>
-<h2>Rincian belanja</h2><p>Cek nominal setelah diskon. Pilih bahan dan isi berat untuk HPP. Jumlah stok fisik dicatat terpisah di Stock.</p>
-<div id="lines"></div><button id="add" type="button">+ Tambah baris</button>
-<section><div class="row"><h2>Total baris</h2><strong id="sum"></strong></div>
+<h2>Items</h2><p>Cek nominal setelah diskon. Pilih bahan dan isi berat untuk HPP. Jumlah stok fisik dicatat terpisah di Stock.</p>
+<div id="lines"></div><button id="add" type="button">+ Add item</button>
+<section><div class="row"><h2>Items total</h2><strong id="sum"></strong></div>
 <p id="difference" aria-live="polite"></p>
 <label><input type="checkbox" name="checked" required> Saya sudah memeriksa tanggal, nominal, kategori dan jumlah bahan.</label>
-<p id="error" role="alert"></p><button class="accent full" id="approve">Setujui & simpan transaksi</button></section>
+<p id="error" role="alert"></p><button class="accent full" id="approve">Approve & save</button></section>
 </div></form>
-<dialog id="viewer" aria-label="Foto transaksi"><form method="dialog"><button>Tutup ×</button></form><img alt="Foto yang dipilih"></dialog>
+<dialog id="viewer" aria-label="Foto transaksi"><form method="dialog"><button>Close ×</button></form><img alt="Foto yang dipilih"></dialog>
 <template id="line">
-<section><div class="row"><strong class="number"></strong><button type="button" class="remove">Hapus</button></div>
+<section><div class="row"><strong class="number"></strong><button type="button" class="remove">Remove</button></div>
 <div class="fields">
-<label>Barang atau biaya<input class="name" maxlength="140" required></label>
-<label>Kategori<select class="category" required><option value="">Pilih kategori</option>{% for k,v in categories.items %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-<label>Total baris (Rp)<input class="price" type="number" min="1" required inputmode="numeric"></label>
-<label>Bahan untuk HPP<select class="ingredient"><option value="">Pilih bahan</option><option value="-">Tanpa pembaruan HPP</option></select></label>
-<label>Jumlah dibeli <span class="unit"></span><input class="qty" type="number" step="any" min="0.0000001" inputmode="decimal"></label>
+<label>Item or cost<input class="name" maxlength="140" required></label>
+<label>Category<select class="category" required><option value="">Choose category</option>{% for k,v in categories.items %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+<label>Item total (Rp)<input class="price" type="number" min="1" required inputmode="numeric"></label>
+<label>Ingredient for HPP<select class="ingredient"><option value="">Choose ingredient</option><option value="-">No HPP update</option></select></label>
+<label>Quantity bought <span class="unit"></span><input class="qty" type="number" step="any" min="0.0000001" inputmode="decimal"></label>
 </div><p class="rate"></p><button type="button" class="suggest" hidden></button></section>
 </template>
 {{ ingredients|json_script:'ingredients' }}
 <div class="money">{% include 'founder/recent.html' %}</div>
 {{ edit|json_script:"edit-data" }}
-<script src="{% static 'bill.js' %}?v=6" defer></script>
+<script src="{% static 'bill.js' %}?v=7" defer></script>
 {% endblock %}

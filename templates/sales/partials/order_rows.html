@@ -1,0 +1,22 @@
+{% load currency_filters staff %}
+<thead><tr><th class="time">{% if stage == 'pending' %}{% say 'Masuk' %}{% elif stage == 'ready' %}Ready{% else %}Served{% endif %}</th><th>{% say 'Nama' %}</th>{% if not store %}<th>{% say 'Outlet' %}</th>{% endif %}<th class="when">{% say 'Ambil' %}</th><th>{% if user.role == 'admin' %}Items{% else %}Pesanan{% endif %}</th>{% if user.role == 'admin' %}<th class="cost">HPP/cup</th>{% endif %}<th class="total">Total</th><th class="act{% if user.role == 'admin' %} few{% endif %}">{% say 'Aksi' %}</th></tr></thead>
+<tbody>{% for order in orders %}
+<tr class="order" data-id="{{ order.pk }}">
+<td class="time">{% if stage == 'pending' %}{{ order.created_at|date:'H.i' }}{% elif stage == 'ready' %}{{ order.ready_at|date:'H.i' }}{% else %}{{ order.served_at|date:'H.i' }}{% endif %} <em class="new sr" hidden>{% say 'Baru' %}</em></td>
+<td class="who"><strong>{{ order.name }}</strong></td>
+{% if not store %}<td class="outlet">{{ order.store.member_name }}</td>{% endif %}
+<td class="pickup" data-label="{% say 'Ambil' %}">{% if order.member_checkout.pickup_at %}<strong>{{ order.member_checkout.pickup_at|date:'H.i' }}</strong>{% else %}{% say 'Langsung' %}{% endif %}</td>
+<td class="items"><ul>{% for item in order.orderitem_set.all %}<li>{{ item.smoothie.name }} <strong>× {{ item.quantity }}</strong>{% for line in item.addons.all %}<small class="addon">+ {{ line.addon.name }}</small>{% endfor %}</li>{% endfor %}</ul></td>
+{% if user.role == 'admin' %}<td class="items cost"><ul>{% for item in order.orderitem_set.all %}<li>{% if item.unit_cost != None %}{{ item.unit_cost|rupiah }}{% else %}{% say 'Belum lengkap' %}{% endif %}</li>{% endfor %}</ul></td>{% endif %}
+<td class="total">{% if order.member_checkout.passport_id %}Rp 0{% else %}{{ order.total_price|rupiah }}{% endif %}</td>
+<td class="act{% if user.role == 'admin' %} few{% endif %}"><div>
+{% if user.role == 'admin' %}{# Founders mostly look, so their buttons sit behind the menu. #}
+{% elif stage == 'pending' %}<button class="btn soft" data-post="{% url 'mark_ready' order.pk %}">{% icon 'check' %}Ready</button><button class="btn next" data-post="{% url 'mark_served' order.pk %}">{% icon 'checks' %}Served</button>
+{% elif stage == 'ready' %}<button class="btn next" data-post="{% url 'mark_served' order.pk %}">{% icon 'checks' %}Served</button>{% endif %}
+{% if user.role == 'admin' or stage != 'pending' or not order.member_checkout %}<button class="btn plain more" data-more aria-haspopup="true" aria-label="Pilihan lain untuk {{ order.name }}">⋯</button>
+<div class="menu" hidden>{% if user.role == 'admin' %}{% if stage == 'pending' %}<button data-post="{% url 'mark_ready' order.pk %}">{% icon 'check' %}Ready</button>{% endif %}{% if stage != 'served' %}<button data-post="{% url 'mark_served' order.pk %}">{% icon 'checks' %}Served</button>{% endif %}{% endif %}
+{% if stage == 'served' %}<button data-post="{% url 'move_to_ready' order.pk %}">{% icon 'undo' %}{% say 'Kembalikan ke Ready' %}</button>{% endif %}
+{% if stage != 'pending' %}<button data-post="{% url 'move_to_pending' order.pk %}">{% icon 'undo' %}{% say 'Kembalikan ke Pending' %}</button>{% endif %}
+{% if not order.member_checkout %}{% if can_manage or stage == 'pending' and not order.first_ready_at %}<button class="danger" data-cancel="{% url 'cancel_order' order.pk %}" data-name="{{ order.name }}">{% icon 'trash' %}{% say 'Batalkan pesanan' %}</button>{% elif stage == 'pending' %}<p>Hanya manager atau founder yang bisa membatalkan.</p>{% endif %}{% endif %}</div>{% endif %}
+</div></td></tr>
+{% empty %}<tr><td colspan="{% if user.role == 'admin' and not store %}7{% else %}6{% endif %}" class="empty">{% if stage == 'pending' %}Belum ada pesanan. Pesanan baru muncul sendiri di sini.{% elif stage == 'ready' %}Belum ada minuman yang menunggu diambil.{% else %}Belum ada pesanan yang selesai hari ini.{% endif %}</td></tr>{% endfor %}</tbody>

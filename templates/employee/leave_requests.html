@@ -1,17 +1,10 @@
 {% extends "employee/workforce_base.html" %}
-{% block title %}Izin Saya | Shooties{% endblock %}
-{% block workforce_heading %}<h2>Izin saya</h2><p>Ajukan izin untuk outletmu dan pantau keputusannya di sini.</p>{% endblock %}
-{% block workforce_content %}
-{% if can_submit %}<div class="wf-panel">
-  <h3>Pengajuan baru</h3><form method="post">{% csrf_token %}{{ form.as_p }}<button class="wf-btn is-primary" type="submit">Ajukan izin</button></form>
-</div>{% else %}<p class="wf-hint">Akun ini belum terhubung ke outlet untuk mengajukan izin.</p>{% endif %}
-<h3>Riwayat izin</h3>
-<div class="wf-grid">
-  {% for leave in requests %}<article class="wf-card">
-    <span class="wf-pill {{ leave.status }}">{{ leave.get_status_display }}</span>
-    <p><strong>{{ leave.start_date|date:"d M Y" }} – {{ leave.end_date|date:"d M Y" }}</strong></p>
-    <p><strong>{{ leave.get_kind_display }}</strong></p>
-    <p>{{ leave.reason|linebreaksbr }}</p>
-  </article>{% empty %}<p class="wf-hint">Kamu belum punya pengajuan izin.</p>{% endfor %}
-</div>
-{% endblock %}
+{% load staff %}
+{% block title %}{% say 'Izin saya' %} · Shooties{% endblock %}
+{% block workforce_content %}<div class="narrow">
+<h1>{% say 'Izin saya' %}</h1>
+{% if can_submit %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for f in form %}<div class="field"><label for="{{ f.id_for_label }}">{% say f.label %}</label>{{ f }}{{ f.errors }}</div>{% endfor %}<button class="btn main" style="width:100%">{% say 'Ajukan izin' %}</button></form>
+{% else %}<p class="msg">Akun ini belum terhubung ke outlet untuk mengajukan izin.</p>{% endif %}
+<h2>{% say 'Riwayat izin' %}</h2>
+{% for leave in requests %}<div style="padding:12px 0;border-bottom:1px solid var(--line)"><span class="pill{% if leave.status == 'approved' %} ok{% elif leave.status == 'rejected' %} no{% endif %}">{% say leave.get_status_display %}</span> <strong>{% say leave.get_kind_display %}</strong><br>{% when leave.start_date "j M Y" %} – {% when leave.end_date "j M Y" %}{% if leave.reason %}<br><span class="muted">{{ leave.reason }}</span>{% endif %}</div>{% empty %}<p class="muted">Kamu belum punya pengajuan izin.</p>{% endfor %}
+</div>{% endblock %}

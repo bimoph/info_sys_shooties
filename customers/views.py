@@ -6,7 +6,7 @@ from .forms import CustomerForm
 from django.shortcuts import get_object_or_404, redirect
 from django.http import HttpResponse
 from django.core.exceptions import PermissionDenied
-from core.decorators import staff_required
+from core.decorators import role_required, staff_required
 from django.urls import reverse
 from sales.models import Order
 from customers.utils import find_customer_by_phone, normalize_phone  # import helper
@@ -39,13 +39,10 @@ def customer_detail(request, pk):
     orders = customer.order_set.prefetch_related('orderitem_set__smoothie').all()
     return render(request, 'customers/customer_detail.html', {'customer': customer, 'orders': orders, 'role': request.user.role,})
 
-@staff_required
+@role_required('admin')
 def delete_customer(request, pk):
-    customer = get_object_or_404(Customer, pk=pk)
-    if request.method == 'POST':
-        customer.delete()
-        return redirect('customer_list')
-    return render(request, 'customers/customer_confirm_delete.html', {'customer': customer, 'role': request.user.role,})
+    """Deleting now lives in Manage, where it can also be undone."""
+    return redirect('manage_edit', section='customers', pk=pk)
 
 @staff_required
 def edit_customer(request, pk):
@@ -287,6 +284,8 @@ def create_customer_ajax(request):
         # Don't create duplicate — return existing information
         return JsonResponse({'success': True, 'created': False, 'id': existing.id, 'name': existing.name, 'phone': existing.phone})
 
+    if Customer.all_objects.filter(phone=phone).exists():
+        return JsonResponse({'success': False, 'error': 'Nomor ini milik pelanggan yang dihapus. Minta founder memulihkannya di Manage.'}, status=400)
     # create new customer
     customer = Customer.objects.create(name=name, phone=phone)
     return JsonResponse({'success': True, 'created': True, 'id': customer.id, 'name': customer.name, 'phone': customer.phone})

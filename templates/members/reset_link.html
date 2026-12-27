@@ -1,0 +1,9 @@
+{% extends 'members/base.html' %}
+{% block title %}Password baru · Shooties!{% endblock %}
+{% block styles %}<meta name="referrer" content="same-origin"><style>.member-nav{display:none}</style>{% endblock %}
+{% block content %}<section class="account">
+{% if done %}<h1>Password baru tersimpan</h1><p>Perangkat lain yang masih masuk sudah dikeluarkan. Masuk lagi dengan password barumu.</p><a class="button" href="{{ login_url }}">Masuk</a>
+{% elif not form %}<h1>Tautan tidak berlaku</h1><p>Tautan ini sudah dipakai, diganti, atau lewat 24 jam. Minta founder membuat yang baru.</p>
+{% else %}<h1>Buat password baru</h1>{% if account.role != 'member' %}<p>Username: <strong>{{ account.username }}</strong></p>{% endif %}
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for f in form %}<div class="field"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<small>{{ f.help_text|safe }}</small>{% endif %}{{ f.errors }}</div>{% endfor %}<button>Simpan password</button></form>{% endif %}
+</section>{% endblock %}

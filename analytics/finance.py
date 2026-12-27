@@ -1,12 +1,14 @@
+import csv
 import hashlib
 import uuid
 from collections import defaultdict
 from datetime import date
 
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponseBadRequest, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -14,10 +16,11 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from employee.models import Attendance, Employee
+from core.audit import log
 from core.models import Store
 from sales.models import Order
 from .founder import founder, report
-from .models import Entry, Bill, Talangin, TipShare, FounderSeat
+from .models import CashOpening, Entry, Bill, Talangin, TipShare, FounderSeat
 from .forms import EntryForm
 
 
@@ -27,11 +30,13 @@ def identity(user):
 
 def defaults(user):
     seat = identity(user)
-    return dict(pic=seat or user.get_full_name() or user.username,advanced=seat in ('Faris','Dije'))
+    last = Entry.objects.filter(created_by=user,batch=None,store__deleted_at=None).exclude(store=None).order_by('-created_at').first()
+    return dict(pic=seat or user.get_full_name() or user.username,advanced=seat in ('Faris','Dije'),
+                store=last.store_id if last else getattr(Store.objects.order_by('pk').first(),'pk',None))
 
 
 def categories():
-    return {k:{c:n for c,n in v.items() if c!='tips'} for k,v in Entry.CATEGORIES.items()}
+    return {k:{c:n for c,n in v.items() if c not in ('tips','history')} for k,v in Entry.CATEGORIES.items()}
 
 
 def entries():
@@ -58,6 +63,8 @@ def advances(lock=False):
 
 def retire(user,pk):
     e = get_object_or_404(entries(),pk=pk,created_by=user)
+    if e.payroll_id or e.batch_id:
+        raise PermissionDenied
     rows = entries().filter(bill_id=e.bill_id) if e.bill_id else entries().filter(pk=pk)
     if any(x.settled or x.voided_at for x in rows.select_for_update()):
         raise PermissionDenied
@@ -69,7 +76,7 @@ def retire(user,pk):
 
 def recent(user):
     seen = set()
-    for e in entries().filter(created_by=user,voided_at=None).select_related('bill').defer(
+    for e in entries().filter(created_by=user,voided_at=None,batch=None).select_related('bill').defer(
             'bill__receipt','bill__proof').order_by('-created_at')[:500]:
         key = e.bill_id or e.pk
         if key not in seen:
@@ -84,7 +91,7 @@ def recent(user):
 @transaction.atomic
 def home(request):
     initial = defaults(request.user)
-    initial['store'] = request.GET.get('branch') or Store.objects.order_by('pk').first()
+    initial['store'] = request.GET.get('branch') or initial['store']
     old = None
     if request.GET.get('edit'):
         old = get_object_or_404(Entry,pk=request.GET['edit'],created_by=request.user,
@@ -121,8 +128,8 @@ def tip_plan():
     for s in TipShare.objects.order_by('employee_id'):
         frozen[s.day,s.store_id].append(s)
     groups, missing, extras = defaultdict(list), [], defaultdict(int)
-    stores = Store.objects.in_bulk()
-    people = Employee.objects.in_bulk()
+    stores = Store.all_objects.in_bulk()
+    people = Employee.all_objects.in_bulk()
     for pool in pools:
         day,branch,total = pool['day'],pool['store_id'],int(pool['total'])
         month = day.replace(day=1)
@@ -203,10 +210,81 @@ def transfers(request):
         tip_history=history,legacy=Entry.objects.filter(category='tips',voided_at=None).exists()))
 
 
+def balance():
+    """Money Shooties holds now: the counted opening plus every cash movement since. No tips, simulations or old imports."""
+    opening = CashOpening.objects.first()
+    if not opening:
+        return None
+    today = timezone.localdate()
+    since = lambda field: Q(**{f'{field}__gte':opening.date,f'{field}__lte':today})
+    moved = Entry.objects.filter(voided_at=None,batch=None).exclude(category='tips').filter(
+        Q(advanced=True) & since('settled') | Q(advanced=False,bill=None) & since('date') |
+        Q(advanced=False) & since('bill__paid_on')).order_by().values('category').annotate(total=Sum('amount'))
+    total = opening.amount
+    for row in moved:
+        kind = next(k for k,v in Entry.CATEGORIES.items() if row['category'] in v)
+        total += {'in':1,'out':-1,'usage':0}[kind]*row['total']
+    sales = Order.objects.filter(created_at__date__gte=opening.date,created_at__date__lte=today).exclude(
+        member_checkout__is_simulated=True).exclude(member_checkout__passport__isnull=False).exclude(
+        payment_method__name__iexact='shooties passport')
+    return total+int(sales.aggregate(total=Sum('total_price'))['total'] or 0)
+
+
+def download(rows,period):
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="shooties-cash-flow-{period:%Y-%m}.csv"'
+    response.write('\ufeff')  # Excel needs this to read UTF-8.
+    # A leading quote stops spreadsheets from running text as a formula.
+    safe = lambda v: "'"+v if v[:1] in ('=','+','-','@','\t','\r') else v
+    out = csv.writer(response)
+    out.writerow(['Date','Description','Category','Store','PIC','Status','Cash flow','Amount (IDR)'])
+    for r in rows:
+        out.writerow([r['day'].isoformat(),safe(r['name']),r['category'],safe(str(r['store'] or '')),safe(r['pic']),r['status'],
+                      {'in':'In','out':'Out'}.get(r['flow'],'No cash'),int(r['amount'])])
+    return response
+
+
+def record_salary(payroll,user):
+    """A paid payroll becomes one salary expense, split over the outlets where the days were worked."""
+    if Entry.objects.filter(payroll=payroll).exists() or not payroll.total_paid:
+        return
+    shares = defaultdict(int)
+    for day in payroll.days.all():
+        shares[day.store_id] += day.salary+day.bonus
+    if not shares:
+        shift = payroll.attendances.exclude(store=None).first()
+        shares[shift.store_id if shift else None] = payroll.total_paid
+    loose = shares.pop(None,0)
+    if loose:
+        # Paid days without attendance follow the outlet worked most, or the employee's login.
+        home = max(shares,key=shares.get) if shares else getattr(payroll.employee.user,'store_id',None)
+        shares[home] += loose
+    name = f'Gaji {payroll.employee.name} {payroll.period_start:%d/%m} – {payroll.period_end:%d/%m/%Y}'[:140]
+    Entry.objects.bulk_create([Entry(payroll=payroll,store_id=store,date=timezone.localdate(),name=name,category='salary',
+        amount=amount,pic=identity(user) or user.username,created_by=user) for store,amount in shares.items() if amount])
+
+
 @founder
 @never_cache
 def cash(request):
     q = request.GET
+    bimo = identity(request.user)=='Bimo'
+    if request.method=='POST':
+        if not bimo:
+            raise PermissionDenied
+        try:
+            amount,day = int(request.POST['amount']),date.fromisoformat(request.POST['date'])
+            if day>timezone.localdate() or abs(amount)>10**12:
+                raise ValueError()
+        except (KeyError,ValueError):
+            messages.error(request,'Periksa saldo dan tanggalnya. Saldo ditulis angka bulat tanpa titik.')
+        else:
+            opening = CashOpening.objects.first() or CashOpening()
+            opening.amount,opening.date,opening.by = amount,day,request.user
+            opening.save()
+            log(request.user,opening,f'Saldo awal diisi {amount} per {day:%d/%m/%Y}')
+            messages.success(request,'Saldo awal tersimpan.')
+        return redirect('finance_cash')
     try:
         period = date.fromisoformat((q.get('period') or timezone.localdate().strftime('%Y-%m'))+'-01')
         branch = get_object_or_404(Store,pk=int(q['branch'])) if q.get('branch') else None
@@ -219,7 +297,7 @@ def cash(request):
     for first in data['records']:
         for e in getattr(first,'parts',[first]):
             paid = e.settled if e.advanced else e.bill.paid_on if e.bill_id else e.date
-            status = 'Batal' if e.voided_at else 'Belum diganti' if not paid else 'Diganti' if e.advanced else 'Tercatat'
+            status = 'Voided' if e.voided_at else 'Not reimbursed' if not paid else 'Reimbursed' if e.advanced else 'Recorded'
             flow = e.kind if paid and paid.replace(day=1)==period and not e.voided_at and e.category!='tips' else 'usage'
             rows.append(dict(day=paid if flow!='usage' else e.date,name=e.name,entry=e,amount=e.amount,
                 pic=e.pic,status=status,category=e.get_category_display(),store=e.store,flow=flow))
@@ -228,7 +306,7 @@ def cash(request):
                 o.payment_method and o.payment_method.name.strip().lower()=='shooties passport'):
             continue
         rows.append(dict(day=timezone.localdate(o.created_at),name=f'#{o.pk} · {o.name}',pic='Sales',
-            status='Tercatat',category='Penjualan',store=o.store,amount=o.total_price,flow='in'))
+            status='Recorded',category='Sales',store=o.store,amount=o.total_price,flow='in'))
     filters = {k:sorted({r[k] for r in rows}) for k in ('category','pic','status')}
     def matches(r):
         bill = r['entry'].bill if 'entry' in r else None
@@ -237,10 +315,15 @@ def cash(request):
             not q.get(k) or q[k]==r[k] for k in (*filters,'flow'))
     rows = sorted(filter(matches,rows),key=lambda r:r['day'],reverse=True)
     incoming,outgoing = [sum(r['amount'] for r in rows if r['flow']==kind) for kind in ('in','out')]
+    if q.get('download'):
+        return download(rows,period)
     params = q.copy()
     if 'p' in params:
         del params['p']
-    return render(request,'founder/cash.html',dict(page='finance',month=period,branch=branch,stores=Store.objects.all(),
-        filters=[(k,label,filters[k],q.get(k)) for k,label in zip(filters,['Kategori','PIC','Status'])],
-        incoming=incoming,outgoing=outgoing,net=incoming-outgoing,params=params.urlencode(),
+    net,cash_now = incoming-outgoing,balance()
+    return render(request,'founder/cash.html',dict(page='finance',opening=CashOpening.objects.first(),balance=cash_now,bimo=bimo,
+        balance_size=abs(cash_now or 0),net_size=abs(net),narrowed=any(q.get(k) for k in ('flow',*filters)),
+        today=timezone.localdate(),month=period,branch=branch,stores=Store.all_objects.order_by('name'),
+        filters=[(k,label,filters[k],q.get(k)) for k,label in zip(filters,['Category','PIC','Status'])],
+        incoming=incoming,outgoing=outgoing,net=net,params=params.urlencode(),
         rows=Paginator(rows,25).get_page(q.get('p'))))

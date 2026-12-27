@@ -1,0 +1,67 @@
+<style>
+/* Satu gaya untuk semua layar Blendist dan operasional founder. Acuannya tampilan Member (members/base.html):
+   latar #fafaf8, Segoe UI, sudut 8/12/20, tombol gradasi oranye, jarak 4/8/12/16/24/32.
+   Warna dari logo: oranye, merah, hijau. Tanpa cokelat. Isi halaman tidak dibungkus card. */
+:root{--ink:#242424;--soft:#62625f;--line:#e8e8e4;--brand:#f28f3b;--main:linear-gradient(135deg,#ff8c00,#ff6000);--red:#ae3040;--green:#9ccc3c;--orange:#242424;--tint:#fff0df;--paper:#fafaf8}
+*{box-sizing:border-box}
+h1{margin:0 0 16px;font-size:25px;line-height:1.25;letter-spacing:-.6px}h2{margin:0 0 12px;font-size:19px;line-height:1.35}
+a{color:var(--ink);text-decoration-color:var(--brand);text-decoration-thickness:2px;text-underline-offset:3px}
+textarea,input,select{font:inherit}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.page{width:min(100%,1120px);margin:0 auto}.narrow{width:min(100%,480px);margin:0 auto}
+.muted,small{color:var(--soft);font-size:14px}
+[role=alert],.errorlist{color:#aa2532}.errorlist{margin:4px 0;padding:0;list-style:none;font-size:14px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border:1px solid #ffd3a3;border-radius:12px;background:#fff4e8;color:var(--ink);font:700 16px "Segoe UI",sans-serif;text-align:center;text-decoration:none;cursor:pointer;transition:transform .12s ease-out}
+.btn:hover{background:#ffe7cc}.btn:active{transform:scale(.97)}
+.btn.main{border:0;background:var(--main);color:#fff}.btn.main:hover{filter:brightness(.95)}
+.btn.plain{background:#fff;border-color:var(--line)}.btn.plain:hover{background:var(--tint)}
+/* Urutan kepentingan: .main satu kali per layar, .next langkah terakhir di baris, .soft langkah antara, .ask ajakan di notifikasi, .plain sisanya. */
+.btn.next{border-color:#ffb55e;background:#ffb55e;color:var(--ink)}.btn.next:hover{background:#ffa53d}.btn.soft{border-color:#ffd3a3;background:#fff}.btn.soft:hover{background:var(--tint)}
+.btn.ask{border:1.5px solid #f28f3b;background:#fff;color:#a34300}.btn.ask:hover{background:var(--tint)}
+.btn.danger{border:0;background:var(--red);color:#fff}
+.btn:disabled,.btn.main:disabled{border-color:#eee;background:#eee;color:#62625f;cursor:default;filter:none;transform:none}
+
+.bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:16px}.bar h1{margin:0 auto 0 0}
+.field{margin:16px 0}.field label{display:block;margin-bottom:8px;font-weight:600}
+.input,.field input,.field select,.field textarea,.bar input,.bar select{width:100%;min-height:48px;padding:8px 12px;border:1.5px solid #deded9;border-radius:12px;background:#fff;color:inherit;font:16px "Segoe UI",sans-serif}
+.input:focus,.field input:focus,.field select:focus,.field textarea:focus,.bar input:focus{border-color:#ff8c00}
+.bar input,.bar select{width:auto;max-width:100%}.bar .search{flex:1 1 240px}
+.close-row{display:flex;gap:8px;margin-top:24px}.close-row .btn{flex:1}
+
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:12px 16px;text-align:left}
+th{padding-block:8px;color:var(--soft);font-size:14px;font-weight:600}
+th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}
+/* Tabel berjudul: kotak bergaris, baris judul berlatar oranye muda, isi berlatar putih. */
+table:has(thead){border:1px solid #dcdcd6;border-collapse:separate;border-spacing:0;border-radius:12px;background:#fff;overflow:hidden}
+table:has(thead) :is(th,td):is(:first-child,:last-child,*){padding-inline:16px}
+thead th{padding-block:12px;border-bottom:1.5px solid var(--brand);background:var(--tint);color:var(--ink);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+table:has(thead) tbody tr:last-child td{border-bottom:0}
+.table-container{overflow:auto;margin-bottom:24px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.links{text-align:right;white-space:nowrap}.links a{display:inline-flex;align-items:center;min-height:44px;margin-left:16px}
+.pill{display:inline-block;padding:4px 8px;border-radius:8px;background:var(--tint);color:var(--ink);font-size:13px;font-weight:600}
+.pill.ok{background:#edf9ef;color:#186638}.pill.no{background:#fdecee;color:#aa2532}
+.i{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn{gap:8px}.links .i,a>.i{color:inherit}.with-icon{position:relative;display:block}.with-icon .i{position:absolute;left:14px;top:13px;color:var(--soft)}.bar .with-icon input{width:100%;padding-left:46px}
+[hidden]{display:none!important}
+.btn.round{width:44px;min-height:44px;padding:0;border-radius:50%}
+/* Notifikasi: ikon, judul tebal, penjelasan, lalu satu tombol. */
+.msg{position:relative;margin:0 0 16px;padding:14px 16px 14px 52px;border:1px solid #ffb469;border-radius:16px;background:linear-gradient(100deg,#ffeed9,#fffaf4 70%);box-shadow:0 8px 24px #f28f3b24;color:var(--ink)}
+.msg:before{content:"";position:absolute;left:16px;top:14px;width:24px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.3 3.6 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z' fill='%23ff7a00'/%3E%3Cpath d='M12 9v5M12 17.3v.2' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.msg.error{border-color:#eba3ab;background:linear-gradient(100deg,#fde7ea,#fffafa 70%);box-shadow:0 8px 24px #ae304018}
+.msg.error:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23ae3040'/%3E%3Cpath d='M12 6.5v6.5M12 17v.2' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.msg.success{border-color:#bcdc7c;background:linear-gradient(100deg,#f0f8df,#fdfffa 70%);box-shadow:0 8px 24px #9ccc3c20}
+.msg.success:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%2379a821'/%3E%3Cpath d='m7 12.5 3.3 3.3L17 9' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.msg.act{display:flex;align-items:center;gap:8px 12px}.msg.act p{flex:1;margin:0}.msg.act p span{display:block;color:var(--soft)}
+@media(max-width:600px){.msg.act{flex-wrap:wrap}.msg.act p{flex:1 1 60%}.msg.act .btn.ask{order:3;flex:1 0 100%;margin-left:-36px;width:calc(100% + 36px)}}
+
+dialog{width:min(420px,calc(100% - 32px));padding:24px;border:0;border-radius:20px;color:var(--ink);box-shadow:0 12px 40px #0003}
+dialog::backdrop{background:#0007}
+@media(max-width:600px){.wide{display:none}.bar h1{flex:1 1 100%}}
+@media(max-width:700px){.cards,.cards tbody{display:block}.cards:has(thead) tr{padding-inline:16px}.cards:has(thead) td{padding-inline:0}.cards thead{display:none}
+.cards tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.cards td{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border:0;text-align:right}
+.cards td:before{content:attr(data-label);color:var(--soft);font-size:14px;text-align:left}.cards td:first-child{font-size:18px}.cards td:first-child:before,.cards td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>

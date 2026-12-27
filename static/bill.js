@@ -182,7 +182,7 @@ async function start(auto) {
   }catch(e){
     source.hidden=false;
     byId('scan').hidden=byId('manual').hidden=false;
-    byId('scan').textContent='Coba scan lagi';
+    byId('scan').textContent='Scan again';
     notify(e.message,'failed');
     feedback.scrollIntoView({block:'center'});
   }
@@ -198,7 +198,7 @@ function assign(index,preserve=false){
     urls.forEach((url,i)=>{
       const button=document.createElement('button'), img=new Image();
       img.src=url;img.alt='Foto '+(i+1);button.type='button';
-      button.append(img,undecided?'Pilih sebagai nota':i===index?'Nota belanja':'Bukti bayar');
+      button.append(img,undecided?'Use as receipt':i===index?'Receipt':'Payment proof');
       button.onclick=()=>undecided?assign(i):view(i);
       byId('photo-list').append(button);
     });
@@ -240,7 +240,7 @@ function selectFiles(files){
   feedback.hidden=true;
   fields.reader.onchange();
   byId('picker').textContent=chosen.length===1?'1 foto · ＋ Tambah foto kedua':chosen.length?chosen.length+' foto · Ganti':'＋ Pilih atau seret foto';
-  byId('scan').textContent=chosen.length===1?'Baca nota saja':'Baca & isi otomatis';
+  byId('scan').textContent=chosen.length===1?'Read receipt only':'Read & fill in';
   feedback.hidden=true;
   if(chosen.length>=2 || (chosen.length===1 && byId('single').checked)) start(fields.reader.value!=='manual');
   else if(chosen.length) notify('✓ Foto pertama dipilih · Tambahkan foto kedua atau centang Hanya nota.','review');

@@ -1,80 +1,20 @@
 {% extends "base.html" %}
-{% load humanize %}
-
-{% block title %}Order List{% endblock %}
-
-{% block content %}
-<div class="page-container" style="max-width:900px; margin: 40px auto;">
-  <!-- <h2>All Orders</h2> -->
-
-  <div class="header-row">
-        <h1>All Orders</h1>
-        <div class="action-buttons">
-            <a href="{% url 'view_order' %}">Back to the dashboard</a>
-
-        </div>
-    </div>
-
-  <form method="get" style="margin-bottom:20px; display:flex; gap:16px; flex-wrap:wrap; align-items:center;">
-    <label>
-      Start Date:
-      <input type="date" name="start_date" value="{{ start_date }}">
-    </label>
-    <label>
-      End Date:
-      <input type="date" name="end_date" value="{{ end_date }}">
-    </label>
-    <button type="submit" style="padding:8px 20px;">Filter</button>
-    <a href="{% url 'order_list' %}" style="padding:8px 20px; background:#6c757d; color:white; border-radius:4px; text-decoration:none;">Reset</a>
-  </form>
-
-  <table border="1" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse;">
-    <thead style="background:#eee;">
-      <tr>
-        <th>Order ID</th>
-        <th>Date</th>
-        <th>Payment Method</th>
-        <th>Total Price (Rp)</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% if orders %}
-        {% for order in orders %}
-          <tr>
-            <td>{{ order.id }}</td>
-            <td>{{ order.created_at|date:"Y-m-d H:i" }}</td>
-            <td>{{ order.payment_method }}</td>
-            <td style="text-align:right;">{{ order.total_price|floatformat:0|intcomma }}</td>
-          </tr>
-        {% endfor %}
-      {% else %}
-        <tr>
-          <td colspan="4" style="text-align:center; font-style:italic;">No orders found for selected dates.</td>
-        </tr>
-      {% endif %}
-    </tbody>
-  </table>
-
-  <h3 style="margin-top:30px;">Total Amount by Payment Method</h3>
-  <table border="1" cellpadding="8" cellspacing="0" style="width:50%; border-collapse:collapse;">
-    <thead style="background:#eee;">
-      <tr>
-        <th>Payment Method</th>
-        <th>Total Amount (Rp)</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for item in payment_totals %}
-      <tr>
-        <td>{{ item.payment_method }}</td>
-        <td style="text-align:right;">{{ item.total_amount|floatformat:0|intcomma }}</td>
-      </tr>
-      {% empty %}
-      <tr>
-        <td colspan="2" style="text-align:center;">No payment data</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endblock %}
+{% load staff %}
+{% load currency_filters %}
+{% block title %}{% say 'Riwayat pesanan' %} · Shooties{% endblock %}
+{% block extra_css %}<style>.why summary{list-style:none;cursor:pointer}.why summary::-webkit-details-marker{display:none}.why p{margin:8px 0 0}</style>{% endblock %}
+{% block content %}<div class="page">
+<div class="bar"><h1>{% say 'Riwayat pesanan' %}</h1>{% include 'branch_filter.html' %}</div>
+<form method="get" class="bar" style="align-items:end" data-auto>{% if branch %}<input type="hidden" name="branch" value="{{ branch.pk }}">{% endif %}
+<div><label for="start">{% say 'Dari' %}</label><input id="start" type="date" name="start_date" value="{{ start_date }}"></div>
+<div><label for="end">{% say 'Sampai' %}</label><input id="end" type="date" name="end_date" value="{{ end_date }}"></div>
+<noscript><button class="btn">{% say 'Tampilkan' %}</button></noscript>{% if start_date or end_date %}<a class="btn plain" href="{% url 'order_list' %}">Reset</a>{% endif %}</form>
+{% if payment_totals %}<section class="panel" style="margin-top:16px"><h2>{% say 'Total per metode bayar' %}</h2><table class="cards"><tbody>{% for item in payment_totals %}<tr><td>{{ item.payment_method__name|default:'Belum dicatat' }}</td><td class="num">{{ item.total_amount|rupiah }}</td></tr>{% endfor %}</tbody></table>
+<p class="muted">Pesanan yang dibatalkan tidak dihitung.</p></section>{% endif %}
+<h2>{% say 'Pesanan' %}</h2>
+<table class="cards"><thead><tr><th class="num">No.</th><th>{% say 'Nama' %}</th>{% if branches %}<th>{% say 'Cabang' %}</th>{% endif %}<th>{% say 'Waktu' %}</th><th>{% say 'Metode bayar' %}</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
+{% for order in orders %}<tr><td data-label="No." class="num">{{ order.id }}</td><td data-label="{% say 'Nama' %}"><strong>{{ order.name }}</strong></td>{% if branches %}<td data-label="{% say 'Cabang' %}">{{ order.store.member_name }}</td>{% endif %}
+<td data-label="{% say 'Waktu' %}">{% when order.created_at "j M Y H.i" %}</td><td data-label="{% say 'Metode bayar' %}">{% if order.payment_method %}{{ order.payment_method }}{% else %}{% say 'Belum dicatat' %}{% endif %}</td>
+<td data-label="Status">{% if order.cancelled_at %}<details class="why"><summary><span class="pill no">{% say 'Dibatalkan' %}</span></summary><p class="muted">{% when order.cancelled_at "j M H.i" %}{% if order.cancelled_by %} oleh {{ order.cancelled_by.username }}{% endif %}. {{ order.cancel_reason }}</p></details>{% elif order.is_served %}Served{% elif order.is_ready %}Ready{% else %}Pending{% endif %}</td>
+<td data-label="Total" class="num">{% if order.cancelled_at %}<s>{{ order.total_price|rupiah }}</s>{% else %}{{ order.total_price|rupiah }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7">Belum ada pesanan{% if start_date or end_date %} pada tanggal ini{% endif %}.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

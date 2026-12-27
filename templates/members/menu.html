@@ -3,36 +3,42 @@
 {% block title %}Home · Shooties{% endblock %}
 {% block styles %}
 <style>
-main{margin:16px auto 12px}
-.location{background:#f28f3a;border-radius:24px;padding:20px 20px 58px;color:#412300}
-.location label{font-size:14px}.location select{display:block;width:100%;margin:5px 0 20px;padding:10px;min-height:46px;border:0;border-radius:12px;font:600 16px "Segoe UI",sans-serif;color:#412300;background:white;text-overflow:ellipsis}
+.location{background:#f28f3a;border-radius:20px;padding:var(--card-space) var(--card-space) 56px;color:#412300}
+.location label{font-size:14px}.location select{display:block;width:100%;margin:4px 0 16px;padding:8px;min-height:46px;border:0;border-radius:12px;font:600 16px "Segoe UI",sans-serif;color:#412300;background:white;text-overflow:ellipsis}
 .location h1,.location p{text-align:center;overflow-wrap:anywhere;margin:4px 0}
-.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .product{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 4px 12px;margin:0;width:100%;min-width:0}
-.product label{font-size:16px;margin:8px 0 2px}.product .muted{margin-bottom:12px}
-.cup-art{width:96%;background:#fff0df;color:#f39925;border-radius:15px;padding:10px}
+.product label{font-size:16px;margin:8px 0 4px}.product .muted{margin-bottom:12px}
+.cup-art{width:96%;background:#fff0df;color:#f39925;border-radius:12px;padding:8px}
 .cup-art.berry{background:#fde8ec;color:#d95277}.cup-art.choco{background:#f4e6db;color:#965e43}
-.cup-art,.menu-photo{width:96%;aspect-ratio:1;border-radius:15px;display:grid;place-items:center}
+.cup-art,.menu-photo{width:96%;aspect-ratio:1;border-radius:12px;display:grid;place-items:center}
 .menu-photo{display:block;height:auto;object-fit:contain;background:#fff7ef}
 .cup-art svg{display:block;height:68px;margin:auto}
-.product strong{margin:8px 0}.product .status{margin:auto 2px 0}
+.product strong{margin:8px 0}.product .status{margin:auto 4px 0}
 .quantity{margin-top:auto;width:100%}.counter{justify-content:center;gap:0}
 .counter button{flex:0 0 44px;height:44px;font-size:20px;padding:0}.counter input{min-width:0;height:44px}
-.summary{position:static;padding:14px;margin-top:14px;border-radius:18px;box-shadow:0 4px 18px #4226000b}
+.summary{position:static;padding:var(--card-space);margin-top:16px;border-radius:20px;box-shadow:0 4px 18px #4226000b}
 .summary .row{padding:0 0 12px;flex-wrap:wrap}
-.options{padding:18px;margin:14px 0}.options h2{margin-bottom:6px}
-.options select{width:100%;min-height:50px;padding:10px;font:600 16px "Segoe UI",sans-serif;color:#522110;background:#fff7ef;border:1px solid #edc59c;border-radius:12px}
-.options small{margin:10px 0 0}
+.options{padding:var(--card-space);margin:16px 0}.options h2{margin-bottom:8px}
+.options select{width:100%;min-height:50px;padding:8px;font:600 16px "Segoe UI",sans-serif;color:#522110;background:#fff7ef;border:1px solid #edc59c;border-radius:12px}
+.options small{margin:8px 0 0}
 .pickup-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.pickup-pair label{display:block;font-size:14px}.pickup-pair select{display:block;margin-top:5px}
+.pickup-pair label{display:block;font-size:14px}.pickup-pair select{display:block;margin-top:4px}
 .pickup-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
 .pickup-heading p{margin:0}
 .pickup-info{flex:0 0 44px;height:44px;padding:0;border-radius:50%;font-size:20px}
-.pickup-rules{width:min(360px,calc(100% - 32px));margin:auto;padding:22px;border:0;border-radius:20px;color:#33251f;box-shadow:0 12px 40px #40200030}
+.pickup-rules{width:min(360px,calc(100% - 32px));margin:auto;padding:24px;border:0;border-radius:20px;color:#33251f;box-shadow:0 12px 40px #40200030}
 .pickup-rules::backdrop{background:#30251e73}
 .pickup-rules[open]:not(:modal){position:static;width:100%;box-shadow:none;padding:0}
-.pickup-rules p{margin:14px 0}
+.pickup-rules p{margin:16px 0}
 .summary button:disabled{background:#eee;color:#625b55;cursor:default}
+.busy{margin:16px 0;padding:16px;border-radius:12px;background:#fff4e8;color:#522110}.busy p{margin:0}
+.counter button:disabled{opacity:.45;cursor:default}
+.order-bar{position:fixed;z-index:98;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(480px,calc(100% - 32px));
+ display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;border-radius:20px;background:#522110;color:#fff;animation:rise .2s ease-out}
+.order-bar button{width:auto;min-height:48px;padding:0 20px}.has-bar{padding-bottom:calc(var(--dock-space) + 72px)}
+@keyframes rise{from{opacity:0;transform:translate(-50%,12px)}}
+@media(prefers-reduced-motion:reduce){.order-bar{animation:none}}
 [hidden]{display:none!important}
 </style>
 {% endblock %}
@@ -49,6 +55,8 @@ main{margin:16px auto 12px}
 <h1>Mau smoothies apa hari ini?</h1>
 </div>
 {% include 'members/promos.html' %}
+{% if online_closed %}<div class="busy" id="busy" role="status"><p><strong>Lagi ramai pesanan nih, jadi pesanan online tutup sebentar.</strong></p>
+<p id="busy-wait">{% if closed_for >= 600 %}Outlet masih ramai. Tunggu sebentar lagi ya.{% else %}Tunggu ya, coba lagi sekitar 10 menit lagi.{% endif %}</p></div>{% endif %}
 <h2>Smoothies Menu</h2>
 <p class="note" id="closed" {% if has_slots %}hidden{% endif %}>Pemesanan hari ini sudah ditutup. Kembali besok pagi untuk memesan.</p>
 <!-- <p class="muted">Ambil di {{ store.member_name }}{% if store.address %} · {{ store.address }}{% endif %}</p> -->
@@ -116,8 +124,10 @@ main{margin:16px auto 12px}
 <div class="row"><span id="cup-count"></span><span id="subtotal"></span></div>
 </div>
 <p class="muted">Pilih QRIS atau Shooties Passport di ringkasan.{% if not user.is_authenticated %} Masuk atau daftar dulu. Pilihanmu tersimpan.{% endif %}</p>
-<button id="pay" {% if not has_slots %}disabled{% endif %}>{% if has_slots %}Cek pesanan{% else %}Kembali besok pagi{% endif %}</button>
-</div>{% endif %}
+<button id="pay" {% if not has_slots or online_closed %}disabled{% endif %}>{% if online_closed %}Online tutup sebentar{% elif has_slots %}Cek pesanan{% else %}Kembali besok pagi{% endif %}</button>
+</div>
+{% if has_slots and not online_closed %}<div class="order-bar" id="order-bar" hidden><span><strong id="bar-cups"></strong><br><span id="bar-total"></span></span><button>Cek pesanan</button></div>{% endif %}
+{% endif %}
 {% if store %}</form>{% endif %}
 {% endblock %}
 {% block scripts %}
@@ -205,6 +215,29 @@ if(location.hash === '#history') location.replace("{% url 'member_history' %}");
     event.target.parentElement.querySelector('input').stepUp(Number(step));
     updateTotal();
   });
+  // The bar follows the cart until the real order button is on screen.
+  const bar = document.getElementById('order-bar');
+  let picked = false, buttonVisible = false;
+  function showBar() {
+    bar.hidden = !picked || buttonVisible || document.getElementById('pay').disabled;
+    document.body.classList.toggle('has-bar', picked);
+  }
+  if (bar && window.IntersectionObserver) new IntersectionObserver(entries => {
+    buttonVisible = entries[0].isIntersecting;
+    showBar();
+  }, {rootMargin: '0px 0px -96px 0px'}).observe(document.getElementById('pay'));
+  {% if online_closed %}
+  form.querySelectorAll('.counter button').forEach(b => {b.disabled = true});
+  inputs.forEach(i => {i.readOnly = true});
+  const closedSince = Date.now() - {{ closed_for }} * 1000;
+  setInterval(async () => {
+    if (Date.now() - closedSince >= 600000) document.getElementById('busy-wait').textContent = 'Outlet masih ramai. Tunggu sebentar lagi ya.';
+    try {
+      const state = await (await fetch("{% url 'member_online_status' store.pk %}", {cache:'no-store'})).json();
+      if (!state.closed) location.replace("{% url 'member_orders' %}");
+    } catch {}
+  }, 15000);
+  {% endif %}
   function updateTotal() {
     try {sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(i=>[i.name,i.value]))))} catch {}
     let cups = 0;
@@ -218,6 +251,12 @@ if(location.hash === '#history') location.replace("{% url 'member_history' %}");
     if (!label) return;
     label.textContent = cups ? cups + ' cup dipilih' : 'Belum ada cup dipilih';
     document.getElementById('subtotal').textContent = money(total);
+    if (bar) {
+      document.getElementById('bar-cups').textContent = cups + ' cup';
+      document.getElementById('bar-total').textContent = money(total);
+      picked = cups > 0;
+      showBar();
+    }
   }
   form.addEventListener('input', updateTotal);
   updateTotal();

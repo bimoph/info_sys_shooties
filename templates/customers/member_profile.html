@@ -20,7 +20,7 @@
     /* Brand bar */
     .topbar {
       text-align: center;
-      padding: 12px 0 28px;
+      padding: 12px 0 24px;
     }
     .brand-logo {
       width: 96px;
@@ -34,11 +34,11 @@
     /* Welcome toast */
     .welcome-toast {
       max-width: 520px;
-      margin: 0 auto 20px;
+      margin: 0 auto 16px;
       background: linear-gradient(135deg, #ff8c00, #ff6000);
       color: #fff;
-      border-radius: 14px;
-      padding: 16px 20px;
+      border-radius: 12px;
+      padding: 16px 16px;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -66,7 +66,7 @@
     }
     .member-card-header {
       background: linear-gradient(135deg, #ff8c00, #ff6000);
-      padding: 28px 28px 24px;
+      padding: 24px 24px 24px;
       color: #fff;
       position: relative;
     }
@@ -76,7 +76,7 @@
       letter-spacing: 1.5px;
       text-transform: uppercase;
       opacity: 0.8;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .member-card-header .member-name {
       font-size: 28px;
@@ -105,7 +105,7 @@
       border-top: 1px solid #f0f0f0;
     }
     .stat-cell {
-      padding: 20px 20px;
+      padding: 16px 16px;
       text-align: center;
       border-right: 1px solid #f0f0f0;
     }
@@ -128,20 +128,19 @@
       font-size: 15px;
       font-weight: 700;
       color: #444;
-      margin-bottom: 10px;
-      padding-left: 2px;
+      margin-bottom: 8px;
     }
 
     /* QR button */
     .btn-qr {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 9px 18px;
+      gap: 8px;
+      padding: 8px 16px;
       background: #fff;
       border: 1.5px solid #ff8c00;
       color: #ff8c00;
-      border-radius: 10px;
+      border-radius: 12px;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
@@ -165,8 +164,8 @@
     .qr-overlay.open { display: flex; }
     .qr-modal {
       background: #fff;
-      border-radius: 24px;
-      padding: 32px 28px 28px;
+      border-radius: 20px;
+      padding: 32px 24px 24px;
       text-align: center;
       max-width: 320px;
       width: 92%;
@@ -186,12 +185,12 @@
     .qr-modal-sub {
       font-size: 13px;
       color: #aaa;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     #qrcode-canvas, #claim-qrcode-canvas {
       display: flex;
       justify-content: center;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     #qrcode-canvas canvas, #qrcode-canvas img,
     #claim-qrcode-canvas canvas, #claim-qrcode-canvas img {
@@ -209,10 +208,10 @@
     .btn-close-qr {
       display: block;
       width: 100%;
-      padding: 11px;
+      padding: 12px;
       background: #f5f5f3;
       border: none;
-      border-radius: 10px;
+      border-radius: 12px;
       font-size: 14px;
       font-weight: 700;
       color: #555;
@@ -225,7 +224,7 @@
       position: relative;
       background: #e8843a;
       border-radius: 20px;
-      padding: 22px 22px 18px;
+      padding: 24px 24px 16px;
       color: #fff;
       overflow: hidden;
       box-shadow: 0 4px 20px rgba(232,132,58,0.35);
@@ -260,15 +259,15 @@
       font-weight: 700;
       text-align: center;
       border-radius: 999px;
-      padding: 6px 14px;
-      margin: 12px auto 18px;
+      padding: 8px 16px;
+      margin: 12px auto 16px;
       max-width: 320px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.1);
     }
     .passport-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 14px 8px;
+      gap: 16px 8px;
       position: relative;
       z-index: 1;
     }
@@ -338,7 +337,7 @@
       font-weight: 900;
       color: #8c2b34;
       background: #fff;
-      padding: 2px 12px;
+      padding: 4px 12px;
       border-radius: 999px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.22);
     }
@@ -372,7 +371,7 @@
     .btn-claim:hover { transform: translateY(-1px); }
     .passport-footer {
       text-align: center;
-      margin-top: 14px;
+      margin-top: 16px;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.5px;
@@ -380,12 +379,12 @@
     }
 
     /* Passport history */
-    .passport-history { display: flex; flex-direction: column; gap: 10px; }
+    .passport-history { display: flex; flex-direction: column; gap: 8px; }
     .passport-hist-item {
       background: #fff;
-      border-radius: 14px;
+      border-radius: 12px;
       box-shadow: 0 1px 6px rgba(0,0,0,0.05);
-      padding: 14px 16px;
+      padding: 16px 16px;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -393,7 +392,7 @@
     .passport-hist-item .hist-icon { font-size: 22px; }
     .passport-hist-item .hist-body { flex: 1; }
     .passport-hist-item .hist-body strong { font-size: 14px; color: #333; }
-    .passport-hist-item .hist-date { font-size: 12px; color: #aaa; margin-top: 2px; }
+    .passport-hist-item .hist-date { font-size: 12px; color: #aaa; margin-top: 4px; }
     .passport-hist-item .hist-check {
       width: 26px; height: 26px; border-radius: 50%;
       background: #e8f8ee; color: #1a7a3a;
@@ -406,11 +405,11 @@
     .share-card {
       position: relative;
       width: 100%;
-      max-width: 340px;
+      max-width: 360px;
       aspect-ratio: 9 / 16;
       background: linear-gradient(160deg, #ff9c33 0%, #ff6000 100%);
-      border-radius: 24px;
-      padding: 30px 26px;
+      border-radius: 20px;
+      padding: 32px 24px;
       color: #fff;
       overflow: hidden;
       box-shadow: 0 6px 24px rgba(255,96,0,0.32);
@@ -434,27 +433,27 @@
       bottom: -130px; right: -90px;
     }
     .share-head {
-      display: flex; align-items: center; gap: 10px;
+      display: flex; align-items: center; gap: 8px;
       position: relative; z-index: 1;
     }
     .share-head img { width: 44px; height: 44px; border-radius: 12px; }
     .share-head .sh-title { font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.92; }
     .share-name {
       font-size: 30px; font-weight: 900; letter-spacing: -0.5px;
-      margin-top: 26px; position: relative; z-index: 1; line-height: 1.05;
+      margin-top: 24px; position: relative; z-index: 1; line-height: 1.05;
     }
-    .share-name span { font-size: 14px; font-weight: 600; opacity: 0.85; display: block; margin-top: 6px; }
+    .share-name span { font-size: 14px; font-weight: 600; opacity: 0.85; display: block; margin-top: 8px; }
     .share-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
       margin-top: auto; margin-bottom: auto;
       position: relative; z-index: 1;
     }
     .share-stat {
       background: rgba(255,255,255,0.17);
-      border-radius: 16px; padding: 20px 14px; text-align: center;
+      border-radius: 12px; padding: 16px 16px; text-align: center;
     }
     .share-stat .s-emoji { font-size: 26px; }
-    .share-stat .s-value { font-size: 28px; font-weight: 900; line-height: 1.1; margin-top: 6px; }
+    .share-stat .s-value { font-size: 28px; font-weight: 900; line-height: 1.1; margin-top: 8px; }
     .share-stat .s-value small { font-size: 15px; font-weight: 700; }
     .share-stat .s-label { font-size: 11px; font-weight: 600; opacity: 0.88; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
     .share-fav .s-value { font-size: 18px; }
@@ -473,21 +472,21 @@
 
     /* Pagination */
     .pager {
-      display: flex; align-items: center; justify-content: center; gap: 14px;
+      display: flex; align-items: center; justify-content: center; gap: 16px;
       margin-top: 12px;
     }
     .pager button {
       background: #fff; border: 1.5px solid #ff8c00; color: #ff8c00;
-      border-radius: 9px; padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+      border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
     }
     .pager button:disabled { opacity: 0.4; cursor: default; }
     .pager .pager-info { font-size: 13px; color: #999; font-weight: 600; }
 
     @media (max-width: 480px) {
       .member-card-body { grid-template-columns: 1fr 1fr 1fr; }
-      .stat-cell { padding: 16px 10px; }
+      .stat-cell { padding: 16px 8px; }
       .stat-value { font-size: 18px; }
-      .member-card-header { padding: 20px; }
+      .member-card-header { padding: 16px; }
       .member-card-header .join-badge { display: none; }
     }
     .btn-qr, .pager button { border-color: #b52d3a; color: #b52d3a; }
@@ -507,7 +506,7 @@
 {% endif %}
 
 
-  <div class="container" style="padding-top:20px">
+  <div class="container" style="padding-top:16px">
 
     {% if welcome %}
     <div class="welcome-toast">
@@ -670,7 +669,7 @@
     <div class="qr-modal-sub" id="qrModalSub">Show this to our blenderista</div>
     <div id="qrcode-canvas"></div>
     <div class="qr-modal-phone" id="qrModalPhone">{{ customer.phone }}</div>
-    <div id="qrUnclaimedMsg" style="display:none; padding:18px 6px 22px; font-size:16px; font-weight:700; color:#8c2b34; line-height:1.5;">
+    <div id="qrUnclaimedMsg" style="display:none; padding:16px 8px 24px; font-size:16px; font-weight:700; color:#8c2b34; line-height:1.5;">
       🎉 You have an unclaimed free cup!<br>Scroll down to claim it.
     </div>
     <button class="btn-close-qr" id="closeQrBtn">Close</button>

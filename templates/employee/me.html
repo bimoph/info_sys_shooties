@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load staff %}
+{% load currency_filters %}
+{% block title %}{% if tab == 'absen' %}Absen{% else %}Ringkasan{% endif %} · Shooties{% endblock %}
+{% block extra_css %}<style>
+.now{padding:24px 0;text-align:center}.now p{margin:0 0 8px}.now .clock{font-size:52px;font-weight:700;line-height:1.1;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.now .btn{width:100%;min-height:60px;margin-top:24px;font-size:19px}
+.times{display:grid;grid-template-columns:1fr 1fr;margin:24px 0;text-align:center}.times strong{display:block;font-size:25px}
+.todo p{margin:0 0 8px}
+.month{display:flex;align-items:center;justify-content:space-between}.month h1{margin:0}
+.pay{margin:16px 0}.pay strong{display:block;font-size:32px;letter-spacing:-1px;line-height:1.2}
+.facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;margin:0 0 24px}.facts dt{color:var(--soft);font-size:14px}.facts dd{margin:0;font-weight:700}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;text-align:center}
+.calendar b{color:var(--soft);font-size:13px}.calendar button,.calendar span{display:flex;align-items:center;justify-content:center;min-height:44px;border:0;border-radius:12px;background:none;color:var(--soft);font:15px "Segoe UI",sans-serif}
+.calendar .in{background:#fbd3ac;color:#1c1c1c;font-weight:700;cursor:pointer}.calendar .leave{border:1.5px dashed #f28f3b;color:#1c1c1c}.calendar .fix{background:var(--red);color:#fff}
+.key{display:flex;gap:16px;margin:0 0 24px;color:var(--soft);font-size:13px}.key i{display:inline-block;width:12px;height:12px;margin-right:4px;border-radius:4px;vertical-align:-1px}
+.day{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.day small{display:block}.proof{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.proof img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#eee}.proof figure{margin:0}
+dialog{max-height:90dvh;overflow:auto}dialog p{margin:0 0 8px}
+</style>{% endblock %}
+{% block content %}
+<div class="narrow">
+{% include 'messages.html' %}
+{% if not employee %}
+<h1>Absen</h1><p class="msg">Akunmu belum terhubung ke data karyawan. Minta founder menghubungkannya di Manage, lalu buka halaman ini lagi.</p>
+{% else %}
+{% if tab == 'absen' %}
+{% for s in forgotten %}<div class="msg todo"><p><strong>{{ s.check_in|date:"l, j F" }} belum ada absen pulang.</strong></p><p>Tulis jam pulangmu supaya dihitung.</p><a class="btn main" href="?tab=ringkasan&month={{ s.check_in|date:'Y-m' }}&open={{ s.check_in|date:'d' }}">{% icon 'edit' %}Tulis notes</a></div>{% endfor %}
+<div class="now">
+<p>{{ employee.name }}{% if user.store %} · {{ user.store.member_name }}{% endif %}</p>
+<p class="clock" id="clock">{% now "H.i" %}</p><p class="muted">{{ today|date:"l, j F Y" }}</p>
+{% if not shift %}{% if user.store %}<a class="btn main" href="{% url 'check_in' %}">{% icon 'login' %}Absen masuk</a>{% else %}<p class="msg">Akunmu belum punya outlet. Minta founder mengaturnya di Manage.</p>{% endif %}
+{% else %}<div class="times"><div><small>Masuk</small><strong>{{ shift.check_in|date:"H.i" }}</strong></div><div><small>Pulang</small><strong>{{ shift.check_out|date:"H.i"|default:"–" }}</strong></div></div>
+{% if not shift.check_out %}<a class="btn main" href="{% url 'check_out' shift.pk %}">{% icon 'logout' %}Absen pulang</a>{% else %}<p><strong>Absen hari ini lengkap. Terima kasih!</strong></p>{% endif %}{% endif %}
+</div>
+<a class="btn plain" style="width:100%" href="{% url 'leave_requests' %}">{% icon 'calendar' %}Ajukan izin</a>
+{% else %}
+<div class="month"><a class="btn plain" href="?tab=ringkasan&month={{ previous|date:'Y-m' }}" aria-label="Bulan sebelumnya">‹</a><h1>{{ month|date:"F Y" }}</h1>{% if next %}<a class="btn plain" href="?tab=ringkasan&month={{ next|date:'Y-m' }}" aria-label="Bulan berikutnya">›</a>{% else %}<span class="btn plain" style="visibility:hidden">›</span>{% endif %}</div>
+<div class="pay"><small>{% if estimate %}Perkiraan gaji{% else %}Gaji{% endif %}</small><strong>{{ pay|rupiah }}</strong>{% if estimate %}<small>Angka pasti keluar setelah founder menyimpan payroll.{% if waiting_off %} {{ waiting_off|length }} hari Minggu atau libur belum dihitung.{% endif %}</small>{% endif %}</div>
+<dl class="facts"><div><dt>Masuk</dt><dd>{{ total_days }} hari</dd></div><div><dt>Jam kerja</dt><dd>{{ hours|floatformat:0 }} jam</dd></div><div><dt>Izin</dt><dd>{{ leaves|length }}</dd></div><div><dt>Bonus</dt><dd>{{ bonus|rupiah }}</dd></div></dl>
+<div class="calendar"><b>Sen</b><b>Sel</b><b>Rab</b><b>Kam</b><b>Jum</b><b>Sab</b><b>Min</b>{% for x in blanks %}<span></span>{% endfor %}{% for c in calendar %}{% if c.day.shifts %}<button type="button" class="in{% if c.day.missing_out %} fix{% endif %}" data-open="d{{ c.date|date:'d' }}" aria-label="{{ c.date|date:'j F' }}, masuk">{{ c.date.day }}</button>{% else %}<span{% if c.leave %} class="leave" title="Izin {{ c.leave.get_status_display }}"{% endif %}>{{ c.date.day }}</span>{% endif %}{% endfor %}</div>
+<p class="key"><span><i style="background:#fbd3ac"></i>Masuk</span><span><i style="border:1.5px dashed #f28f3b"></i>Izin</span><span><i style="background:var(--red)"></i>Perlu notes</span></p>
+{% for day in days %}{% with s=day.shifts.0 %}
+<button type="button" class="day" data-open="d{{ day.date|date:'d' }}"><span><strong>{{ day.date|date:"D, j M" }}</strong><small>{{ s.check_in|date:"H.i" }} – {% if s.check_out %}{{ s.check_out|date:"H.i" }}{% elif day.working %}masih kerja{% else %}belum ada{% endif %}</small></span>{% if day.missing_out %}<span class="pill no">Tulis notes</span>{% elif day.off %}<span class="pill">{{ day.off }}</span>{% elif s.note_status %}<span class="pill">Notes {{ s.get_note_status_display|lower }}</span>{% endif %}</button>
+{% endwith %}{% empty %}<p class="muted">Belum ada absen bulan ini.</p>{% endfor %}
+{% for leave in leaves %}<p><span class="pill{% if leave.status == 'approved' %} ok{% elif leave.status == 'rejected' %} no{% endif %}">{{ leave.get_status_display }}</span> {{ leave.get_kind_display }} · {{ leave.start_date|date:"j M" }}{% if leave.end_date != leave.start_date %} – {{ leave.end_date|date:"j M" }}{% endif %}</p>{% endfor %}
+<p><a class="btn plain" style="width:100%" href="{% url 'leave_requests' %}">{% icon 'calendar' %}Ajukan izin</a></p>
+{% for day in days %}<dialog id="d{{ day.date|date:'d' }}" aria-label="Detail {{ day.date|date:'j F' }}"><h2>{{ day.date|date:"l, j F" }}</h2>
+{% for s in day.shifts %}<p>{{ s.store.member_name }}</p><p><strong>{{ s.check_in|date:"H.i" }} – {{ s.check_out|date:"H.i"|default:"belum ada" }}</strong>{% if day.hours_label %}<br>{{ day.hours_label }}{% endif %}</p>
+{% if s.check_in_photo or s.check_out_photo %}<div class="proof">{% if s.check_in_photo %}<figure><img loading="lazy" src="{% url 'attendance_photo' s.pk 'in' %}" alt="Foto absen masuk"><small>Masuk</small></figure>{% endif %}{% if s.check_out_photo %}<figure><img loading="lazy" src="{% url 'attendance_photo' s.pk 'out' %}" alt="Foto absen pulang"><small>Pulang</small></figure>{% endif %}</div>{% endif %}
+{% if s.note %}<p><span class="pill">Notes {{ s.get_note_status_display|lower }}</span></p><p>Kamu menulis pulang {{ s.note_out|date:"H.i" }}. {{ s.note }}</p>{% endif %}
+{% if day.missing_out and not s.check_out and not s.payroll_id %}<form method="post" action="{% url 'forgot_check_out' s.pk %}">{% csrf_token %}<div class="field"><label for="t{{ s.pk }}">Jam pulang sebenarnya</label><input id="t{{ s.pk }}" type="time" name="time" required></div><div class="field"><label for="r{{ s.pk }}">Kenapa lupa absen pulang?</label><textarea id="r{{ s.pk }}" name="reason" maxlength="300" rows="2" required></textarea></div><button class="btn main" style="width:100%">Simpan notes</button></form>{% endif %}{% endfor %}
+{% if day.saved %}<p>{% if day.saved.paid %}Dibayar {{ day.saved.salary|rupiah }}{% if day.saved.bonus %} + bonus {{ day.saved.bonus|rupiah }}{% endif %}{% else %}Tidak dibayar{% endif %}</p>{% elif day.bonus %}<p>Bonus cup {{ day.bonus|rupiah }}</p>{% endif %}
+<form method="dialog" class="close-row"><button class="btn plain">Tutup</button></form></dialog>{% endfor %}
+{% endif %}{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}<script>
+const show = id => {const d = document.getElementById(id); if(d && d.showModal) d.showModal()};
+document.addEventListener('click', e => {const b = e.target.closest('[data-open]'); if(b) show(b.dataset.open); else if(e.target.matches('dialog')) e.target.close()});
+const wanted = new URLSearchParams(location.search).get('open'); if(wanted) show('d' + wanted);
+const clock = document.getElementById('clock');
+if(clock) setInterval(() => {clock.textContent = new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(new Date())}, 5000);
+</script>{% endblock %}

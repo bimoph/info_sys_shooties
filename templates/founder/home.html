@@ -1,25 +1,30 @@
 {% extends 'founder/base.html' %}
-{% load static %}
+{% load staff %}
+{% load static %}{% load currency_filters %}
 {% block content %}
-<section class="hero"><div class="kicker">Ruang Founder</div><h1>Hai, {{ user.first_name|default:user.username }}!</h1>
-<a class="button" href="{% url 'finance' %}?new=1">+ Catat transaksi</a> <a class="button" href="{% url 'analytics_dashboard' %}">Lihat Analytics →</a> <a class="button" href="{% url 'leave_dashboard' %}">Dashboard izin</a> <a class="button" href="{% url 'payroll_list' %}">Payroll</a></section>
-
+<style>.today{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px;margin:16px 0}.today b{display:block;margin-top:4px;font-size:clamp(20px,2.4vw,28px);letter-spacing:-.6px;font-variant-numeric:tabular-nums;white-space:nowrap}.today span{font-size:14px;color:#62625f}.line small{margin:2px 0 0}.line .count{min-width:32px;text-align:center;font-weight:700}.home .pair>section>.row{min-height:44px}.home .pair>section>h2{min-height:44px;display:flex;align-items:center}#gallery-pick input{position:absolute;opacity:0;width:1px;height:1px}.home .go{flex:none;width:44px;padding:0;border:1px solid #ffb366;background:#fff0df;color:#c24a00}.home .go:hover{background:#ffd9ab}.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.gallery button{aspect-ratio:1;min-height:0;padding:0;border:0;border-radius:12px;overflow:hidden;background:#f4f4f1}.gallery img{display:block;width:100%;height:100%;object-fit:cover}#gallery .row{flex-wrap:nowrap}#gallery-form{flex:none;margin:0}#gallery-pick{position:relative;margin:0;white-space:nowrap;cursor:pointer}#gallery-pick:focus-within{outline:2px solid #ff6000;outline-offset:2px}#gallery-view{width:min(720px,calc(100% - 24px))}#gallery-view .post-actions{justify-content:flex-end;margin:0}#gallery-view button{width:auto;gap:8px;border:1px solid var(--line);white-space:nowrap}#gallery-view button:last-child{color:#a51f2d}#gallery-view img{display:block;max-width:100%;max-height:65dvh;margin:0 auto 16px;border-radius:12px}</style>
+<div class="hero-home"><img src="{% static 'branding/shooties_logo.png' %}" alt=""><div><p>Hi, {{ user.first_name|default:user.username }} 👋</p><h1>How is Shooties today?</h1>{% include 'clock.html' %}</div></div>
+<div class="home">
 <div class="pair">
+  <section aria-labelledby="today-heading"><h2 id="today-heading">Today</h2>
+    <div class="today"><div><span>Sales</span><b>{{ sales|rupiah }}</b></div><div><span>Cups</span><b>{{ cups }}</b></div><div><span>Orders</span><b>{{ orders }}</b></div></div>
+    {% for o in outlets %}<div class="line"><span>{{ o.store.member_name }}<small>{% if o.present %}Masuk: {{ o.present }}{% else %}Belum ada yang absen{% endif %}{% if o.store.online_closed %} · Pesanan online tutup{% endif %}</small></span>{% if o.waiting %}<a class="badge" href="{% url 'view_order' %}?branch={{ o.store.pk }}">{{ o.waiting }} pending</a>{% endif %}<strong{% if o.waiting %} style="margin-left:0"{% endif %}>{{ o.sales|rupiah }}</strong></div>{% endfor %}</section>
+  <section aria-labelledby="todo-heading"><h2 id="todo-heading">Needs attention</h2>{% for count, text, url in todo %}<div class="line"><span class="badge count">{{ count }}</span><span style="flex:1">{{ text }}</span><a class="button go" href="{{ url }}" aria-label="Open: {{ count }} {{ text }}">{% icon 'next' %}</a></div>{% empty %}<p>Tidak ada yang menunggu.</p>{% endfor %}</section>
   <section id="shooties-update" aria-labelledby="updates-heading">
     <div class="row">
       <h2 id="updates-heading">Shooties Update!</h2>
-      <a class="button accent" href="{% url 'founder_post_create' %}">+ Buat kabar</a>
+      <a class="button accent" href="{% url 'founder_post_create' %}">+ New post</a>
     </div>
     <p>Kabar internal, hanya untuk Founder.</p>
     <div class="post-list">
       {% for post in posts %}
         <article>
           <h3>{{ post.title }}</h3>
-          <small>Dibuat {{ post.created_at|date:"j M Y, H:i" }} WIB</small>
+          <small>Dibuat {{ post.created_at|edate:"j M Y, H:i" }} WIB</small>
           <p class="post-copy">{{ post.body }}</p>
           <div class="post-actions">
             <a class="button" href="{% url 'founder_post_edit' post.pk %}" aria-label="Edit {{ post.title }}">Edit</a>
-            <a class="button" href="{% url 'founder_post_delete' post.pk %}" aria-label="Hapus {{ post.title }}">Hapus</a>
+            <a class="button" href="{% url 'founder_post_delete' post.pk %}" aria-label="Hapus {{ post.title }}">Delete</a>
           </div>
         </article>
       {% empty %}
@@ -28,18 +33,54 @@
     </div>
     {% if posts.has_other_pages %}
       <nav class="post-actions" aria-label="Halaman kabar">
-        {% if posts.has_previous %}<a href="?posts={{ posts.previous_page_number }}#shooties-update">Sebelumnya</a>{% endif %}
+        {% if posts.has_previous %}<a href="?posts={{ posts.previous_page_number }}#shooties-update">Previous</a>{% endif %}
         <small>Halaman {{ posts.number }} dari {{ posts.paginator.num_pages }}</small>
-        {% if posts.has_next %}<a href="?posts={{ posts.next_page_number }}#shooties-update">Berikutnya</a>{% endif %}
+        {% if posts.has_next %}<a href="?posts={{ posts.next_page_number }}#shooties-update">Next</a>{% endif %}
       </nav>
     {% endif %}
   </section>
-  <section aria-labelledby="gallery-heading">
-    <h2 id="gallery-heading">Shooties People &amp; Gallery</h2>
-    <figure class="shooties-logo-card">
-      <img src="{% static 'branding/shooties_logo.png' %}" alt="Logo Shooties Smoothies" width="400" height="180">
-      <figcaption>Logo Shooties Smoothies</figcaption>
-    </figure>
+  <section id="gallery" aria-labelledby="gallery-heading">
+    <div class="row">
+      <h2 id="gallery-heading">Shooties Gallery</h2>
+      <form method="post" action="{% url 'gallery_add' %}" enctype="multipart/form-data" id="gallery-form">{% csrf_token %}
+        <label class="button accent" id="gallery-pick"><span>+ Upload</span><input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>
+        <noscript><button>Save</button></noscript>
+      </form>
+    </div>
+    {% for message in messages %}<p role="alert">{{ message }}</p>{% endfor %}
+    {% if photos.object_list %}<div class="gallery">{% for photo in photos %}<button type="button" data-delete="{% url 'gallery_delete' photo.pk %}" aria-label="Buka foto {{ photo.created_at|date:'j M Y' }}"><img loading="lazy" src="{% url 'gallery_photo' photo.pk %}" alt=""></button>{% endfor %}</div>
+    {% else %}<p class="empty">Belum ada foto. Upload foto pertama.</p>{% endif %}
+    {% if photos.has_other_pages %}
+      <nav class="post-actions" aria-label="Halaman foto">
+        {% if photos.has_previous %}<a href="?photos={{ photos.previous_page_number }}#gallery">Previous</a>{% endif %}
+        <small>Halaman {{ photos.number }} dari {{ photos.paginator.num_pages }}</small>
+        {% if photos.has_next %}<a href="?photos={{ photos.next_page_number }}#gallery">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+    <dialog id="gallery-view" aria-label="Foto galeri"><img alt="Foto galeri">
+      <form method="post" class="post-actions" onsubmit="return confirm('Hapus foto ini dari galeri?')">{% csrf_token %}<button type="button" id="gallery-close">Close</button><button>{% icon 'trash' %}Delete</button></form></dialog>
   </section>
-</div>
+</div></div>
+<script>
+{const form = document.getElementById('gallery-form'), input = form.photos, view = document.getElementById('gallery-view');
+// Phone photos are several MB. A 1280 px copy uploads fast and fits the server limit.
+const small = async file => {
+  const shot = await createImageBitmap(file), scale = Math.min(1, 1280 / Math.max(shot.width, shot.height));
+  const canvas = Object.assign(document.createElement('canvas'), {width:shot.width*scale, height:shot.height*scale});
+  canvas.getContext('2d').drawImage(shot, 0, 0, canvas.width, canvas.height);
+  return new File([await new Promise(done => canvas.toBlob(done, 'image/jpeg', .85))], 'foto.jpg', {type:'image/jpeg'});
+};
+input.onchange = async () => {
+  if(!input.files.length) return;
+  document.querySelector('#gallery-pick span').textContent = 'Uploading…';
+  const files = new DataTransfer();
+  for(const file of input.files) files.items.add(await small(file).catch(() => file));
+  input.files = files.files; form.submit();
+};
+document.querySelectorAll('.gallery button').forEach(button => button.onclick = () => {
+  view.querySelector('img').src = button.firstElementChild.src; view.querySelector('form').action = button.dataset.delete; view.showModal();
+});
+document.getElementById('gallery-close').onclick = () => view.close();
+view.onclick = event => {if(event.target === view) view.close();};}
+</script>
 {% endblock %}

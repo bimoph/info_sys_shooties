@@ -1,0 +1,39 @@
+{% extends 'founder/base.html' %}
+{% load currency_filters %}
+{% block title %}Sales · Shooties!{% endblock %}
+{% block heading %}Sales{% endblock %}
+{% block content %}
+{# Dipakai founder dan manager. Manager hanya melihat cabangnya. Biaya dan profit ada di halaman Profit. #}
+<details{% if time or menu_ids %} open{% endif %}><summary>Filter by time and menu</summary>
+<label style="display:block;max-width:240px">Time<select name="time" form="period"><option value="">All day</option>{% for key, label in times %}<option value="{{ key }}"{% if key == time %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<div class="choices" style="margin-top:8px">{% for menu in menus %}<label><input type="checkbox" form="period" name="menu" value="{{ menu.pk }}"{% if menu.pk in menu_ids %} checked{% endif %}>{{ menu.name }}</label>{% endfor %}</div>
+<small>Pesanan yang berisi menu pilihan dihitung utuh.</small></details>
+<h2 style="margin-top:8px">{% if whole_year %}Yearly{% else %}Monthly{% endif %} view <span class="until">{{ title }}</span></h2>
+<div class="metrics"><section class="hero">Sales<b>{{ totals.sales|rupiah }}</b></section><section>Cups<b>{{ totals.cups }}</b></section><section>Orders<b>{{ totals.orders }}</b></section></div>
+<div class="pair">
+<section><h2>{% if whole_year %}Monthly{% else %}Daily{% endif %} sales</h2><p>Average {{ average_sales|rupiah }} per {% if whole_year %}month{% else %}day{% endif %} with sales</p>{% include 'founder/bars.html' with chart=sales_chart name='Sales chart' %}</section>
+<section><h2>{% if whole_year %}Monthly{% else %}Daily{% endif %} cups</h2><p>Average {{ average_cups|floatformat:'-1' }} cups per {% if whole_year %}month{% else %}day{% endif %} with sales</p>{% include 'founder/bars.html' with chart=cups_chart name='Cups chart' %}</section>
+<section><h2>Best sellers</h2>{% include 'founder/pie.html' with rows=menu_pie name='Best sellers' %}</section>
+<section><h2>Payment methods</h2>{% include 'founder/pie.html' with rows=payment_pie name='Payment methods' %}</section>
+<section><h2>Time of day</h2><p>Cups sold</p>{% include 'founder/bars.html' with chart=hour_chart name='Cups by time of day' %}</section>
+<section><h2>Add-ons</h2><p>Total {{ addon_revenue|rupiah }}</p>{% if addons %}<table class="plain"><thead><tr><th>Add-on</th><th class="num">Sold</th><th class="num">Sales</th></tr></thead><tbody>{% for a in addons %}<tr><td>{{ a.addon__name }}</td><td class="num">{{ a.n }}</td><td class="num">{{ a.revenue|rupiah }}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="empty">Belum ada add-on terjual.</p>{% endif %}</section>
+</div>
+<h2>{% if whole_year %}Monthly{% else %}Daily{% endif %} table</h2>
+{% if table %}<table class="plain framed"><thead><tr><th>{% if whole_year %}Month{% else %}Date{% endif %}</th><th class="num">Orders</th><th class="num">Cups</th><th class="num">Sales</th></tr></thead>
+<tbody>{% for row in table %}<tr><td>{{ row.day }}</td><td class="num">{{ row.orders }}</td><td class="num">{{ row.cups }}</td><td class="num">{{ row.sales|rupiah }}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><th>Total</th><th class="num">{{ totals.orders }}</th><th class="num">{{ totals.cups }}</th><th class="num">{{ totals.sales|rupiah }}</th></tr></tfoot></table>
+{% else %}<p class="empty">Belum ada penjualan.</p>{% endif %}
+{% endblock %}
+{% block extra_js %}<div id="tip" hidden></div><script>
+{const tip = document.getElementById('tip');
+const show = event => {
+  const mark = event.target.closest?.('[data-tip]');
+  tip.hidden = !mark; if(!mark) return;
+  tip.textContent = mark.dataset.tip;
+  const half = tip.offsetWidth / 2 + 8, y = event.clientY - tip.offsetHeight - 14;
+  tip.style.left = Math.min(innerWidth - half, Math.max(half, event.clientX)) + 'px';
+  tip.style.top = (y < 8 ? event.clientY + 20 : y) + 'px';
+};
+document.addEventListener('pointermove', show); document.addEventListener('pointerdown', show);
+document.addEventListener('scroll', () => tip.hidden = true, true); document.documentElement.addEventListener('pointerleave', () => tip.hidden = true);}
+</script>{% endblock %}

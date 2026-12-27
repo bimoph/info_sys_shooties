@@ -20,7 +20,8 @@
     <button type="submit">{{ title }}</button>
   </form>
   {% if form.phone %}<p>Sudah punya akun? <a href="{% url 'member_login' %}">Masuk</a></p>
-  {% else %}<p>Belum punya akun? <a href="{% url 'member_signup' %}">Daftar</a></p>{% endif %}
+  {% else %}<p><a href="{% url 'member_reset' %}">Lupa password?</a></p>
+  <p>Belum punya akun? <a href="{% url 'member_signup' %}">Daftar</a></p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

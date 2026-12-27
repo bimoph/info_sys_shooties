@@ -28,6 +28,7 @@ class MemberOrderTests(TestCase):
         response = self.client.post(url, data)
         return self.confirm(response, data) if response.status_code == 302 else response
 
+    @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
     def test_review_and_activation(self):
         self.client.force_login(self.member)
         url = reverse('member_menu', args=[self.store.pk])
@@ -41,7 +42,6 @@ class MemberOrderTests(TestCase):
         self.assertContains(self.client.post(draft, {'method':'QRIS'}), 'harga berubah')
         draft = self.client.post(url, {f'menu_{self.menu.pk}':1}).url
         detail = self.client.post(draft, {'method':'QRIS'}).url
-        self.client.post(detail, {'reference':'EARLY'})
         checkout = MemberCheckout.objects.get()
         self.assertIsNone(checkout.payment_deadline)
         self.assertFalse(checkout.payment_reference)
@@ -93,14 +93,6 @@ class MemberOrderTests(TestCase):
             self.assertContains(self.client.get(detail), 'Pesanan dibatalkan' if cancel else 'Waktu pembayaran habis')
         self.assertFalse(Order.objects.exists())
         self.assertFalse(StockEntry.objects.exists())
-
-    def test_reference_stops_timer_and_blocks_cancellation(self):
-        checkout, detail = self.submit_checkout()
-        MemberCheckout.objects.filter(pk=checkout.pk).update(payment_deadline=timezone.now()-timedelta(seconds=1))
-        self.client.post(detail, {'action':'cancel'})
-        checkout.refresh_from_db()
-        self.assertFalse(checkout.closed)
-        self.assertTrue(checkout.awaiting_review)
 
     def setUp(self):
         self.morning = pickup.now().replace(hour=9, minute=2, second=0, microsecond=0)
@@ -232,6 +224,7 @@ class MemberOrderTests(TestCase):
         self.assertRedirects(self.client.post(url, {f'menu_{self.menu.pk}': 2}), reverse('member_login'))
         self.assertFalse(MemberCheckout.objects.exists())
 
+    @override_settings(DEBUG=True, MEMBER_PAYMENT_PLACEHOLDER=True)
     def test_guest_login_resumes_checkout(self):
         self.member.set_password('Random-test-pass-743!')
         self.member.save()
@@ -252,62 +245,26 @@ class MemberOrderTests(TestCase):
         self.assertRedirects(response, reverse('member_checkout', args=[MemberCheckout.objects.get().pk]))
         self.assertNotIn('smoothie_cart', self.client.session)
 
-    def submit_checkout(self, reference='QREF001'):
+    def submit_checkout(self):
         self.client.force_login(self.member)
         response = self.place(reverse('member_menu', args=[self.store.pk]), {f'menu_{self.menu.pk}': 2})
         checkout = MemberCheckout.objects.latest('created_at')
         detail = reverse('member_checkout', args=[checkout.pk])
         self.assertRedirects(response, detail)
-        self.assertContains(self.client.get(detail), 'Bayar via QRIS')
-        self.assertRedirects(self.client.post(detail, {'reference': reference}), detail)
         return checkout, detail
 
-    def test_paid_member_order_appears_once_and_only_after_review(self):
+    @override_settings(DOKU_CLIENT_ID='', DOKU_SECRET_KEY='')
+    def test_manual_qris_payment_is_gone(self):
         checkout, detail = self.submit_checkout()
-        self.assertContains(self.client.get(detail), 'Menunggu verifikasi')
-        self.assertFalse(Order.objects.exists())
-        review_url = reverse('review_member_payment', args=[checkout.pk])
-        approval = {'decision': 'approve', 'reference': 'QREF001', 'amount': 30000}
-
-        self.client.force_login(self.cashier)
-        self.assertNotContains(self.client.get(reverse('view_order')), 'Tim Shooties · Lunas')
-        self.assertRedirects(self.client.post(review_url, approval), reverse('no_permission'), target_status_code=403)
-        self.client.force_login(self.other_manager)
-        self.assertEqual(self.client.post(review_url, approval).status_code, 404)
-
-        self.client.force_login(self.manager)
-        self.assertContains(self.client.get(reverse('member_payment_queue')), 'QREF001')
-        self.client.post(review_url, {**approval, 'amount': 20000})
-        self.assertFalse(Order.objects.exists())
-        self.assertRedirects(self.client.post(review_url, approval), reverse('member_payment_queue'))
-        self.assertEqual(self.client.post(review_url, approval).status_code, 404)
-
+        self.client.post(detail, {'action': 'qris_ready', 'manual': '1'})
+        self.client.post(detail, {'reference': 'QREF001'})
         checkout.refresh_from_db()
-        order = checkout.order
-        self.assertEqual(Order.objects.count(), 1)
-        self.assertEqual(order.total_price, 30000)
-        self.assertEqual(order.store, self.store)
-        self.assertEqual(order.orderitem_set.get().quantity, 2)
-        self.assertEqual(self.customer.active_passport().stamps, 2)
-        self.ingredient.refresh_from_db()
-        self.assertEqual(self.ingredient.quantity_in_stock, 6)
-        self.assertEqual(StockEntry.objects.count(), 1)
-
-        duplicate, _ = self.submit_checkout(' qref001 ')
+        self.assertEqual((checkout.payment_reference, checkout.payment_deadline), ('', None))
+        self.assertContains(self.client.get(detail), 'Pembayaran online belum tersedia')
         self.client.force_login(self.manager)
-        self.client.post(reverse('review_member_payment', args=[duplicate.pk]), approval)
-        duplicate.refresh_from_db()
-        self.assertIsNone(duplicate.order_id)
-        self.assertEqual(Order.objects.count(), 1)
-        self.assertEqual(StockEntry.objects.count(), 1)
-
-        self.client.force_login(self.cashier)
-        self.assertContains(self.client.get(reverse('view_order')), 'Tim Shooties · Lunas')
-        self.assertEqual(self.client.post(reverse('delete_order', args=[order.pk])).status_code, 409)
-        self.assertEqual(self.client.post(reverse('mark_ready', args=[order.pk])).status_code, 204)
-        self.client.force_login(self.member)
-        self.assertContains(self.client.get(detail), 'Pesanan siap diambil.')
-        self.assertEqual(self.client.get(detail+'?status=1').json()['status'], 'Siap diambil')
+        self.assertEqual(self.client.post(f'/sales/member-payments/{checkout.pk}/review/', {'decision': 'approve'}).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('view_order')), 'QRIS')
+        self.assertFalse(Order.objects.exists())
 
     def test_member_signup_and_staff_access_are_separate(self):
         signup = reverse('member_signup')
@@ -353,7 +310,14 @@ class MemberOrderTests(TestCase):
         self.assertEqual(self.ingredient.quantity_in_stock, 6)
         self.assertEqual(self.customer.active_passport().stamps, 2)
         self.client.force_login(self.cashier)
-        self.assertContains(self.client.get(reverse('view_order')), 'Tim Shooties · Lunas · Simulasi')
+        order = Order.objects.get()
+        self.assertEqual((order.total_price, order.store, order.orderitem_set.get().quantity), (30000, self.store, 2))
+        self.assertContains(self.client.get(reverse('view_order')), f'data-id="{order.pk}"', count=1)
+        self.assertEqual(self.client.post(reverse('cancel_order', args=[order.pk]), {'reason':'x'}).status_code, 409)
+        self.assertEqual(self.client.post(reverse('mark_ready', args=[order.pk])).status_code, 204)
+        self.client.force_login(self.member)
+        self.assertContains(self.client.get(detail), 'Pesanan siap diambil.')
+        self.assertEqual(self.client.get(detail+'?status=1').json()['status'], 'Siap diambil')
 
     @override_settings(DEBUG=False, MEMBER_PAYMENT_PLACEHOLDER=True)
     def test_production_does_not_accept_simulated_payment(self):

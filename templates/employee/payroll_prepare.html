@@ -1,0 +1,41 @@
+{% extends "employee/workforce_base.html" %}
+{% load staff %}
+{% load currency_filters %}
+{% block title %}Payroll {{ employee.name }} · Shooties{% endblock %}
+{% block extra_css %}<style>
+.pd{display:grid;grid-template-columns:48px 130px minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pd input[type=checkbox]{width:24px;height:24px;margin:12px;accent-color:#f28f3b}.pd p{margin:0}.pd.off strong{color:#aa2532}
+.pd:has(input[type=checkbox]:not(:checked)) .amount{color:var(--soft)}.pd summary{min-height:44px;padding:10px 0;color:var(--orange);font-weight:600;cursor:pointer}
+.pd label{display:contents;cursor:pointer}.sum{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 0;background:var(--paper);border-top:2px solid var(--ink)}
+.sum strong{font-size:25px;letter-spacing:-.6px}.fix{max-width:420px}
+@media(max-width:700px){.pd{grid-template-columns:48px minmax(0,1fr) auto}.pd .info{grid-column:2/-1;grid-row:2}.sum{bottom:calc(64px + env(safe-area-inset-bottom,0px))}}
+</style>{% endblock %}
+{% block workforce_content %}
+<p><a href="{% url 'payroll_list' %}?month={{ month|date:'Y-m' }}">← Payroll {% when month "F Y" %}</a></p>
+<h1>{{ employee.name }}</h1><p>Hari yang dicentang dibayar penuh {{ employee.daily_salary|rupiah }}, ditambah bonus cup. Hari yang tidak dicentang tidak dibayar.</p>
+{% if check %}<p class="msg error">{{ check }} hari perlu dicek: ada notes lupa absen pulang atau jam pulang kosong.</p>{% endif %}
+{% if locked %}<p class="muted">{{ locked }} hari sudah ada di payroll tersimpan dan tidak bisa diubah.</p>{% endif %}
+{% if elsewhere %}<p class="muted">{{ elsewhere }} hari di outlet lain hanya bisa dicek founder.</p>{% endif %}
+<form method="post" id="payroll">{% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}"><input type="hidden" name="stamp" value="{{ stamp }}"></form>
+<div class="panel">{% for day in days %}{% with iso=day.date|date:"Y-m-d" %}
+<div class="pd{% if day.off %} off{% endif %}" id="d{{ day.date|date:'d' }}">
+<input form="payroll" type="checkbox" name="paid" value="{{ iso }}" id="p{{ iso }}" data-pay="{{ employee.daily_salary }}" data-bonus="{{ day.bonus }}"{% if day.default %} checked{% endif %}>
+<label for="p{{ iso }}"><strong>{% when day.date "D, j M" %}</strong></label>
+<div class="info">{% for s in day.shifts %}<p>{{ s.check_in|date:"H.i" }} – {{ s.check_out|date:"H.i"|default:"belum ada" }} · {{ s.store.member_name }}{% if day.hours_label and forloop.first %} · {{ day.hours_label }}{% endif %}</p>{% empty %}<p class="muted">Tidak ada absen</p>{% endfor %}
+{% if day.off %}<span class="pill no">{{ day.off }}</span>{% endif %}{% if day.missing_out %}<span class="pill no">Jam pulang kosong, tanpa notes</span>{% endif %}
+{% for leave in day.leaves %}<p><span class="pill">Izin {{ leave.get_status_display|lower }}</span> {{ leave.get_kind_display }}{% if leave.reason %}: {{ leave.reason }}{% endif %}</p>{% endfor %}
+{% for s in day.notes %}<details{% if s.note_waiting %} open{% endif %}><summary>Missed check-out notes · {{ s.get_note_status_display|lower }}</summary><p>Menulis pulang {{ s.note_out|date:"H.i" }}: “{{ s.note }}” <small>Ditulis {% when s.note_at "j M H.i" %}</small></p>{% if s.note_reviewed_by %}<p class="muted">Dicek {{ s.note_reviewed_by.username }}, {% when s.note_reviewed_at "j M H.i" %}</p>{% endif %}
+<form class="fix" method="post" action="{% url 'review_note' s.pk %}">{% csrf_token %}<div class="field"><label for="t{{ s.pk }}">{% say 'Jam pulang yang benar' %}</label><input id="t{{ s.pk }}" type="time" name="time"></div><div class="field"><label for="r{{ s.pk }}">{% say 'Alasan mencabut' %}</label><input id="r{{ s.pk }}" name="reason" maxlength="300"></div><div class="close-row"><button class="btn" name="decision" value="accepted">{% say 'Terima' %}</button><button class="btn plain" name="decision" value="revoked">{% say 'Cabut dan ganti jam' %}</button></div></form></details>{% endfor %}</div>
+<span class="amount num">{{ employee.daily_salary|rupiah }}{% if day.bonus %}<br><small>+ bonus {{ day.bonus|rupiah }}</small>{% endif %}</span></div>
+{% endwith %}{% empty %}<p>Tidak ada hari yang perlu direkap di bulan ini.</p>{% endfor %}</div>
+{% if days %}<div class="sum"><span><span id="count"></span><br><strong id="total" aria-live="polite"></strong></span><button form="payroll" class="btn main">{% say 'Simpan payroll' %}</button></div>
+<p class="muted">Setelah disimpan, payroll dikunci dan tidak dihitung ulang.</p>{% endif %}
+{% endblock %}
+{% block extra_js %}<script>
+const boxes = [...document.querySelectorAll('[name=paid]')];
+function sum(){const on = boxes.filter(b => b.checked); if(!boxes.length) return;
+document.getElementById('count').textContent = on.length + ' hari dibayar';
+document.getElementById('total').textContent = 'Rp ' + on.reduce((t,b) => t + Number(b.dataset.pay) + Number(b.dataset.bonus),0).toLocaleString('id-ID')}
+document.addEventListener('change', sum); window.addEventListener('pageshow', sum); sum();
+document.getElementById('payroll').onsubmit = () => confirm('Simpan dan kunci payroll ini? Total ' + document.getElementById('total').textContent);
+</script>{% endblock %}

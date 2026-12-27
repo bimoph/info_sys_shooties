@@ -5,9 +5,11 @@ from django.db import models
 from django.utils import timezone
 from django.conf import settings
 
+from core.softdelete import SoftDeleteModel
 
 
-class Customer(models.Model):
+
+class Customer(SoftDeleteModel):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='member_profile', limit_choices_to={'role': 'member'},
@@ -18,6 +20,21 @@ class Customer(models.Model):
 
     def __str__(self):
         return self.name
+
+    def delete(self, *args, **kwargs):
+        """The login goes with the member, and comes back when the member is restored."""
+        result = super().delete(*args, **kwargs)
+        self.set_login(False)
+        return result
+
+    def restore(self):
+        super().restore()
+        self.set_login(True)
+
+    def set_login(self, active):
+        if self.user_id:
+            self.user.is_active = active
+            self.user.save(update_fields=['is_active'])
 
     def get_orders(self):
         return self.orders.all()
@@ -49,8 +66,10 @@ class Customer(models.Model):
         if count <= 0:
             return None
         passport = self.active_passport()
+        before = passport.stamps
         passport.stamps = min(Customer.PASSPORT_GOAL, passport.stamps + count)
         passport.save(update_fields=['stamps'])
+        passport.added = passport.stamps - before
         return passport
 
 
@@ -109,3 +128,14 @@ class Passport(models.Model):
         self.save(update_fields=['free_claimed', 'claimed_at', 'claim_order'])
         # Start a new active passport for the next round.
         self.customer.active_passport()
+
+
+class PasswordReset(models.Model):
+    """A member proves they own a phone number by sending a one-time code to Shooties on WhatsApp."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    phone = models.CharField(max_length=20, db_index=True)  # international digits, 628…
+    code_digest = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    verified_at = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)

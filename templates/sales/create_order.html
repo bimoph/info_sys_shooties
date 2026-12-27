@@ -1,319 +1,113 @@
 {% extends "base.html" %}
-{% load currency_filters %}
-{% block title %}Create Order{% endblock %}
-
+{% load currency_filters static staff %}
+{% block title %}{% say 'Pesanan baru' %}{% endblock %}
 {% block extra_css %}
 <style>
-.create-order-page { max-width: 960px; margin: 24px auto; padding: 0 16px; }
-.header-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom: 18px; }
-.header-row h1 { margin:0; font-size:22px; color:#222; }
-.btn { display:inline-block; padding:8px 12px; border-radius:8px; font-weight:600; cursor:pointer; text-decoration:none; border:none; }
-.btn-ghost { background:transparent; color:#007bff; border:1px solid transparent; }
-.btn-primary { background:#28a745; color:white; }
-.btn-secondary { background:#007bff; color:white; }
-.btn-sm { padding:4px 10px; font-size:13px; }
-.modal { display:none; position:fixed; left:50%; top:10%; transform:translateX(-50%); width:min(680px,94%); background:#fff; border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,0.12); z-index:1100; padding:18px; }
-.modal h3 { margin-top:0; }
-.modal-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:1050; }
-.form-card { background:#fff; border-radius:10px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.06); display:grid; grid-template-columns: 1fr 340px; gap:18px; }
-@media (max-width:900px) { .form-card { grid-template-columns:1fr; } }
-
-/* Menu list — button style */
-.menu-list { max-height:58vh; overflow:auto; padding-right:4px; }
-.menu-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; background:#fbfbfb; border:1px solid #eee; border-radius:8px; margin-bottom:8px; cursor:default; }
-.menu-item:hover { background:#f0f6ff; border-color:#c7dcff; }
-.menu-info { display:flex; flex-direction:column; gap:2px; }
-.menu-name { font-weight:600; color:#222; }
-.menu-price { color:#666; font-size:13px; }
-.addon-hint { font-size:11px; color:#007bff; }
-
-/* Sidebar / cart */
-.sidebar { background:#fafafa; border-radius:8px; padding:14px; border:1px solid #eee; display:flex; flex-direction:column; gap:10px; min-height:520px; }
-.customer-card { background:#fff; border:1px solid #e6f0ff; padding:8px 10px; border-radius:8px; }
-.customer-card .name { font-weight:700; }
-.small { font-size:13px; color:#666; }
-.cart-list { display:flex; flex-direction:column; gap:8px; max-height:38vh; overflow:auto; padding-right:4px; }
-.cart-entry { background:white; border:1px solid #eee; border-radius:8px; padding:8px 10px; }
-.cart-entry-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
-.cart-entry-name { font-weight:600; color:#222; font-size:14px; }
-.cart-entry-addon { font-size:12px; color:#007bff; margin-top:2px; }
-.cart-entry-bottom { display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
-.cart-entry-price { font-size:13px; color:#555; }
-.cart-qty-ctrl { display:flex; align-items:center; gap:6px; }
-.cart-qty-ctrl button { width:28px; height:28px; border-radius:6px; border:none; background:#007bff; color:white; font-size:16px; cursor:pointer; line-height:1; }
-.cart-qty-ctrl span { font-weight:700; min-width:20px; text-align:center; }
-.modal-qty-ctrl { display:flex; align-items:center; gap:8px; }
-.modal-qty-ctrl button { width:34px; height:34px; border-radius:8px; border:none; background:#007bff; color:white; font-size:18px; cursor:pointer; line-height:1; }
-.modal-qty-ctrl input { width:60px; height:34px; text-align:center; font-weight:700; border:1px solid #ddd; border-radius:6px; }
-.btn-remove { background:none; border:none; color:#dc3545; font-size:18px; cursor:pointer; line-height:1; padding:0 4px; }
-.totals { margin-top:auto; }
-.total-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-weight:700; font-size:18px; }
-label { display:block; font-weight:600; margin-bottom:6px; color:#333; }
-input[type="text"], input[type="tel"], select { width:100%; padding:10px; border-radius:8px; border:1px solid #ddd; background:white; }
-.form-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:8px; }
-.empty { color:#777; text-align:center; padding:10px; }
-.muted { color:#777; font-size:13px; }
-.feedback { font-size:13px; color:#b02a37; margin-top:6px; }
-@keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
-.shake { animation: shake .35s ease; }
-
-/* QR Scanner */
-.btn-scan {
-  width:100%; padding:10px; margin-bottom:10px;
-  background:#fff7ed; border:1.5px solid #ff8c00; color:#ff8c00;
-  border-radius:8px; font-weight:700; font-size:14px;
-  cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px;
-}
-.btn-scan:hover { background:#ff8c00; color:#fff; }
-.scanner-wrap {
-  display:none;
-  flex-direction:column;
-  gap:8px;
-  margin-bottom:10px;
-}
-.scanner-wrap.open { display:flex; }
-#qr-reader {
-  width:100%; border-radius:8px; overflow:hidden;
-  border:2px solid #ff8c00;
-  background:#000;
-}
-.btn-stop-scan {
-  padding:7px; background:#f0f0f0; border:none; border-radius:6px;
-  font-size:13px; font-weight:600; color:#555; cursor:pointer;
-}
-.btn-stop-scan:hover { background:#e0e0e0; }
-
-/* QR Confirm Step */
-.qr-confirm {
-  display:none;
-  background:#fff7ed;
-  border:1.5px solid #ff8c00;
-  border-radius:10px;
-  padding:14px;
-  margin-bottom:10px;
-}
-.qr-confirm.open { display:block; }
-.qr-confirm-name { font-size:17px; font-weight:800; color:#1a1a1a; margin-bottom:2px; }
-.qr-confirm-phone { font-size:13px; color:#888; margin-bottom:12px; }
-.qr-confirm-actions { display:flex; gap:8px; }
-.btn-confirm-yes {
-  flex:1; padding:9px; background:#ff8c00; color:#fff;
-  border:none; border-radius:8px; font-weight:700; cursor:pointer;
-}
-.btn-confirm-yes:hover { background:#e07a00; }
-.btn-confirm-no {
-  flex:1; padding:9px; background:#f0f0f0; color:#555;
-  border:none; border-radius:8px; font-weight:700; cursor:pointer;
-}
-.btn-confirm-no:hover { background:#e0e0e0; }
+.order-form{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}
+.buyer{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}.buyer label{flex:1 0 100%;font-weight:600}.buyer .input{flex:1 1 220px;width:auto}
+.member{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px;padding:12px 0;border-block:1px solid var(--line)}
+.menu-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 16px}
+.menu-item{position:relative;display:block;padding:0;border:0;border-radius:12px;background:none;color:var(--ink);font:16px/1.4 "Segoe UI",sans-serif;text-align:center;cursor:pointer;transition:transform .12s ease-out}
+.menu-item:active{transform:scale(.97)}
+.menu-item img,.menu-item .art{display:grid;place-items:center;width:100%;aspect-ratio:1;margin-bottom:8px;border-radius:12px;object-fit:cover;background:var(--brand);color:#fff;font-size:40px;font-weight:700}
+.menu-item strong,.menu-item small{display:block}
+.menu-item .count{position:absolute;top:8px;left:8px;min-width:32px;height:32px;padding:0 8px;border-radius:16px;background:#fff;box-shadow:0 2px 8px #0003;font-weight:700;line-height:32px}
+.sidebar{position:sticky;top:calc(var(--bar,64px) + 24px)}
+.cart-head,.total-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.cart-head{align-items:center}.cart-head h2{display:flex;align-items:center;gap:8px;margin:0}.cart-head .i{color:#ff6000}
+.cart-list{max-height:42vh;overflow:auto;margin:8px 0 16px;border-bottom:1px solid var(--line)}
+.cart-entry{padding:12px 0;border-top:1px solid var(--line)}
+.cart-entry-top,.cart-entry-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cart-entry-name{font-weight:700}.cart-entry-addon,.cart-entry-price{color:var(--soft);font-size:14px}.cart-entry-price strong{display:block;color:var(--ink);font-size:16px}
+.cart-qty-ctrl,.modal-qty-ctrl{display:flex;align-items:center;gap:4px}
+.cart-qty-ctrl button,.modal-qty-ctrl button{width:44px;height:44px;border:1px solid #ffd3a3;border-radius:12px;background:#fff4e8;color:var(--ink);font:700 20px "Segoe UI",sans-serif;cursor:pointer}
+.cart-qty-ctrl span{min-width:32px;font-weight:700;text-align:center}.modal-qty-ctrl input{width:52px;height:44px;border:0;font-weight:700;text-align:center;appearance:textfield}
+.btn-remove{min-width:44px;min-height:44px;border:0;background:none;color:var(--red);font:600 15px "Segoe UI",sans-serif;cursor:pointer}
+.empty{padding:24px 0;border-top:1px solid var(--line);color:var(--soft)}
+.total-row{font-size:19px;font-weight:700}.total-row span:last-child{font-size:25px}
+.sidebar select{width:100%;min-height:48px;margin-bottom:16px;padding:8px 12px;border:1.5px solid #deded9;border-radius:12px;background:#fff}.sidebar label{display:block;margin:12px 0 8px;font-weight:600}.sidebar .btn{width:100%}.sidebar .plain{margin-top:8px}
+.see-cart{display:none}
+.modal{display:none;position:fixed;left:50%;top:50%;z-index:1100;width:min(480px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;transform:translate(-50%,-50%);padding:24px;border-radius:20px;background:#fff;box-shadow:0 12px 40px #0003}
+.modal h3{margin:0 0 8px;font-size:19px}.modal h4{margin:24px 0 8px;font-size:16px}
+.modal-backdrop{display:none;position:fixed;inset:0;z-index:1050;background:#0007}
+.modal .row{display:flex;align-items:center;gap:8px;margin-top:12px}.modal .row.split{justify-content:space-between}.modal .row .btn{flex:1}
+.modal .input+.input{margin-top:8px}
+#addonCheckboxList label{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line);cursor:pointer}#addonCheckboxList input{width:22px;height:22px;accent-color:#ff6000}#addonCheckboxList span{flex:1}
+#customerResults{max-height:240px;margin:12px 0 0;padding:0;overflow:auto;list-style:none;border-top:1px solid var(--line)}
+.customer-row{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}.customer-row:hover{background:var(--tint)}.customer-row small{display:block}
+.scanner-wrap{display:none;margin:12px 0}.scanner-wrap.open{display:block}#qr-reader,#passport-qr-reader{overflow:hidden;border-radius:12px;background:#000}.scanner-wrap .btn,#startScanBtn{width:100%;margin-top:8px}
+.qr-confirm{display:none;margin:16px 0}.qr-confirm.open{display:block}.qr-confirm-name{font-size:19px;font-weight:700}.qr-confirm-phone{color:var(--soft)}
+.feedback{margin-top:12px;color:#aa2532}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}.shake{animation:shake .35s ease}
+@media(max-width:900px){.order-form{grid-template-columns:minmax(0,1fr);gap:32px}.sidebar{position:static}.cart-list{max-height:none}
+.see-cart:not([hidden]){position:fixed;z-index:98;left:16px;right:16px;bottom:calc(var(--dock,0px) + 8px);display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px;border-radius:20px;background:#242424;color:#fff}}
+@media(max-width:760px){.menu-list{grid-template-columns:repeat(2,minmax(0,1fr))}.buyer .btn{flex:1}.buyer .input{flex:1 0 100%}}
 </style>
 {% endblock %}
-
 {% block content %}
-<div class="create-order-page">
-  <div class="header-row">
-    <h1>Create New Order</h1>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn btn-ghost" id="openPassportBtn">🎟️ Shooties Passport Scanner</button>
-      <button type="button" class="btn btn-ghost" id="openCustomerBtn">👥 Choose / Create Member</button>
-    </div>
-  </div>
-
-  {% if error %}
-  <div style="background:#fdecea; border:1px solid #f5c6cb; color:#b02a37; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-weight:600;">
-    {{ error }}
-  </div>
-  {% endif %}
-
-  <!-- Selected customer preview -->
-  <div id="selectedCustomerWrap" style="display:none; margin-bottom:12px;">
-    <div class="customer-card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div class="name" id="selectedCustomerName"></div>
-          <div class="small" id="selectedCustomerPhone"></div>
-        </div>
-        <button type="button" class="btn btn-ghost" id="cancelCustomerBtn">Cancel Member</button>
-      </div>
-    </div>
-  </div>
-
-  <form method="post" class="form-card" id="orderForm" novalidate>
-    {% csrf_token %}
-    <!-- Hidden cart JSON submitted to server -->
-    <input type="hidden" name="cart_json" id="cart_json" value="[]">
-    <input type="hidden" name="total_price" id="total_price_hidden" value="0">
-    <input type="hidden" name="selected_customer_id" id="selected_customer_id" value="">
-    <input type="hidden" name="new_phone" id="new_phone" value="">
-
-    <!-- LEFT: customer info + menu buttons -->
-    <div>
-      <label for="id_name">Customer Name:</label>
-      <input required type="text" name="name" id="id_name" placeholder="Customer or guest name"
-        oninvalid="this.setCustomValidity('Customer name is required')"
-        oninput="this.setCustomValidity('')">
-
-      <label for="phone_display" style="margin-top:8px;">Phone (Member Only):</label>
-      <input type="tel" id="phone_display" name="phone_display" readonly placeholder="Select or create member to autofill">
-
-      <input type="hidden" name="passport_claim_uuid" id="passport_claim_uuid" value="">
-
-      <hr style="margin:14px 0; border-color:#f0f0f0;">
-
-      <label>Smoothie Menu — tap to add</label>
-      <div class="menu-list" id="menuList">
-        {% for smoothie in smoothies %}
-          <div class="menu-item"
-               data-id="{{ smoothie.id }}"
-               data-name="{{ smoothie.name|escapejs }}"
-               data-price="{{ smoothie.price|floatformat:0 }}"
-               data-has-addons="{% if smoothie.get_active_addons %}true{% else %}false{% endif %}">
-            <div class="menu-info">
-              <div class="menu-name">{{ smoothie.name }}</div>
-              <div class="menu-price">{{ smoothie.price|rupiah }}{% if smoothie.get_active_addons %} <span class="addon-hint">+ add-ons available</span>{% endif %}</div>
-            </div>
-            <button type="button" class="btn btn-secondary btn-sm add-item-btn">Add</button>
-          </div>
-        {% endfor %}
-      </div>
-    </div>
-
-    <!-- RIGHT: cart + payment -->
-    <aside class="sidebar" aria-live="polite">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong>Cart</strong>
-        <span class="muted">Items: <span id="cartCount">0</span></span>
-      </div>
-
-      <div class="cart-list" id="cartList">
-        <div class="empty" id="cartEmpty">No items yet — tap Add</div>
-      </div>
-
-      <div class="totals">
-        <div class="total-row">
-          <span class="muted">Total</span>
-          <span id="total_price_display">Rp 0</span>
-        </div>
-
-        <div style="margin-top:10px;">
-          <label for="id_payment_method">Payment Method</label>
-          {{ form.payment_method }}
-        </div>
-
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary" id="submitBtn">Create Order</button>
-          <a href="{% url 'view_order' %}" class="btn btn-ghost">Cancel</a>
-        </div>
-      </div>
-    </aside>
-  </form>
+<div class="page">
+<h1>{% say 'Pesanan baru' %}</h1>
+{% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+{% if branches %}<div class="bar">{% include 'branch_filter.html' with all_label='Choose branch' %}{% if no_branch %}<span class="muted">Pilih cabang dulu untuk melihat menunya.</span>{% endif %}</div>{% endif %}
+<form method="post" class="order-form" id="orderForm" novalidate>
+{% csrf_token %}
+<input type="hidden" name="cart_json" id="cart_json" value="[]">
+<input type="hidden" name="total_price" id="total_price_hidden" value="0">
+<input type="hidden" name="selected_customer_id" id="selected_customer_id" value="">
+<input type="hidden" name="new_phone" id="new_phone" value="">
+<input type="hidden" name="passport_claim_uuid" id="passport_claim_uuid" value="">
+<input type="hidden" id="phone_display" name="phone_display">
+<div>
+<div class="buyer"><label for="id_name">{% say 'Nama pelanggan' %}</label>
+<input class="input" required type="text" name="name" id="id_name" maxlength="20" placeholder="Nama untuk dipanggil">
+<button type="button" class="btn" id="openCustomerBtn">{% icon 'person' %}{% say 'Pilih member' %}</button><button type="button" class="btn" id="openPassportBtn">{% icon 'qr' %}Scan Passport</button></div>
+<div id="selectedCustomerWrap" style="display:none"><div class="member"><div><strong id="selectedCustomerName"></strong><br><small id="selectedCustomerPhone"></small></div>
+<button type="button" class="btn plain" id="cancelCustomerBtn">{% say 'Lepas member' %}</button></div></div>
+<div class="menu-list" id="menuList">
+{% for smoothie in smoothies %}<button type="button" class="menu-item add-item-btn" data-id="{{ smoothie.id }}" data-name="{{ smoothie.name }}" data-price="{{ smoothie.price|floatformat:0 }}" data-has-addons="{% if smoothie.get_active_addons %}true{% else %}false{% endif %}">
+{% if smoothie.picture %}<img src="{{ smoothie.picture.url }}" alt="">{% elif smoothie.photo %}<img src="{% static smoothie.photo %}" alt="">{% else %}<span class="art" aria-hidden="true">{{ smoothie.name|slice:":1" }}</span>{% endif %}
+<strong>{{ smoothie.name }}</strong><small>{{ smoothie.price|rupiah }}{% if smoothie.get_active_addons %} · ada add-on{% endif %}</small><span class="count" hidden></span></button>
+{% empty %}<p class="muted">Belum ada menu di outlet ini.</p>{% endfor %}
+</div></div>
+<aside class="sidebar" id="cart" aria-live="polite">
+<div class="cart-head"><h2>{% icon 'cart' %}{% say 'Keranjang' %}</h2><span class="muted"><span id="cartCount">0</span> cup</span></div>
+<div class="cart-list" id="cartList"><div class="empty" id="cartEmpty">Ketuk menu untuk menambah.</div></div>
+<div class="total-row"><span>Total</span><span id="total_price_display">Rp 0</span></div>
+<label for="id_payment_method">{% say 'Pembayaran' %}</label>
+{{ form.payment_method }}
+<button type="submit" class="btn main" id="submitBtn">{% icon 'check' %}{% say 'Buat pesanan' %}</button>
+<a href="{% url 'view_order' %}" class="btn plain">{% say 'Batal' %}</a>
+</aside>
+<div class="see-cart" id="seeCart" hidden><strong></strong><button type="button" class="btn main">{% icon 'cart' %}{% say 'Lihat keranjang' %}</button></div>
+</form>
 </div>
-
-<!-- Add-on modal -->
-<div id="addonModal" class="modal" role="dialog" aria-modal="true" style="max-width:420px;">
-  <h3 style="margin:0 0 4px 0;">Add-ons for <span id="addonModalMenuName" style="color:#007bff;"></span></h3>
-  <p class="muted" style="margin:0 0 14px 0;">Optional — select any add-ons</p>
-  <div id="addonCheckboxList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;"></div>
-
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;background:#f7f9fc;border:1px solid #e6ebf2;border-radius:8px;margin-bottom:14px;">
-    <span style="font-weight:600;">Quantity</span>
-    <div class="modal-qty-ctrl">
-      <button type="button" id="addonQtyDec">−</button>
-      <input type="number" id="addonQtyInput" min="1" value="1" inputmode="numeric">
-      <button type="button" id="addonQtyInc">+</button>
-    </div>
-  </div>
-
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-    <span class="muted">Line subtotal</span>
-    <strong id="addonSubtotal" style="font-size:16px;">Rp 0</strong>
-  </div>
-
-  <div style="display:flex;gap:8px;">
-    <button type="button" class="btn btn-primary" id="confirmAddonBtn">Add to Cart</button>
-    <button type="button" class="btn btn-ghost" id="skipAddonBtn">Skip Add-ons</button>
-  </div>
+<div id="addonModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="addonTitle">
+<h3 id="addonTitle">Add-on untuk <span id="addonModalMenuName"></span></h3>
+<div id="addonCheckboxList"></div>
+<div class="row split"><strong>{% say 'Jumlah' %}</strong><div class="modal-qty-ctrl"><button type="button" id="addonQtyDec" aria-label="{% say 'Kurangi' %}">−</button><input type="number" id="addonQtyInput" min="1" value="1" inputmode="numeric" aria-label="{% say 'Jumlah' %}"><button type="button" id="addonQtyInc" aria-label="{% say 'Tambah' %}">+</button></div></div>
+<div class="row split"><span>Subtotal</span><strong id="addonSubtotal">Rp 0</strong></div>
+<div class="row"><button type="button" class="btn plain" id="skipAddonBtn">{% say 'Tanpa add-on' %}</button><button type="button" class="btn main" id="confirmAddonBtn">{% say 'Tambah' %}</button></div>
 </div>
-
-<!-- Customer modal -->
 <div id="customerModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
-  <h3 id="customerModalTitle">Find existing member</h3>
-  <!-- QR Scan button -->
-  <button type="button" class="btn-scan" id="startScanBtn">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-      <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/>
-    </svg>
-    Scan Member QR
-  </button>
-
-  <!-- Scanner container -->
-  <div class="scanner-wrap" id="scannerWrap">
-    <div id="qr-reader"></div>
-    <button type="button" class="btn-stop-scan" id="stopScanBtn">✕ Stop Camera</button>
-  </div>
-
-  <!-- Confirm step after scan -->
-  <div class="qr-confirm" id="qrConfirm">
-    <div class="qr-confirm-name" id="qrConfirmName"></div>
-    <div class="qr-confirm-phone" id="qrConfirmPhone"></div>
-    <div class="qr-confirm-actions">
-      <button type="button" class="btn-confirm-yes" id="qrConfirmYes">✓ Use this member</button>
-      <button type="button" class="btn-confirm-no" id="qrConfirmNo">✕ Scan again</button>
-    </div>
-  </div>
-
-  <div style="display:flex; gap:8px; margin-bottom:10px;">
-    <input id="customerSearch" type="text" placeholder="Search by name or phone..." style="flex:1; padding:10px; border-radius:8px; border:1px solid #ddd;">
-    <button type="button" class="btn btn-secondary" id="modalCreateBtn">Create</button>
-  </div>
-  <ul id="customerResults" style="list-style:none;padding:0;margin:0;max-height:240px;overflow:auto;border-top:1px solid #f0f0f0;">
-    {% for customer in customers %}
-      <li class="customer-row" data-id="{{ customer.id }}" data-name="{{ customer.name }}" data-phone="{{ customer.phone }}"
-          style="padding:10px;border-bottom:1px solid #f6f6f6;cursor:pointer;">
-        <strong>{{ customer.name }}</strong>
-        <div class="small" style="margin-top:4px;">{{ customer.phone }}</div>
-      </li>
-    {% endfor %}
-    {% if not customers %}<li class="empty">No members yet</li>{% endif %}
-  </ul>
-  <hr style="margin:12px 0;border-color:#f0f0f0;">
-  <h4 style="margin:0 0 8px 0;">Create quick member</h4>
-  <input id="newMemberName" type="text" placeholder="Name" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd;margin-bottom:8px;">
-  <input id="newMemberPhone" type="tel" placeholder="Phone" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd;margin-bottom:8px;">
-  <div style="display:flex;gap:8px;margin-top:6px;">
-    <button type="button" class="btn btn-primary" id="saveMemberBtn">Save & Use</button>
-    <button type="button" class="btn btn-ghost" id="closeModalBtn">Close</button>
-  </div>
-  <div id="modalFeedback" class="feedback" style="display:none;"></div>
+<h3 id="customerModalTitle">{% say 'Pilih member' %}</h3>
+<button type="button" class="btn" id="startScanBtn">{% icon 'qr' %}{% say 'Scan QR member' %}</button>
+<div class="scanner-wrap" id="scannerWrap"><div id="qr-reader"></div><button type="button" class="btn plain" id="stopScanBtn">{% say 'Tutup kamera' %}</button></div>
+<div class="qr-confirm" id="qrConfirm"><div class="qr-confirm-name" id="qrConfirmName"></div><div class="qr-confirm-phone" id="qrConfirmPhone"></div>
+<div class="row"><button type="button" class="btn plain" id="qrConfirmNo">{% say 'Scan lagi' %}</button><button type="button" class="btn main" id="qrConfirmYes">{% say 'Pakai member ini' %}</button></div></div>
+<div class="row"><input class="input" id="customerSearch" type="search" placeholder="{% say 'Cari nama atau nomor' %}" aria-label="Cari member"></div>
+<ul id="customerResults">{% for customer in customers %}<li class="customer-row" data-id="{{ customer.id }}" data-name="{{ customer.name }}" data-phone="{{ customer.phone }}"><strong>{{ customer.name }}</strong><small>{{ customer.phone }}</small></li>{% empty %}<li class="empty">Belum ada member.</li>{% endfor %}</ul>
+<h4>Member baru</h4>
+<input class="input" id="newMemberName" type="text" placeholder="{% say 'Nama' %}" aria-label="Nama member baru"><input class="input" id="newMemberPhone" type="tel" placeholder="{% say 'Nomor HP' %}" aria-label="Nomor HP member baru">
+<div id="modalFeedback" class="feedback" role="status" style="display:none"></div>
+<div class="row"><button type="button" class="btn plain" id="closeModalBtn">{% say 'Tutup' %}</button><button type="button" class="btn main" id="saveMemberBtn">{% say 'Simpan' %}</button></div>
 </div>
-
-<!-- Shooties Passport Scanner modal -->
 <div id="passportModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="passportModalTitle">
-  <h3 id="passportModalTitle">🎟️ Scan Shooties Passport</h3>
-  <p class="muted" style="margin-top:0;">Scan the customer's free-cup QR code to redeem.</p>
-
-  <div class="scanner-wrap open" id="passportScannerWrap">
-    <div id="passport-qr-reader"></div>
-    <button type="button" class="btn-stop-scan" id="passportStopBtn">✕ Stop Camera</button>
-  </div>
-
-  <div class="qr-confirm" id="passportConfirm">
-    <div class="qr-confirm-name" id="passportConfirmName"></div>
-    <div class="qr-confirm-phone" id="passportConfirmPhone"></div>
-    <div class="qr-confirm-actions">
-      <button type="button" class="btn-confirm-yes" id="passportConfirmYes">✓ Redeem free cup</button>
-      <button type="button" class="btn-confirm-no" id="passportConfirmNo">✕ Scan again</button>
-    </div>
-  </div>
-
-  <div id="passportFeedback" class="feedback" style="display:none;"></div>
-
-  <div style="display:flex; justify-content:flex-end; margin-top:10px;">
-    <button type="button" class="btn btn-ghost" id="passportCloseBtn">Close</button>
-  </div>
+<h3 id="passportModalTitle">Scan Shooties Passport</h3><p class="muted">Arahkan kamera ke QR gratis 1 cup milik pelanggan.</p>
+<div class="scanner-wrap open" id="passportScannerWrap"><div id="passport-qr-reader"></div><button type="button" class="btn plain" id="passportStopBtn">{% say 'Tutup kamera' %}</button></div>
+<div class="qr-confirm" id="passportConfirm"><div class="qr-confirm-name" id="passportConfirmName"></div><div class="qr-confirm-phone" id="passportConfirmPhone"></div>
+<div class="row"><button type="button" class="btn plain" id="passportConfirmNo">{% say 'Scan lagi' %}</button><button type="button" class="btn main" id="passportConfirmYes">{% say 'Pakai gratis 1 cup' %}</button></div></div>
+<div id="passportFeedback" class="feedback" role="status" style="display:none"></div>
+<div class="row"><button type="button" class="btn plain" id="passportCloseBtn">{% say 'Tutup' %}</button></div>
 </div>
-
 <div id="modalBackdrop" class="modal-backdrop" tabindex="-1"></div>
 {% endblock %}
 
@@ -338,22 +132,19 @@ function getCookie(name) {
   return v;
 }
 const csrftoken = getCookie('csrftoken');
-
 (function () {
   'use strict';
-
   /* ── Utilities ── */
   function formatRupiah(n) {
     if (!n) return 'Rp 0';
     return 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
+  const esc = text => { const box = document.createElement('i'); box.textContent = text; return box.innerHTML; };
   let _uid = 0;
   function uid() { return ++_uid; }
-
   /* ── Cart state ── */
   // Each entry: { uid, smoothieId, name, basePrice, addons:[{id,name,price}], qty }
   let cart = [];
-
   /* ── DOM refs ── */
   const menuList        = document.getElementById('menuList');
   const cartList        = document.getElementById('cartList');
@@ -366,7 +157,6 @@ const csrftoken = getCookie('csrftoken');
   const nameField       = document.getElementById('id_name');
   const paymentField    = document.getElementById('id_payment_method');
   const form            = document.getElementById('orderForm');
-
   /* ── Add-on modal ── */
   const addonModal       = document.getElementById('addonModal');
   const addonModalName   = document.getElementById('addonModalMenuName');
@@ -378,16 +168,13 @@ const csrftoken = getCookie('csrftoken');
   const addonQtyDec      = document.getElementById('addonQtyDec');
   const addonSubtotal    = document.getElementById('addonSubtotal');
   const modalBackdrop    = document.getElementById('modalBackdrop');
-
   // pending: info about item being added while modal is open
   let pendingItem = null; // { smoothieId, name, basePrice }
-
   function getModalQty() {
     let q = parseInt(addonQtyInput.value) || 1;
     if (q < 1) q = 1;
     return q;
   }
-
   function getCheckedAddons() {
     if (!pendingItem) return [];
     const checks = addonCheckboxList.querySelectorAll('input[type=checkbox]:checked');
@@ -396,24 +183,19 @@ const csrftoken = getCookie('csrftoken');
       return (SMOOTHIE_ADDONS[pendingItem.smoothieId] || []).find(a => a.id === id);
     }).filter(Boolean);
   }
-
   function updateModalSubtotal() {
     if (!pendingItem) return;
     const addonSum = getCheckedAddons().reduce((s, a) => s + parseInt(a.price), 0);
     const qty = getModalQty();
     addonSubtotal.textContent = formatRupiah((pendingItem.basePrice + addonSum) * qty);
   }
-
   function openAddonModal(smoothieId, name, basePrice) {
     pendingItem = { smoothieId, name, basePrice };
     addonModalName.textContent = name;
     addonCheckboxList.innerHTML = '';
     (SMOOTHIE_ADDONS[smoothieId] || []).forEach(addon => {
       const lbl = document.createElement('label');
-      lbl.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #eee;border-radius:8px;cursor:pointer;';
-      lbl.innerHTML = `<input type="checkbox" value="${addon.id}" style="width:18px;height:18px;cursor:pointer;">
-        <span style="flex:1;font-weight:600;">${addon.name}</span>
-        <span style="color:#007bff;font-weight:600;">+${formatRupiah(addon.price)}</span>`;
+      lbl.innerHTML = `<input type="checkbox" value="${addon.id}"><span>${esc(addon.name)}</span><strong>+${formatRupiah(addon.price)}</strong>`;
       addonCheckboxList.appendChild(lbl);
     });
     addonQtyInput.value = 1;
@@ -421,13 +203,11 @@ const csrftoken = getCookie('csrftoken');
     addonModal.style.display = 'block';
     modalBackdrop.style.display = 'block';
   }
-
   function closeAddonModal() {
     addonModal.style.display = 'none';
     if (customerModal.style.display !== 'block') modalBackdrop.style.display = 'none';
     pendingItem = null;
   }
-
   // Modal quantity controls
   addonQtyInc.addEventListener('click', () => {
     addonQtyInput.value = getModalQty() + 1;
@@ -443,10 +223,8 @@ const csrftoken = getCookie('csrftoken');
   });
   // Recompute subtotal whenever an add-on checkbox changes
   addonCheckboxList.addEventListener('change', updateModalSubtotal);
-
   function addToCart(smoothieId, name, basePrice, addons, qty) {
     qty = Math.max(1, parseInt(qty) || 1);
-
     // Shooties Passport orders may contain exactly 1 cup — a new selection
     // replaces whatever was in the cart.
     if (window.__passportMode) {
@@ -454,7 +232,6 @@ const csrftoken = getCookie('csrftoken');
       renderCart();
       return;
     }
-
     // Look for an existing entry with same smoothie + same addon set to merge qty
     const addonKey = addons.map(a => a.id).sort().join(',');
     const existing = cart.find(e =>
@@ -468,7 +245,6 @@ const csrftoken = getCookie('csrftoken');
     }
     renderCart();
   }
-
   confirmAddonBtn.addEventListener('click', () => {
     if (!pendingItem) return;
     const addons = getCheckedAddons();
@@ -477,7 +253,6 @@ const csrftoken = getCookie('csrftoken');
     closeAddonModal();
     addToCart(smoothieId, name, basePrice, addons, qty);
   });
-
   skipAddonBtn.addEventListener('click', () => {
     if (!pendingItem) return;
     const qty = getModalQty();
@@ -485,7 +260,6 @@ const csrftoken = getCookie('csrftoken');
     closeAddonModal();
     addToCart(smoothieId, name, basePrice, [], qty);
   });
-
   /* ── Menu list: Add button clicks ── */
   menuList.addEventListener('click', e => {
     const btn = e.target.closest('.add-item-btn');
@@ -495,18 +269,28 @@ const csrftoken = getCookie('csrftoken');
     const name       = item.dataset.name;
     const basePrice  = parseInt(item.dataset.price) || 0;
     const hasAddons  = item.dataset.hasAddons === 'true';
-
     if (hasAddons && (SMOOTHIE_ADDONS[smoothieId] || []).length > 0) {
       openAddonModal(smoothieId, name, basePrice);
     } else {
       addToCart(smoothieId, name, basePrice, [], 1);
     }
   });
-
   /* ── Cart rendering ── */
+  const seeCart = document.getElementById('seeCart');
+  let cartSeen = false;
+  function showCounts() {
+    const cups = cart.reduce((n, e) => n + e.qty, 0);
+    menuList.querySelectorAll('.menu-item').forEach(tile => {
+      const n = cart.filter(e => e.smoothieId === tile.dataset.id).reduce((sum, e) => sum + e.qty, 0), badge = tile.querySelector('.count');
+      badge.hidden = !n; badge.textContent = n;
+    });
+    seeCart.hidden = !cups || cartSeen;
+    seeCart.firstElementChild.textContent = cups + ' cup · ' + totalDisplay.textContent;
+  }
+  seeCart.querySelector('button').onclick = () => document.getElementById('cart').scrollIntoView({ behavior: 'smooth' });
+  new IntersectionObserver(seen => { cartSeen = seen[0].isIntersecting; showCounts(); }, { rootMargin: '0px 0px -160px' }).observe(document.getElementById('cart'));
   function renderCart() {
     cartList.innerHTML = '';
-
     if (cart.length === 0) {
       cartList.appendChild(cartEmpty);
       cartCount.textContent = 0;
@@ -514,71 +298,63 @@ const csrftoken = getCookie('csrftoken');
       totalHidden.value = 0;
       cartJson.value = '[]';
       updateSubmitAvailability();
+      showCounts();
       return;
     }
-
     if (cartEmpty.parentNode) cartEmpty.parentNode.removeChild(cartEmpty);
-
     let total = 0;
     let totalQty = 0;
-
     cart.forEach(entry => {
       const addonSum = entry.addons.reduce((s, a) => s + parseInt(a.price), 0);
       const unitPrice = entry.basePrice + addonSum;
       const subtotal = unitPrice * entry.qty;
       total += subtotal;
       totalQty += entry.qty;
-
       const addonLines = entry.addons.map(a =>
-        `<div class="cart-entry-addon">+ ${a.name} (+${formatRupiah(a.price)})</div>`
+        `<div class="cart-entry-addon">+ ${esc(a.name)} (+${formatRupiah(a.price)})</div>`
       ).join('');
-
       const div = document.createElement('div');
       div.className = 'cart-entry';
       div.dataset.uid = entry.uid;
       div.innerHTML = `
         <div class="cart-entry-top">
           <div>
-            <div class="cart-entry-name">${entry.name}</div>
+            <div class="cart-entry-name">${esc(entry.name)}</div>
             ${addonLines}
           </div>
-          <button type="button" class="btn-remove" data-action="remove" title="Remove">✕</button>
+          <button type="button" class="btn-remove" data-action="remove"  aria-label="Hapus">{% icon 'trash' %}</button>
         </div>
         <div class="cart-entry-bottom">
-          <div class="cart-entry-price">${formatRupiah(unitPrice)} each → <strong>${formatRupiah(subtotal)}</strong></div>
+          <div class="cart-entry-price"><strong>${formatRupiah(subtotal)}</strong>${formatRupiah(unitPrice)}/cup</div>
           <div class="cart-qty-ctrl">
-            <button type="button" data-action="dec">−</button>
+            <button type="button" data-action="dec" aria-label="Kurangi">−</button>
             <span>${entry.qty}</span>
-            <button type="button" data-action="inc">+</button>
+            <button type="button" data-action="inc" aria-label="Tambah">+</button>
           </div>
         </div>`;
       cartList.appendChild(div);
     });
-
     cartCount.textContent = totalQty;
     totalDisplay.textContent = formatRupiah(total);
     totalHidden.value = total;
-
     // Serialise cart for form submission
     cartJson.value = JSON.stringify(cart.map(e => ({
       smoothie_id: e.smoothieId,
       qty: e.qty,
       addon_ids: e.addons.map(a => a.id),
     })));
-
     updateSubmitAvailability();
+    showCounts();
   }
-
   /* ── Cart entry controls (delegated) ── */
   cartList.addEventListener('click', e => {
-    const action = e.target.dataset.action;
+    const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
     const entryEl = e.target.closest('.cart-entry');
     if (!entryEl) return;
     const entryUid = parseInt(entryEl.dataset.uid);
     const idx = cart.findIndex(e => e.uid === entryUid);
     if (idx === -1) return;
-
     if (action === 'inc') {
       // Passport orders are capped at a single cup.
       if (window.__passportMode) return;
@@ -591,7 +367,6 @@ const csrftoken = getCookie('csrftoken');
     }
     renderCart();
   });
-
   /* ── Submit availability ── */
   function updateSubmitAvailability() {
     const total = parseInt(totalHidden.value || '0', 10);
@@ -599,12 +374,10 @@ const csrftoken = getCookie('csrftoken');
     const paymentOk = paymentField ? paymentField.value !== ''     : true;
     const ready = nameOk && paymentOk && total > 0;
     submitBtn.disabled = !ready;
-    submitBtn.style.opacity = ready ? '1' : '0.6';
   }
   if (nameField)    nameField.addEventListener('input',  updateSubmitAvailability);
   if (paymentField) paymentField.addEventListener('change', updateSubmitAvailability);
   updateSubmitAvailability();
-
   /* ── Form submit: validate then let it go ── */
   function triggerShake(el) {
     if (!el) return;
@@ -613,12 +386,10 @@ const csrftoken = getCookie('csrftoken');
     el.classList.add('shake');
     el.addEventListener('animationend', () => el.classList.remove('shake'), { once: true });
   }
-
   form.addEventListener('submit', ev => {
     const total    = parseInt(totalHidden.value || '0', 10);
     const nameVal  = nameField    ? nameField.value.trim() : '';
     const payVal   = paymentField ? paymentField.value     : '';
-
     if (!nameVal) {
       ev.preventDefault(); triggerShake(submitBtn);
       setTimeout(() => { nameField && nameField.focus(); }, 150);
@@ -626,24 +397,22 @@ const csrftoken = getCookie('csrftoken');
     }
     if (!payVal) {
       ev.preventDefault(); triggerShake(submitBtn);
-      setTimeout(() => alert('Please select a payment method.'), 220);
+      setTimeout(() => alert('Pilih cara pembayaran dulu.'), 220);
       return;
     }
     if (total <= 0) {
       ev.preventDefault(); triggerShake(submitBtn);
-      setTimeout(() => alert('Please add at least one item to the cart.'), 220);
+      setTimeout(() => alert('Pilih minimal satu menu dulu.'), 220);
       return;
     }
     // valid — allow submit
   });
-
   /* ── Escape key ── */
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (addonModal.style.display === 'block') closeAddonModal();
     else closeCustomerModal();
   });
-
   /* ── Customer modal ── */
   const customerModal    = document.getElementById('customerModal');
   const openCustomerBtn  = document.getElementById('openCustomerBtn');
@@ -657,10 +426,8 @@ const csrftoken = getCookie('csrftoken');
   const saveMemberBtn    = document.getElementById('saveMemberBtn');
   const newMemberName    = document.getElementById('newMemberName');
   const newMemberPhone   = document.getElementById('newMemberPhone');
-  const modalCreateBtn   = document.getElementById('modalCreateBtn');
   const cancelCustomerBtn= document.getElementById('cancelCustomerBtn');
   const modalFeedback    = document.getElementById('modalFeedback');
-
   function openCustomerModal() {
     customerModal.style.display = 'block';
     modalBackdrop.style.display = 'block';
@@ -674,30 +441,26 @@ const csrftoken = getCookie('csrftoken');
     modalBackdrop.style.display = 'none';
     modalFeedback.style.display = 'none';
   }
-
   openCustomerBtn.addEventListener('click', openCustomerModal);
   document.getElementById('closeModalBtn')?.addEventListener('click', closeCustomerModal);
   modalBackdrop.addEventListener('click', () => {
     if (addonModal.style.display === 'block') { /* don't close customer modal via backdrop while addon modal is open */ return; }
     closeCustomerModal();
   });
-
   function filterCustomerRows(q) {
     q = (q || '').trim().toLowerCase();
     customerRows.forEach(r => {
       const match = r.dataset.name.toLowerCase().includes(q) || r.dataset.phone.toLowerCase().includes(q);
-      r.style.display = match ? 'block' : 'none';
+      r.style.display = match ? '' : 'none';
     });
   }
   customerSearch.addEventListener('input', e => filterCustomerRows(e.target.value));
-
   customerRows.forEach(r => {
     r.addEventListener('click', () => {
       useCustomer(r.dataset.id, r.dataset.name, r.dataset.phone);
       closeCustomerModal();
     });
   });
-
   async function checkPhoneServer(phone) {
     if (!phone) return { exists: false };
     const url = `{% url 'customers_check_phone' %}?phone=${encodeURIComponent(phone)}`;
@@ -712,35 +475,31 @@ const csrftoken = getCookie('csrftoken');
         method: 'POST', credentials: 'same-origin',
         headers: { 'X-CSRFToken': csrftoken }, body: fd
       })).json();
-    } catch { return { success: false, error: 'Network error' }; }
+    } catch { return { success: false, error: 'Koneksi terputus. Coba lagi.' }; }
   }
-
   saveMemberBtn.addEventListener('click', async () => {
     modalFeedback.style.display = 'none';
     const name  = newMemberName.value.trim();
     const phone = newMemberPhone.value.trim();
     if (!name || !phone) {
-      modalFeedback.textContent = 'Please fill name and phone.';
+      modalFeedback.textContent = 'Isi nama dan nomor HP dulu.';
       modalFeedback.style.display = 'block'; return;
     }
-    modalFeedback.textContent = 'Checking phone…'; modalFeedback.style.display = 'block';
+    modalFeedback.textContent = 'Mengecek nomor…'; modalFeedback.style.display = 'block';
     const chk = await checkPhoneServer(phone);
     if (chk?.exists) {
-      if (confirm(`Phone ${phone} is already used by "${chk.name}".\nUse existing member?`)) {
+      if (confirm(`Nomor ${phone} sudah dipakai "${chk.name}".\nPakai member itu?`)) {
         useCustomer(chk.id, chk.name, chk.phone); closeCustomerModal();
       } else {
-        modalFeedback.textContent = 'Please change phone or use the existing member.';
+        modalFeedback.textContent = 'Ganti nomornya atau pakai member yang sudah ada.';
       }
       return;
     }
-    modalFeedback.textContent = 'Creating member…';
+    modalFeedback.textContent = 'Menyimpan member…';
     const created = await createCustomerServer(name, phone);
     if (created?.success) { useCustomer(created.id, created.name, created.phone); closeCustomerModal(); }
-    else modalFeedback.textContent = created?.error || 'Failed to create member.';
+    else modalFeedback.textContent = created?.error || 'Member belum tersimpan. Coba lagi.';
   });
-
-  modalCreateBtn.addEventListener('click', () => newMemberName.focus());
-
   function useCustomer(id, name, phone) {
     selectedCustomerWrap.style.display = 'block';
     selectedCustomerName.textContent = name;
@@ -752,7 +511,6 @@ const csrftoken = getCookie('csrftoken');
     nameField.style.backgroundColor = '#f6f6f6';
     document.getElementById('new_phone').value = phone || '';
   }
-
   cancelCustomerBtn.addEventListener('click', () => {
     selectedCustomerWrap.style.display = 'none';
     selectedCustomerName.textContent = '';
@@ -765,7 +523,6 @@ const csrftoken = getCookie('csrftoken');
     document.getElementById('new_phone').value = '';
     if (window.PassportMode) window.PassportMode.exit();
   });
-
   /* Expose hooks for the Passport / QR scripts (defined in later IIFEs) */
   window._updateOrderSubmitState = updateSubmitAvailability;
   window._recalcCart = renderCart;
@@ -777,13 +534,10 @@ const csrftoken = getCookie('csrftoken');
     cart = [first];
     renderCart();
   };
-
   /* initial render */
   renderCart();
-
 })();
 </script>
-
 <!-- QR Scanner logic (html5-qrcode) -->
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -797,10 +551,8 @@ const csrftoken = getCookie('csrftoken');
   const qrConfirmYes  = document.getElementById('qrConfirmYes');
   const qrConfirmNo   = document.getElementById('qrConfirmNo');
   const checkPhoneUrl = "{% url 'customers_check_phone' %}";
-
   let html5QrCode = null;
   let pendingCustomer = null;  // { id, name, phone }
-
   // ── Extract phone from scanned URL ──────────────────────────────────────
   // Expected format: http(s)://domain/<phone>/
   function extractPhone(rawText) {
@@ -818,13 +570,11 @@ const csrftoken = getCookie('csrftoken');
     }
     return null;
   }
-
   // ── Start camera ─────────────────────────────────────────────────────────
   async function startScanner() {
     scannerWrap.classList.add('open');
     startScanBtn.style.display = 'none';
     qrConfirm.classList.remove('open');
-
     html5QrCode = new Html5Qrcode('qr-reader');
     try {
       await html5QrCode.start(
@@ -836,11 +586,10 @@ const csrftoken = getCookie('csrftoken');
     } catch (err) {
       scannerWrap.classList.remove('open');
       startScanBtn.style.display = '';
-      alert('Could not access camera. Please allow camera permission and try again.');
+      alert('Kamera tidak bisa dibuka. Izinkan akses kamera lalu coba lagi.');
       console.error(err);
     }
   }
-
   // ── Stop camera ──────────────────────────────────────────────────────────
   async function stopScanner() {
     if (html5QrCode) {
@@ -851,17 +600,14 @@ const csrftoken = getCookie('csrftoken');
     scannerWrap.classList.remove('open');
     startScanBtn.style.display = '';
   }
-
   // ── On successful scan ───────────────────────────────────────────────────
   async function onScanSuccess(decodedText) {
     await stopScanner();
-
     const phone = extractPhone(decodedText);
     if (!phone) {
-      alert('QR code not recognized. Make sure you scan a Shooties member QR.');
+      alert('QR tidak dikenali. Scan QR member Shooties.');
       return;
     }
-
     // Look up customer via AJAX
     try {
       const res = await fetch(`${checkPhoneUrl}?phone=${encodeURIComponent(phone)}`, {
@@ -872,21 +618,19 @@ const csrftoken = getCookie('csrftoken');
         pendingCustomer = { id: data.id, name: data.name, phone: data.phone };
         showConfirm(data.name, data.phone);
       } else {
-        alert(`No member found for phone ${phone}. Ask them to register at /register/`);
+        alert(`Belum ada member dengan nomor ${phone}. Tambahkan lewat Member baru.`);
       }
     } catch (err) {
-      alert('Network error while looking up member. Please try again.');
+      alert('Koneksi terputus. Coba lagi.');
       console.error(err);
     }
   }
-
   // ── Show confirmation step ───────────────────────────────────────────────
   function showConfirm(name, phone) {
     qrConfirmName.textContent  = name;
     qrConfirmPhone.textContent = phone;
     qrConfirm.classList.add('open');
   }
-
   // ── Confirm: use this member ─────────────────────────────────────────────
   qrConfirmYes.addEventListener('click', () => {
     if (!pendingCustomer) return;
@@ -898,18 +642,15 @@ const csrftoken = getCookie('csrftoken');
     document.getElementById('modalBackdrop').style.display = 'none';
     pendingCustomer = null;
   });
-
   // ── Confirm: scan again ──────────────────────────────────────────────────
   qrConfirmNo.addEventListener('click', () => {
     qrConfirm.classList.remove('open');
     pendingCustomer = null;
     startScanner();
   });
-
   // ── Button listeners ─────────────────────────────────────────────────────
   startScanBtn.addEventListener('click', startScanner);
   stopScanBtn.addEventListener('click', stopScanner);
-
   // Stop camera if modal closes
   const modalBackdrop = document.getElementById('modalBackdrop');
   const closeModalBtn = document.getElementById('closeModalBtn');
@@ -922,7 +663,6 @@ const csrftoken = getCookie('csrftoken');
   document.addEventListener('keydown', async (e) => {
     if (e.key === 'Escape') { await stopScanner(); qrConfirm.classList.remove('open'); }
   });
-
   // Expose useCustomer to this scope (it's defined inside the IIFE above,
   // so we grab it via the window bridge set there)
   function useCustomer(id, name, phone) {
@@ -933,7 +673,6 @@ const csrftoken = getCookie('csrftoken');
     const selectedCustomerIdHidden = document.getElementById('selected_customer_id');
     const phoneDisplay           = document.getElementById('phone_display');
     const cancelCustomerBtn      = document.getElementById('cancelCustomerBtn');
-
     selectedCustomerWrap.style.display = 'block';
     selectedCustomerName.textContent   = name;
     selectedCustomerPhone.textContent  = phone;
@@ -943,13 +682,10 @@ const csrftoken = getCookie('csrftoken');
     document.getElementById('id_name').readOnly        = true;
     document.getElementById('id_name').style.backgroundColor = '#f6f6f6';
     document.getElementById('new_phone').value         = phone || '';
-    cancelCustomerBtn.style.display = 'inline-block';
-
     if (window._updateOrderSubmitState) window._updateOrderSubmitState();
   }
 })();
 </script>
-
 <!-- Shooties Passport scanner logic -->
 <script>
 (function () {
@@ -966,20 +702,16 @@ const csrftoken = getCookie('csrftoken');
   const confirmNo    = document.getElementById('passportConfirmNo');
   const feedback     = document.getElementById('passportFeedback');
   const lookupUrl    = "{% url 'passport_lookup' %}";
-
   let html5QrCode = null;
   let pending = null;  // { claim_uuid, customer_id, name, phone }
-
   function showFeedback(msg) {
     feedback.textContent = msg;
     feedback.style.display = msg ? 'block' : 'none';
   }
-
   function extractUuid(text) {
     const m = String(text).trim().match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
     return m ? m[0] : null;
   }
-
   async function startScanner() {
     scannerWrap.classList.add('open');
     confirmBox.classList.remove('open');
@@ -993,11 +725,10 @@ const csrftoken = getCookie('csrftoken');
         () => {}
       );
     } catch (err) {
-      showFeedback('Could not access camera. Please allow camera permission.');
+      showFeedback('Kamera tidak bisa dibuka. Izinkan akses kamera.');
       console.error(err);
     }
   }
-
   async function stopScanner() {
     if (html5QrCode) {
       try { await html5QrCode.stop(); } catch (_) {}
@@ -1005,38 +736,34 @@ const csrftoken = getCookie('csrftoken');
       html5QrCode = null;
     }
   }
-
   async function onScanSuccess(decodedText) {
     await stopScanner();
     scannerWrap.classList.remove('open');
-
     const uuid = extractUuid(decodedText);
     if (!uuid) {
-      showFeedback('QR not recognized. Scan a valid passport claim code.');
+      showFeedback('QR tidak dikenali. Scan kode klaim Passport.');
       scannerWrap.classList.add('open');
       startScanner();
       return;
     }
-
     try {
       const res = await fetch(`${lookupUrl}?uuid=${encodeURIComponent(uuid)}`, { credentials: 'same-origin' });
       const data = await res.json();
       if (data.valid) {
         pending = data;
         confirmName.textContent = data.name;
-        confirmPhone.textContent = data.phone + ' · Free cup';
+        confirmPhone.textContent = data.phone + ' · Gratis 1 cup';
         confirmBox.classList.add('open');
       } else {
-        showFeedback(data.error || 'Invalid passport.');
+        showFeedback(data.error || 'Passport tidak berlaku.');
         scannerWrap.classList.add('open');
         startScanner();
       }
     } catch (err) {
-      showFeedback('Network error while looking up passport.');
+      showFeedback('Koneksi terputus. Coba lagi.');
       console.error(err);
     }
   }
-
   function applyMember(d) {
     // mirror useCustomer from main script
     document.getElementById('selectedCustomerWrap').style.display = 'block';
@@ -1050,11 +777,9 @@ const csrftoken = getCookie('csrftoken');
     nameField.style.backgroundColor = '#f6f6f6';
     document.getElementById('new_phone').value = d.phone || '';
     document.getElementById('passport_claim_uuid').value = d.claim_uuid || '';
-    document.getElementById('cancelCustomerBtn').style.display = 'inline-block';
     if (window.PassportMode) window.PassportMode.enter();
     if (window._updateOrderSubmitState) window._updateOrderSubmitState();
   }
-
   function openModal() {
     modal.style.display = 'block';
     backdrop.style.display = 'block';
@@ -1068,12 +793,10 @@ const csrftoken = getCookie('csrftoken');
     backdrop.style.display = 'none';
     confirmBox.classList.remove('open');
   }
-
   openBtn.addEventListener('click', openModal);
   closeBtn.addEventListener('click', closeModal);
   stopBtn.addEventListener('click', async () => { await stopScanner(); scannerWrap.classList.remove('open'); });
   backdrop.addEventListener('click', closeModal);
-
   confirmYes.addEventListener('click', () => {
     if (pending) applyMember(pending);
     pending = null;
@@ -1087,12 +810,10 @@ const csrftoken = getCookie('csrftoken');
   });
 })();
 </script>
-
 <!-- Payment lock + 1-cup limit for Shooties Passport mode -->
 <script>
 (function () {
   const paySel = document.getElementById('id_payment_method');
-
   function passportOption() {
     if (!paySel) return null;
     for (const o of paySel.options) {
@@ -1101,12 +822,9 @@ const csrftoken = getCookie('csrftoken');
     return null;
   }
   const passportOpt = passportOption();
-
   // By default the Shooties Passport option is shown but not selectable.
   if (passportOpt) passportOpt.disabled = true;
-
   window.__passportMode = false;
-
   function setRegularOptionsDisabled(disabled) {
     if (!paySel) return;
     for (const o of paySel.options) {
@@ -1114,11 +832,9 @@ const csrftoken = getCookie('csrftoken');
       o.disabled = disabled;   // lock Cash / QRIS while in passport mode
     }
   }
-
   // The cart (managed by the main IIFE) enforces the single-cup rule for us:
   // while __passportMode is true, addToCart replaces the cart with one cup, and
   // window._enforcePassportSingleCup trims any existing cart to a single cup.
-
   window.PassportMode = {
     enter() {
       if (!paySel) return;

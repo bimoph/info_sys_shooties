@@ -66,7 +66,7 @@ def upload(request):
         old = get_object_or_404(Entry,pk=request.GET['edit'],created_by=request.user,
                                 bill__isnull=False,settled=None,voided_at=None)
     if request.method != 'POST':
-        selected = request.GET.get('branch') or str(stores.values_list('pk',flat=True).first())
+        selected = request.GET.get('branch') or str(defaults(request.user)['store'] or '')
         initial = defaults(request.user)
         edit = None
         if old:

@@ -6,21 +6,21 @@ from .models import Entry
 
 class EntryForm(forms.ModelForm):
     supplemental = forms.BooleanField(required=False, label='Biaya ini belum termasuk HPP otomatis Sales')
-    price_source = forms.BooleanField(required=False, label='Gunakan pembelian ini untuk harga HPP')
+    price_source = forms.BooleanField(required=False, label='Use this purchase as the HPP price')
     token = forms.UUIDField(initial=uuid.uuid4, widget=forms.HiddenInput)
-    kind = forms.ChoiceField(label='Jenis catatan', choices=[
-        ('out','Uang keluar'), ('in','Uang masuk'), ('usage','Bahan terpakai · tanpa arus kas')])
-    photo = forms.ImageField(label='Foto bukti (opsional)', required=False,
+    kind = forms.ChoiceField(label='Type', choices=[
+        ('out','Cash out'), ('in','Cash in'), ('usage','Ingredients used · non-cash')])
+    photo = forms.ImageField(label='Proof photo (optional)', required=False,
         help_text='JPG, PNG atau WebP, maksimal 3 MB.')
-    amount = forms.IntegerField(label='Nominal (Rp)', min_value=1, max_value=999999999999,
+    amount = forms.IntegerField(label='Amount (Rp)', min_value=1, max_value=999999999999,
         widget=forms.NumberInput(attrs={'inputmode':'numeric','placeholder':'Contoh 75000'}))
 
     class Meta:
         model = Entry
         fields = ['kind','category','store','date','name','amount','price_source','ingredient','purchased_qty','supplemental','pic','advanced','photo','token']
-        labels = {'category':'Kategori', 'store':'Cabang', 'date':'Tanggal transaksi',
-                  'name':'Keterangan', 'pic':'Penanggung jawab / penalang', 'advanced':'Ditalangi pribadi, perlu diganti',
-                  'ingredient':'Bahan baku', 'purchased_qty':'Jumlah dibeli dalam satuan Stock'}
+        labels = {'category':'Category', 'store':'Branch', 'date':'Transaction date',
+                  'name':'Description', 'pic':'PIC / paid by', 'advanced':'Paid with personal money, to be reimbursed',
+                  'ingredient':'Ingredient', 'purchased_qty':'Quantity bought, in Stock units'}
         widgets = {'date': forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})}
 
     def __init__(self, *args, **kwargs):
@@ -56,6 +56,8 @@ class EntryForm(forms.ModelForm):
                 self.add_error('purchased_qty','Jumlah harus lebih dari nol.')
         elif ingredient or data.get('purchased_qty') is not None:
             self.add_error('price_source','Centang sumber harga HPP untuk mencatat bahan.')
+        if data.get('category') == 'history':
+            self.add_error('category','Kategori ini hanya untuk impor catatan lama.')
         if data.get('category') not in Entry.CATEGORIES.get(data.get('kind'), {}):
             self.add_error('category','Kategori tidak sesuai jenis catatan.')
         if data.get('advanced') and data.get('kind') != 'out':

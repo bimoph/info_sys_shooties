@@ -12,7 +12,7 @@ from inventory.models import Ingredient, StockEntry
 from sales.models import Order, PaymentMethod
 
 
-@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage', PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class OutletPermissionsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -82,3 +82,37 @@ class OutletPermissionsTests(TestCase):
     def test_operations_page_renders_with_stock(self):
         self.client.force_login(self.manager)
         self.assertContains(self.client.get(reverse('operations_dashboard')), self.a_stock.name)
+
+    def test_founder_sees_every_branch_and_can_filter_one(self):
+        self.client.force_login(self.founder)
+        for name, a, b in (('inventory_dashboard', 'Audit Ingredient A', 'Audit Ingredient B'),
+                           ('stockentry_list', 'Audit Ingredient A', 'Audit Ingredient B'),
+                           ('operations_dashboard', 'Audit Ingredient A', 'Audit Ingredient B'),
+                           ('order_list', 'Audit A', 'Audit B'), ('view_order', 'Audit A', 'Audit B')):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, a)
+            self.assertContains(page, b)
+            page = self.client.get(reverse(name), {'store' if name == 'operations_dashboard' else 'branch': self.b.pk})
+            self.assertNotContains(page, a)
+            self.assertContains(page, b)
+
+    def test_only_founder_has_queue_actions_behind_the_menu(self):
+        ready = f'data-post="{reverse("mark_ready", args=[self.a_order.pk])}"'
+        for user in (self.founder, self.manager, self.blendist):
+            self.client.force_login(user)
+            page = self.client.get(reverse('view_order'), {'branch': self.a.pk})
+            self.assertContains(page, ready, count=1)
+            before = page.content.decode().split(ready)[0]
+            self.assertEqual('<div class="menu"' in before, user == self.founder)
+
+    def test_branch_filter_cannot_widen_what_staff_see(self):
+        for user in (self.manager, self.blendist):
+            self.client.force_login(user)
+            for name in ('inventory_dashboard', 'view_order'):
+                self.assertNotContains(self.client.get(reverse(name), {'branch': self.b.pk}), 'Audit B')
+                self.assertNotContains(self.client.get(reverse(name), {'branch': self.b.pk}), 'Audit Ingredient B')
+
+    def test_shared_titles_are_english_for_founder_only(self):
+        for user, title in ((self.founder, 'Stock'), (self.blendist, 'Stok')):
+            self.client.force_login(user)
+            self.assertContains(self.client.get(reverse('inventory_dashboard')), f'<h1>{title}</h1>')

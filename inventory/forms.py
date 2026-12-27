@@ -1,5 +1,6 @@
 from django import forms
 from math import isfinite
+from core.models import Store
 from .models import StockEntry, Ingredient, SmoothieMenu, SmoothieIngredient
 from django.forms import inlineformset_factory
 
@@ -30,6 +31,12 @@ class StockEntryForm(forms.ModelForm):
         }
 
 class IngredientForm(forms.ModelForm):
+    def __init__(self, *args, choose_store=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if choose_store:
+            self.fields['store'] = forms.ModelChoiceField(Store.objects.order_by('name'), label='Cabang', empty_label='–')
+            self.order_fields(['store'])
+
     class Meta:
         model = Ingredient
         fields = ['name', 'unit', 'quantity_in_stock', 'low_stock_threshold']

@@ -22,7 +22,7 @@ from .models import Entry, Bill
 from django.db import transaction
 
 founder = role_required(['admin'])
-MONTHS = 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split()
+MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
 
 
 def ranking(counts):
@@ -30,7 +30,7 @@ def ranking(counts):
     return [(key,value,round(value*100/total) if total else 0) for key,value in counts.most_common()]
 
 
-def report(period, branch):
+def report(period, branch, whole_year=False):
     year, month = period.year, period.month
     today = timezone.localdate()
     orders = Order.objects.exclude(member_checkout__is_simulated=True).filter(
@@ -50,7 +50,7 @@ def report(period, branch):
     for row in groups:
         day = row['day']
         m = months[day.month-1]
-        method = row['payment_method__name'] or 'Tidak tercatat'
+        method = row['payment_method__name'] or 'Not recorded'
         gift = method.strip().lower() == 'shooties passport' or row['member_checkout__passport_id']
         sale = 0 if gift else row['amount']
         tips = row['tips'] or 0
@@ -60,8 +60,8 @@ def report(period, branch):
         m['sales'] += sale
         m['tips'] += tips
         m['inflow'] += sale
-        if day.month == month:
-            daily[day.day] += sale
+        if whole_year or day.month == month:
+            daily[day.month if whole_year else day.day] += sale
             methods['Shooties Passport' if gift else method] += row['n']
 
     # Aggregate items separately so a multi-menu order never multiplies sales or tips.
@@ -73,8 +73,9 @@ def report(period, branch):
         m = months[row['order__created_at__month']-1]
         m['auto'] = m['cost'] = int(row['value'] or 0)
         m['unknown'] = row['unknown'] or 0
-    if months[month-1]['auto']:
-        costs['HPP otomatis dari Sales'] = months[month-1]['auto']
+    auto = sum(m['auto'] for m in (months if whole_year else months[month-1:month]))
+    if auto:
+        costs['Automatic HPP from Sales'] = auto
     records = []
     bills = {}
     for entry in entries.order_by('-date','-created_at'):
@@ -96,10 +97,15 @@ def report(period, branch):
             m['active'] = True
             if entry.category == 'income':
                 m['income'] += entry.amount
-            if entry.category in Entry.COSTS:
+            elif entry.category == 'history':
+                m['sales'] += entry.amount
+                if whole_year or booked == period:
+                    daily[entry.date.month if whole_year else entry.date.day] += entry.amount
+            # Old months have no automatic HPP, so their stock purchases stand in for it.
+            if entry.category in Entry.COSTS or (entry.batch_id and entry.category == 'stock'):
                 m['cost'] += entry.amount
-                if booked == period:
-                    costs['COGS manual' if entry.category == 'cogs' else entry.get_category_display()] += entry.amount
+                if whole_year or booked == period:
+                    costs['Manual COGS' if entry.category == 'cogs' else entry.get_category_display()] += entry.amount
             if entry.category == 'cogs':
                 m['cogs'] += entry.amount
             if entry.advanced and not paid:
@@ -119,20 +125,28 @@ def report(period, branch):
     scale = max(abs(m['profit']) for m in months) or 1
     for m in months:
         m['height'] = round(48*abs(m['profit'])/scale)
-    selected = months[month-1]
-    days = min(monthrange(year,month)[1], max(0,(today-period).days+1))
+    if whole_year:
+        selected = {k: sum(m[k] for m in months) for k, v in months[0].items() if type(v) is int}
+        days = today.month if year == today.year else 12
+        chosen = orders
+    else:
+        selected = months[month-1]
+        days = min(monthrange(year,month)[1], max(0,(today-period).days+1))
+        chosen = orders.filter(created_at__month=month)
+    name = (lambda n: MONTHS[n-1]) if whole_year else (lambda n: f'{n} {MONTHS[month-1]}')
     values = [daily[i+1] for i in range(days)]
     peak = max(values, default=0)
-    menus = OrderItem.objects.filter(order__in=orders.filter(created_at__month=month)).order_by().values(
+    open_days = [v for v in values if v]  # days without sales do not pull the average down
+    menus = OrderItem.objects.filter(order__in=chosen).order_by().values(
         'smoothie__name').annotate(cups=Sum('quantity'))
     return dict(months=months, selected=selected, missing=', '.join(missing), records=records,
-        sales_orders=orders.filter(created_at__month=month).select_related('payment_method','store','member_checkout')
+        sales_orders=chosen.select_related('payment_method','store','member_checkout')
             .prefetch_related('orderitem_set__smoothie').order_by('-created_at','-pk'),
         annual={k:sum(m[k] for m in months) for k in ('profit','revenue','cost')},
         scale=scale, has_data=any(m['active'] for m in months),
-        daily=[(i+1,v,round(100*v/peak) if peak else 0) for i,v in enumerate(values)],
-        average=round(sum(values)/days) if days else 0, median=median(values) if days else 0,
-        peak=peak, peak_day=values.index(peak)+1 if peak else None,
+        daily=[(name(i+1),v,round(100*v/peak) if peak else 0) for i,v in enumerate(values)],
+        average=round(sum(open_days)/len(open_days)) if open_days else 0, median=median(open_days) if open_days else 0,
+        peak=peak, peak_day=name(values.index(peak)+1) if peak else None,
         costs=ranking(costs), methods=ranking(methods),
         menus=ranking(Counter({r['smoothie__name']:r['cups'] for r in menus})))
 
@@ -142,7 +156,12 @@ def report(period, branch):
 def dashboard(request, page='analytics'):
     today = timezone.localdate()
     try:
-        period = date.fromisoformat(request.GET.get('period',today.strftime('%Y-%m'))+'-01')
+        # ?year=2026&month= is the whole year; ?period=2026-12 is one month.
+        whole_year = 'year' in request.GET and not request.GET.get('month')
+        if 'year' in request.GET:
+            period = date(int(request.GET['year']), int(request.GET.get('month') or 1), 1)
+        else:
+            period = date.fromisoformat(request.GET.get('period',today.strftime('%Y-%m'))+'-01')
         if not 2000 <= period.year <= today.year:
             raise ValueError
         branch_id = int(request.GET['branch']) if request.GET.get('branch') else None
@@ -150,7 +169,11 @@ def dashboard(request, page='analytics'):
         return HttpResponseBadRequest('Periksa periode dan cabang.')
     branch = get_object_or_404(Store,pk=branch_id) if branch_id is not None else None
     context = dict(page=page, today=today, period=period, branch=branch, stores=Store.objects.order_by('name'))
-    context.update(report(period,branch))
+    first = Order.objects.order_by('created_at').values_list('created_at__year', flat=True).first() or today.year
+    oldest = Entry.objects.order_by('date').values_list('date__year', flat=True).first() or today.year
+    context.update(whole_year=whole_year, years=range(today.year, min(first, oldest, period.year)-1, -1),
+                   month_names=list(enumerate(MONTHS,1)))
+    context.update(report(period,branch,whole_year))
     if page == 'analytics':
         context['sales_orders'] = Paginator(context['sales_orders'],20).get_page(request.GET.get('orders'))
     context['records'] = Paginator(context['records'],30).get_page(request.GET.get('p'))

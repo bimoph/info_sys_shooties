@@ -4,16 +4,16 @@
 {% block styles %}
 {% include 'members/receipt_style.html' %}
 <style>
-.summary{position:static;padding:14px;margin-top:14px;border-radius:18px;box-shadow:0 4px 18px #4226000b}
+.summary{position:static;padding:var(--card-space);margin-top:16px;border-radius:20px;box-shadow:0 4px 18px #4226000b}
 .summary .row{padding:0 0 12px;flex-wrap:wrap}
-.options{padding:18px;margin:14px 0}.options h2{margin-bottom:6px}
-.options small{margin:10px 0 0}.tips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
-.tip-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;font-size:clamp(17px,4.6vw,19px)}
+.options{padding:var(--card-space);margin:16px 0}.options h2{margin-bottom:8px}
+.options small{margin:8px 0 0}.tips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.tip-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;font-size:clamp(17px,4.6vw,19px)}
 .tip-heading em{font-size:13px;font-weight:400;color:#686460}
-.method-select{display:block;width:100%;min-height:50px;padding:10px;border:1px solid #edc59c;border-radius:12px;background:#fff7ef;color:#522110;font:600 16px "Segoe UI",sans-serif}
+.method-select{display:block;width:100%;min-height:50px;padding:8px;border:1px solid #edc59c;border-radius:12px;background:#fff7ef;color:#522110;font:600 16px "Segoe UI",sans-serif}
 .tips button{min-height:46px;padding:8px;background:#fff;border:1px solid #e6d8cb;color:#6a3921}
 .tips button[aria-pressed=true]{background:#fff0df;border:2px solid #ad470c;color:#873200}
-.options input{margin-top:6px}.summary .pay-total{border-top:1px solid #eee;padding-top:12px;font-size:19px}
+.options input{margin-top:8px}.summary .pay-total{border-top:1px solid #eee;padding-top:12px;font-size:19px}
 .summary button:disabled{background:#eee;color:#625b55;cursor:default}
 [hidden]{display:none!important}
 </style>
@@ -37,6 +37,7 @@
   {% endfor %}
 <div class="bill bill-line"><span>Subtotal · {{ cups }} cup</span><strong>{{ subtotal|rupiah }}</strong></div>
 </section>
+{% if online_closed %}<section role="status"><strong>Lagi ramai pesanan nih, jadi pesanan online tutup sebentar.</strong><br>Tunggu ya, coba lagi sekitar 10 menit lagi. Pilihanmu tetap tersimpan.</section>{% endif %}
 <form method="post" id="confirm-order">{% csrf_token %}{{ form.non_field_errors }}
 <section class="options">
 <h2><label for="payment-method">Metode pembayaran</label></h2>
@@ -68,10 +69,10 @@ Tukar 5 stamp untuk 1 cup Rp20.000. Tanpa tip dan tidak bisa digabung dengan QRI
 <div class="row"><span id="adjustment">Tip</span><span id="tip-total"></span></div>
 <div class="row pay-total"><strong>Total bayar</strong><strong id="cart-total" aria-live="polite"></strong></div>
 </div>
-<p class="note" id="notice">Setelah QRIS muncul, selesaikan pembayaran{% if not demo %} dan kirim referensi{% endif %} dalam <strong>5 menit</strong>. Kalau waktu habis, pesanan otomatis dibatalkan.{% if demo %} Mode demo, jangan transfer uang.{% endif %}</p>
+<p class="note" id="notice">Setelah QRIS muncul, selesaikan pembayaran dalam <strong>5 menit</strong>. Kalau waktu habis, pesanan otomatis dibatalkan.{% if demo %} Mode demo, jangan transfer uang.{% endif %}</p>
 <p id="instant" hidden>Konfirmasi langsung menukar 5 stamp dan mengirim pesanan ke Blendist.</p>
 <noscript><p>QRIS menambahkan tip ke subtotal. Passport langsung menukar 5 stamp tanpa biaya. Kosongkan tip untuk Passport.</p></noscript>
-<button id="confirm">Konfirmasi pesanan</button>
+<button id="confirm"{% if online_closed %} disabled{% endif %}>{% if online_closed %}Online tutup sebentar{% else %}Konfirmasi pesanan{% endif %}</button>
 </div></form>
 <script>
 const form = document.getElementById('confirm-order');
@@ -103,7 +104,7 @@ function updateTotal() {
     document.getElementById('subtotal').textContent = money(total);
     document.getElementById('notice').hidden = redeem;
     document.getElementById('instant').hidden = !redeem || !!problem;
-    confirmButton.disabled = !!problem;
+    confirmButton.disabled = !!problem{% if online_closed %} || true{% endif %};
     confirmButton.textContent = 'Tukar 5 stamp & pesan';
     if (redeem) {
       document.getElementById('tip-total').textContent = problem ? '—' : '− ' + money(total);
@@ -116,7 +117,7 @@ function updateTotal() {
     document.getElementById('subtotal').textContent = money(total);
     document.getElementById('tip-total').textContent = valid ? money(extra) : 'Periksa tip';
     document.getElementById('cart-total').textContent = valid ? money(total + extra) : '—';
-    confirmButton.textContent = valid ? 'Bayar ' + money(total + extra) + ' via QRIS' : 'Periksa tip';
+    confirmButton.textContent = {% if online_closed %}'Online tutup sebentar'{% else %}valid ? 'Bayar ' + money(total + extra) + ' via QRIS' : 'Periksa tip'{% endif %};
   }
   form.addEventListener('input', updateTotal);
   updateTotal();

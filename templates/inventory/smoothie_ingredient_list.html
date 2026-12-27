@@ -27,11 +27,11 @@
             background-color: #eee;
         }
         a.button {
-            display: inline-block;
+            display: inline-flex; align-items: center; justify-content: center;
             margin-top: 10px;
             padding: 8px 12px;
-            background-color: #007bff;
-            color: white;
+            background-color: #f28f3b;
+            color:#222;
             text-decoration: none;
             border-radius: 4px;
         }
@@ -58,6 +58,6 @@
         </tr>
         {% endfor %}
     </table>
-    <a href="{% url 'smoothie_ingredient_create' %}" class="button">➕ Add Ingredient to Smoothie</a>
+    <a href="{% url 'smoothie_ingredient_create' %}" class="button">Add Ingredient to Smoothie</a>
 </body>
 </html>

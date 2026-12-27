@@ -3,7 +3,7 @@
 {% block content %}
 {% include 'founder/hub.html' %}
 <dialog id="editor" aria-labelledby="editor-title">
-<button class="close" onclick="this.closest('dialog').close()" aria-label="Tutup">×</button><h2 id="editor-title">Catat transaksi</h2>
+<button class="close" onclick="this.closest('dialog').close()" aria-label="Close">×</button><h2 id="editor-title">Add transaction</h2>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.token }}{{ form.token.errors }}{{ form.non_field_errors }}
 {% for field in form.visible_fields %}
 <div class="field" id="field-{{ field.name }}">
@@ -12,7 +12,7 @@
 {% if field.name == 'category' %}<small id="effect" aria-live="polite"></small>{% endif %}
 {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
 {% endfor %}
-<button class="accent full">Simpan catatan</button></form></dialog>
+<button class="accent full">Save</button></form></dialog>
 {{ categories|json_script:'categories' }}
 <script>
 const editor=document.getElementById('editor'), fields=editor.querySelector('form').elements;
@@ -26,7 +26,7 @@ function effect(){
    fields[key].disabled=document.getElementById('field-'+key).hidden=!show;
    fields[key].required=show && key!=='price_source';
  }
- document.getElementById('effect').textContent= !c ? 'Pilih kategori untuk melihat dampaknya.' :
+ document.getElementById('effect').textContent= !c ? 'Pilih category untuk melihat dampaknya.' :
  c==='cogs' ? 'Hanya untuk biaya yang belum tercatat. Sales sudah menghitung resep otomatis, termasuk cup gratis.' :
  c==='income' ? 'Menambah kas dan pendapatan. Penjualan dari Sales sudah dicatat otomatis.' :
  ['salary','rent','power','water','delivery','operation'].includes(c) ? 'Mengurangi profit. Talangan mengurangi kas saat diganti.' :
@@ -34,7 +34,7 @@ function effect(){
 }
 function update(){
  const kind=fields.kind.value, selected=fields.category.value;
- fields.category.replaceChildren(new Option('Pilih kategori',''));
+ fields.category.replaceChildren(new Option('Choose category',''));
  for(const [key,label] of Object.entries(categories[kind])) fields.category.add(new Option(label,key,false,key===selected || kind==='usage'));
  fields.advanced.disabled=document.getElementById('field-advanced').hidden=kind!=='out';
  effect();

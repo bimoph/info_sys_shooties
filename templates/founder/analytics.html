@@ -1,50 +1,53 @@
 {% extends 'founder/base.html' %}
+{% load staff %}
 {% load currency_filters %}
+{% block title %}Profit · Shooties!{% endblock %}
+{% block heading %}Profit{% endblock %}
 {% block content %}
-<h2>Ringkasan {{ period.year }}{% if period.year == today.year %} · hingga {{ today|date:'d M' }}{% endif %}</h2>
-<div class="metrics"><section class="hero">Profit tercatat<b>{{ annual.profit|rupiah }}</b></section>
-<section>Pendapatan<b>{{ annual.revenue|rupiah }}</b></section><section>Biaya<b>{{ annual.cost|rupiah }}</b></section></div>
-<section><h2>Profit per bulan</h2><p>Pendapatan dikurangi biaya tercatat. Pilih bulan untuk melihat rinciannya.</p>
-{% if missing %}<div class="notice">HPP per cup belum lengkap pada {{ missing }}. Profit masih sementara. <a href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}">Periksa HPP →</a></div>{% endif %}
+<h2>Yearly view <span class="until">{{ period.year }}{% if period.year == today.year %}, until {{ today|edate:'j M' }}{% endif %}</span></h2>
+<div class="metrics"><section class="hero">Profit<b>{{ annual.profit|rupiah }}</b></section>
+<section>Revenue<b>{{ annual.revenue|rupiah }}</b></section><section>Cost<b>{{ annual.cost|rupiah }}</b></section></div>
+<section class="panel"><h2>Monthly profit</h2><p>Revenue dikurangi cost. Pilih bulan untuk melihat rinciannya.</p>
+{% if missing %}<div class="notice">HPP per cup belum lengkap pada {{ missing }}. Profit masih sementara. <a href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}">Check HPP →</a></div>{% endif %}
 {% if has_data %}
-<div class="row legend"><span>🟠 Laba　<span class="loss">● Rugi</span></span><small>Skala ± {{ scale|rupiah }}</small></div>
+<div class="row legend"><span>🟠 Profit　<span class="loss">● Loss</span></span><small>Scale ± {{ scale|rupiah }}</small></div>
 <div class="year">{% for m in months %}
 <a href="?period={{ m.period|date:'Y-m' }}&amp;branch={{ branch.pk|default:'' }}#month" {% if m == selected %}aria-current="date"{% endif %} title="{{ m.label }} · {{ m.profit|rupiah }}" aria-label="{{ m.label }} · {{ m.profit|rupiah }}">
 <div class="axis">{% if m.profit %}<i class="{% if m.profit < 0 %}negative{% endif %}" style="height:{{ m.height }}%"></i>{% elif m.active %}<i></i>{% endif %}</div>{{ m.label }}</a>
 {% endfor %}</div>
 {% else %}<p class="empty">Belum ada transaksi untuk tahun ini.</p>{% endif %}</section>
-<div id="month" class="row"><h2>{{ selected.label }} {{ period.year }}</h2><strong class="badge">Profit {{ selected.profit|rupiah }}</strong></div>
+<div id="month" class="row part"><h2>{% if whole_year %}Full year details <span class="until">{{ period.year }}</span>{% else %}Monthly view <span class="until">{{ selected.label }} {{ period.year }}</span>{% endif %}</h2><strong class="badge">Profit {{ selected.profit|rupiah }}</strong></div>
 <div class="pair">
-<section><h2>Pendapatan · {{ selected.revenue|rupiah }}</h2>
-<p>Penjualan harian · {{ selected.sales|rupiah }}</p>
+<section><h2>Revenue · {{ selected.revenue|rupiah }}</h2>
+<p>{% if whole_year %}Monthly{% else %}Daily{% endif %} sales · {{ selected.sales|rupiah }}</p>
 {% if peak %}<div class="daily" aria-hidden="true">{% for day,value,height in daily %}<i style="height:{{ height }}%" title="{{ day }} · {{ value|rupiah }}"></i>{% endfor %}</div>
-<div class="row"><small>1 {{ selected.label }}</small><small>{{ daily|length }} {{ selected.label }}</small></div>
-<details><summary>Rincian harian</summary>{% for day,value,height in daily %}<div class="line">{{ day }} {{ selected.label }}<strong>{{ value|rupiah }}</strong></div>{% endfor %}</details>
-<div class="line">Tertinggi · {{ peak_day }} {{ selected.label }}<strong>{{ peak|rupiah }}</strong></div>
-<div class="line">Rata-rata per hari<strong>{{ average|rupiah }}</strong></div>
-<div class="line">Median harian<strong>{{ median|rupiah }}</strong></div>
-<small>Termasuk hari tanpa penjualan hingga akhir periode.</small>{% else %}<p>Belum ada penjualan berbayar.</p>{% endif %}
-<div class="line">Pendapatan lain<strong>{{ selected.income|rupiah }}</strong></div></section>
-<section><h2>Biaya · {{ selected.cost|rupiah }}</h2><p>Bahan terpakai dan biaya operasional</p>{% include 'founder/rank.html' with rows=costs unit="Rp" %}
+<div class="row"><small>{{ daily.0.0 }}</small>{% with last=daily|last %}<small>{{ last.0 }}</small>{% endwith %}</div>
+<details><summary>{% if whole_year %}Monthly{% else %}Daily{% endif %} details</summary>{% for day,value,height in daily %}{% if value %}<div class="line">{{ day }}<strong>{{ value|rupiah }}</strong></div>{% endif %}{% endfor %}</details>
+<div class="line">Highest · {{ peak_day }}<strong>{{ peak|rupiah }}</strong></div>
+<div class="line">{% if whole_year %}Monthly{% else %}Daily{% endif %} average<strong>{{ average|rupiah }}</strong></div>
+<div class="line">{% if whole_year %}Monthly{% else %}Daily{% endif %} median<strong>{{ median|rupiah }}</strong></div>
+<small>{% if whole_year %}Bulan{% else %}Hari{% endif %} tanpa penjualan tidak dihitung.</small>{% else %}<p>Belum ada penjualan berbayar.</p>{% endif %}
+<div class="line">Other income<strong>{{ selected.income|rupiah }}</strong></div></section>
+<section><h2>Cost · {{ selected.cost|rupiah }}</h2><p>Bahan terpakai dan biaya operasional</p>{% include 'founder/rank.html' with rows=costs unit="Rp" %}
 {% if selected.unknown %}<p class="notice">{{ selected.unknown }} cup belum memiliki HPP tersimpan.</p>{% endif %}
 {% if selected.cogs %}<p class="notice">COGS manual ditambahkan ke HPP otomatis. Pastikan biaya yang sama tidak dicatat dua kali.</p>{% endif %}
-<details><summary>Cara menghitung profit</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − HPP tersimpan − COGS manual. Pembelian stok memengaruhi kas. Tip terpisah dari kas bisnis dan profit. Passport bernilai Rp0 dengan biaya resep tetap dihitung. Simulasi dikecualikan.</p></details></section>
-<section><h2>Menu favorit</h2><p>Jumlah cup, termasuk hadiah Passport</p>{% include 'founder/rank.html' with rows=menus unit="cup" %}</section>
-<section><h2>Metode pembayaran</h2><p>{{ selected.count }} pesanan · {{ selected.gifts }} hadiah Passport</p>{% include 'founder/rank.html' with rows=methods unit="pesanan" %}</section>
+<details><summary>How profit is calculated</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − HPP tersimpan − COGS manual. Pembelian stok memengaruhi kas. Tip terpisah dari kas bisnis dan profit. Passport bernilai Rp0 dengan biaya resep tetap dihitung. Simulasi dikecualikan.</p></details></section>
+<section><h2>Best sellers</h2><p>Jumlah cup, termasuk hadiah Passport</p>{% include 'founder/rank.html' with rows=menus unit="cup" %}</section>
+<section><h2>Payment methods</h2><p>{{ selected.count }} orders · {{ selected.gifts }} Passport rewards</p>{% include 'founder/rank.html' with rows=methods unit="orders" %}</section>
 </div>
-<section id="orders"><h2>Laba kotor per pesanan</h2>
+<section id="orders" class="panel"><h2>Gross profit per order</h2>
 <p>Penjualan tanpa tip dikurangi HPP resep saat order masuk. Biaya add-on dan operasional belum termasuk.</p>
 {% for o in sales_orders %}
-<details><summary>#{{ o.pk }} · {{ o.created_at|date:"d M" }} · {% with profit=o.gross_profit %}{% if profit != None %}{{ profit|rupiah }}{% else %}HPP belum lengkap{% endif %}{% endwith %}</summary>
+<details><summary>#{{ o.pk }} · {{ o.created_at|edate:"d M" }} · {% with profit=o.gross_profit %}{% if profit != None %}{{ profit|rupiah }}{% else %}HPP incomplete{% endif %}{% endwith %}</summary>
 <p>{{ o.store.member_name }} · {{ o.payment_method.name }}</p>
 {% for item in o.orderitem_set.all %}<div class="line"><span>{{ item.smoothie.name }} × {{ item.quantity }}</span><strong>{% if item.unit_cost != None %}HPP {{ item.unit_cost|rupiah }}/cup{% elif item.cost_snapshot %}Resep atau harga belum lengkap saat order{% else %}Order lama tanpa HPP{% endif %}</strong></div>
 {% if item.cost_snapshot and item.cost_snapshot != '[]' %}
-<details><summary>Harga bahan saat pesan</summary>
+<details><summary>Ingredient prices at order time</summary>
 {% for line in item.cost_details %}<div class="line"><span>{{ line.name }} · {{ line.qty|floatformat:"-4" }} {{ line.unit }}</span>
-<small>{% if line.rate != None %}{{ line.rate|unit_rupiah }}/{{ line.unit }} · {{ line.date }}{% else %}Harga belum tersedia{% endif %}</small></div>{% endfor %}
+<small>{% if line.rate != None %}{{ line.rate|unit_rupiah }}/{{ line.unit }} · {{ line.date }}{% else %}No price yet{% endif %}</small></div>{% endfor %}
 </details>{% endif %}{% endfor %}
-</details>{% empty %}<p>Belum ada pesanan bulan ini.</p>{% endfor %}
-<div class="row">{% if sales_orders.has_previous %}<a href="?period={{ period|date:'Y-m' }}&amp;branch={{ branch.pk|default:'' }}&amp;orders={{ sales_orders.previous_page_number }}#orders">← Sebelumnya</a>{% endif %}
-{% if sales_orders.has_next %}<a href="?period={{ period|date:'Y-m' }}&amp;branch={{ branch.pk|default:'' }}&amp;orders={{ sales_orders.next_page_number }}#orders">Berikutnya →</a>{% endif %}</div>
+</details>{% empty %}<p>Belum ada pesanan.</p>{% endfor %}
+<div class="row">{% if sales_orders.has_previous %}<a href="?year={{ period.year }}&amp;month={% if not whole_year %}{{ period.month }}{% endif %}&amp;branch={{ branch.pk|default:'' }}&amp;orders={{ sales_orders.previous_page_number }}#orders">← Previous</a>{% endif %}
+{% if sales_orders.has_next %}<a href="?year={{ period.year }}&amp;month={% if not whole_year %}{{ period.month }}{% endif %}&amp;branch={{ branch.pk|default:'' }}&amp;orders={{ sales_orders.next_page_number }}#orders">Next →</a>{% endif %}</div>
 </section>
 {% endblock %}

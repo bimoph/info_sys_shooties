@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models.deletion import ProtectedError
+from core.branches import branch_filter, holds_all, in_branch, picked_branch
 from core.decorators import outlet_scope, management_required, staff_required
 from django.db import transaction
 from django.db.models import F
@@ -15,19 +16,27 @@ import csv
 
 @staff_required
 def inventory_dashboard(request):
-    ingredients = Ingredient.objects.filter(store=request.user.store)
+    ingredients = in_branch(Ingredient.objects.select_related('store').order_by('name'), request)
     # low_stock = ingredients.filter(quantity_in_stock__lt=5)  # ✅ fixed threshold
     return render(request, 'inventory/dashboard.html', {
         'ingredients': ingredients,
         'role': request.user.role,
+        **branch_filter(request),
     })
+
+
+def with_branch(ingredient):
+    return f'{ingredient.name} ({ingredient.unit}) · {ingredient.store or "Semua cabang"}'
+
 
 @staff_required
 def add_stock(request):
-    if not request.user.store_id:
+    if not request.user.store_id and not holds_all(request.user):
         return redirect('no_permission')
     form = StockEntryForm(request.POST if request.method == 'POST' else None)
-    form.fields['ingredient'].queryset = Ingredient.objects.filter(store_id=request.user.store_id)
+    form.fields['ingredient'].queryset = in_branch(Ingredient.objects.select_related('store').order_by('name'), request)
+    if holds_all(request.user):
+        form.fields['ingredient'].label_from_instance = with_branch
     if request.method == 'POST':
         if form.is_valid():
             with transaction.atomic():
@@ -50,18 +59,19 @@ def add_stock(request):
 #     return render(request, 'inventory/ingredient_list.html', {'ingredients': ingredients})
 @management_required
 def ingredient_create(request):
-    if not request.user.store_id:
+    founder = holds_all(request.user)
+    if not request.user.store_id and not founder:
         return redirect('no_permission')
     if request.method == 'POST':
-        form = IngredientForm(request.POST)
+        form = IngredientForm(request.POST, choose_store=founder)
         if form.is_valid():
             ingredient = form.save(commit=False)   # don't save yet
-            ingredient.store = request.user.store  # assign store
+            ingredient.store = form.cleaned_data['store'] if founder else request.user.store  # assign store
             ingredient.save()                      # now save
             return redirect('inventory_dashboard')
     else:
-        form = IngredientForm()
-    return render(request, 'inventory/ingredient_form.html', {'form': form, 'title': 'Add Ingredient', 'role': request.user.role,})
+        form = IngredientForm(choose_store=founder)
+    return render(request, 'inventory/ingredient_form.html', {'form': form, 'title': 'Bahan baru', 'role': request.user.role,})
 
 @management_required
 def ingredient_update(request, pk):
@@ -87,7 +97,7 @@ def ingredient_delete(request, pk):
 def stockentry_list(request):
     user = request.user
 
-    entries = outlet_scope(StockEntry.objects.select_related('ingredient'), user, 'ingredient__store_id').order_by('-timestamp')
+    entries = in_branch(outlet_scope(StockEntry.objects.select_related('ingredient__store'), user, 'ingredient__store_id'), request, 'ingredient__store').order_by('-timestamp')
     if user.role == 'cashier':
         entries = entries.filter(reason='manual_add')
         if 'export' in request.GET:
@@ -112,7 +122,7 @@ def stockentry_list(request):
             ])
         return response
 
-    return render(request, 'inventory/stockentry_list.html', {'entries': entries, 'role': request.user.role,})
+    return render(request, 'inventory/stockentry_list.html', {'entries': entries, 'role': request.user.role, **branch_filter(request)})
 
 def apply_stock_deltas(deltas):
     # Update in stable PK order and let the database do the addition to avoid stale writes.
@@ -166,8 +176,8 @@ def stockentry_delete(request, pk):
 # Smoothie Menu Views
 @management_required
 def smoothie_menu_list(request):
-    smoothies = SmoothieMenu.objects.filter(stores=request.user.store)
-    return render(request, 'inventory/smoothie_menu_list.html', {'smoothies': smoothies, 'role': request.user.role,})
+    smoothies = in_branch(SmoothieMenu.objects.prefetch_related('stores').order_by('name'), request, 'stores')
+    return render(request, 'inventory/smoothie_menu_list.html', {'smoothies': smoothies, 'role': request.user.role, **branch_filter(request)})
 
 @management_required
 def smoothie_menu_delete(request, pk):
@@ -188,6 +198,8 @@ def smoothie_menu_delete(request, pk):
 # menu & ingredient creation/editing views
 @management_required
 def create_smoothie_menu(request):
+    if holds_all(request.user):
+        return redirect('founder_menu_create')
     if not request.user.store_id:
         return redirect('no_permission')
     if request.method == 'POST':
@@ -235,7 +247,11 @@ def add_smoothie_ingredient(request, pk):
     smoothie = get_object_or_404(outlet_scope(SmoothieMenu.objects.all(), request.user, 'stores__id'), pk=pk)
 
     form = SmoothieIngredientForm(request.POST if request.method == 'POST' else None)
-    form.fields['ingredient'].queryset = Ingredient.objects.filter(store_id=request.user.store_id)
+    if holds_all(request.user):
+        form.fields['ingredient'].queryset = Ingredient.objects.filter(store__in=smoothie.stores.all()).select_related('store')
+        form.fields['ingredient'].label_from_instance = with_branch
+    else:
+        form.fields['ingredient'].queryset = Ingredient.objects.filter(store_id=request.user.store_id)
     if request.method == 'POST':
         if form.is_valid():
             smoothie_ingredient = form.save(commit=False)

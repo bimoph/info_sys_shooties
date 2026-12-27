@@ -1,0 +1,1143 @@
+{% extends "base.html" %}
+{% load currency_filters %}
+{% block title %}Create Order{% endblock %}
+
+{% block extra_css %}
+<style>
+.create-order-page { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+.header-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom: 18px; }
+.header-row h1 { margin:0; font-size:22px; color:#222; }
+.btn { display:inline-block; padding:8px 12px; border-radius:8px; font-weight:600; cursor:pointer; text-decoration:none; border:none; }
+.btn-ghost { background:transparent; color:#007bff; border:1px solid transparent; }
+.btn-primary { background:#28a745; color:white; }
+.btn-secondary { background:#007bff; color:white; }
+.btn-sm { padding:4px 10px; font-size:13px; }
+.modal { display:none; position:fixed; left:50%; top:10%; transform:translateX(-50%); width:min(680px,94%); background:#fff; border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,0.12); z-index:1100; padding:18px; }
+.modal h3 { margin-top:0; }
+.modal-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:1050; }
+.form-card { background:#fff; border-radius:10px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.06); display:grid; grid-template-columns: 1fr 340px; gap:18px; }
+@media (max-width:900px) { .form-card { grid-template-columns:1fr; } }
+
+/* Menu list — button style */
+.menu-list { max-height:58vh; overflow:auto; padding-right:4px; }
+.menu-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; background:#fbfbfb; border:1px solid #eee; border-radius:8px; margin-bottom:8px; cursor:default; }
+.menu-item:hover { background:#f0f6ff; border-color:#c7dcff; }
+.menu-info { display:flex; flex-direction:column; gap:2px; }
+.menu-name { font-weight:600; color:#222; }
+.menu-price { color:#666; font-size:13px; }
+.addon-hint { font-size:11px; color:#007bff; }
+
+/* Sidebar / cart */
+.sidebar { background:#fafafa; border-radius:8px; padding:14px; border:1px solid #eee; display:flex; flex-direction:column; gap:10px; min-height:520px; }
+.customer-card { background:#fff; border:1px solid #e6f0ff; padding:8px 10px; border-radius:8px; }
+.customer-card .name { font-weight:700; }
+.small { font-size:13px; color:#666; }
+.cart-list { display:flex; flex-direction:column; gap:8px; max-height:38vh; overflow:auto; padding-right:4px; }
+.cart-entry { background:white; border:1px solid #eee; border-radius:8px; padding:8px 10px; }
+.cart-entry-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.cart-entry-name { font-weight:600; color:#222; font-size:14px; }
+.cart-entry-addon { font-size:12px; color:#007bff; margin-top:2px; }
+.cart-entry-bottom { display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
+.cart-entry-price { font-size:13px; color:#555; }
+.cart-qty-ctrl { display:flex; align-items:center; gap:6px; }
+.cart-qty-ctrl button { width:28px; height:28px; border-radius:6px; border:none; background:#007bff; color:white; font-size:16px; cursor:pointer; line-height:1; }
+.cart-qty-ctrl span { font-weight:700; min-width:20px; text-align:center; }
+.modal-qty-ctrl { display:flex; align-items:center; gap:8px; }
+.modal-qty-ctrl button { width:34px; height:34px; border-radius:8px; border:none; background:#007bff; color:white; font-size:18px; cursor:pointer; line-height:1; }
+.modal-qty-ctrl input { width:60px; height:34px; text-align:center; font-weight:700; border:1px solid #ddd; border-radius:6px; }
+.btn-remove { background:none; border:none; color:#dc3545; font-size:18px; cursor:pointer; line-height:1; padding:0 4px; }
+.totals { margin-top:auto; }
+.total-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-weight:700; font-size:18px; }
+label { display:block; font-weight:600; margin-bottom:6px; color:#333; }
+input[type="text"], input[type="tel"], select { width:100%; padding:10px; border-radius:8px; border:1px solid #ddd; background:white; }
+.form-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:8px; }
+.empty { color:#777; text-align:center; padding:10px; }
+.muted { color:#777; font-size:13px; }
+.feedback { font-size:13px; color:#b02a37; margin-top:6px; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
+.shake { animation: shake .35s ease; }
+
+/* QR Scanner */
+.btn-scan {
+  width:100%; padding:10px; margin-bottom:10px;
+  background:#fff7ed; border:1.5px solid #ff8c00; color:#ff8c00;
+  border-radius:8px; font-weight:700; font-size:14px;
+  cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px;
+}
+.btn-scan:hover { background:#ff8c00; color:#fff; }
+.scanner-wrap {
+  display:none;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:10px;
+}
+.scanner-wrap.open { display:flex; }
+#qr-reader {
+  width:100%; border-radius:8px; overflow:hidden;
+  border:2px solid #ff8c00;
+  background:#000;
+}
+.btn-stop-scan {
+  padding:7px; background:#f0f0f0; border:none; border-radius:6px;
+  font-size:13px; font-weight:600; color:#555; cursor:pointer;
+}
+.btn-stop-scan:hover { background:#e0e0e0; }
+
+/* QR Confirm Step */
+.qr-confirm {
+  display:none;
+  background:#fff7ed;
+  border:1.5px solid #ff8c00;
+  border-radius:10px;
+  padding:14px;
+  margin-bottom:10px;
+}
+.qr-confirm.open { display:block; }
+.qr-confirm-name { font-size:17px; font-weight:800; color:#1a1a1a; margin-bottom:2px; }
+.qr-confirm-phone { font-size:13px; color:#888; margin-bottom:12px; }
+.qr-confirm-actions { display:flex; gap:8px; }
+.btn-confirm-yes {
+  flex:1; padding:9px; background:#ff8c00; color:#fff;
+  border:none; border-radius:8px; font-weight:700; cursor:pointer;
+}
+.btn-confirm-yes:hover { background:#e07a00; }
+.btn-confirm-no {
+  flex:1; padding:9px; background:#f0f0f0; color:#555;
+  border:none; border-radius:8px; font-weight:700; cursor:pointer;
+}
+.btn-confirm-no:hover { background:#e0e0e0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="create-order-page">
+  <div class="header-row">
+    <h1>Create New Order</h1>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-ghost" id="openPassportBtn">🎟️ Shooties Passport Scanner</button>
+      <button type="button" class="btn btn-ghost" id="openCustomerBtn">👥 Choose / Create Member</button>
+    </div>
+  </div>
+
+  {% if error %}
+  <div style="background:#fdecea; border:1px solid #f5c6cb; color:#b02a37; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-weight:600;">
+    {{ error }}
+  </div>
+  {% endif %}
+
+  <!-- Selected customer preview -->
+  <div id="selectedCustomerWrap" style="display:none; margin-bottom:12px;">
+    <div class="customer-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="name" id="selectedCustomerName"></div>
+          <div class="small" id="selectedCustomerPhone"></div>
+        </div>
+        <button type="button" class="btn btn-ghost" id="cancelCustomerBtn">Cancel Member</button>
+      </div>
+    </div>
+  </div>
+
+  <form method="post" class="form-card" id="orderForm" novalidate>
+    {% csrf_token %}
+    <!-- Hidden cart JSON submitted to server -->
+    <input type="hidden" name="cart_json" id="cart_json" value="[]">
+    <input type="hidden" name="total_price" id="total_price_hidden" value="0">
+    <input type="hidden" name="selected_customer_id" id="selected_customer_id" value="">
+    <input type="hidden" name="new_phone" id="new_phone" value="">
+
+    <!-- LEFT: customer info + menu buttons -->
+    <div>
+      <label for="id_name">Customer Name:</label>
+      <input required type="text" name="name" id="id_name" placeholder="Customer or guest name"
+        oninvalid="this.setCustomValidity('Customer name is required')"
+        oninput="this.setCustomValidity('')">
+
+      <label for="phone_display" style="margin-top:8px;">Phone (Member Only):</label>
+      <input type="tel" id="phone_display" name="phone_display" readonly placeholder="Select or create member to autofill">
+
+      <input type="hidden" name="passport_claim_uuid" id="passport_claim_uuid" value="">
+
+      <hr style="margin:14px 0; border-color:#f0f0f0;">
+
+      <label>Smoothie Menu — tap to add</label>
+      <div class="menu-list" id="menuList">
+        {% for smoothie in smoothies %}
+          <div class="menu-item"
+               data-id="{{ smoothie.id }}"
+               data-name="{{ smoothie.name|escapejs }}"
+               data-price="{{ smoothie.price|floatformat:0 }}"
+               data-has-addons="{% if smoothie.get_active_addons %}true{% else %}false{% endif %}">
+            <div class="menu-info">
+              <div class="menu-name">{{ smoothie.name }}</div>
+              <div class="menu-price">{{ smoothie.price|rupiah }}{% if smoothie.get_active_addons %} <span class="addon-hint">+ add-ons available</span>{% endif %}</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm add-item-btn">Add</button>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- RIGHT: cart + payment -->
+    <aside class="sidebar" aria-live="polite">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Cart</strong>
+        <span class="muted">Items: <span id="cartCount">0</span></span>
+      </div>
+
+      <div class="cart-list" id="cartList">
+        <div class="empty" id="cartEmpty">No items yet — tap Add</div>
+      </div>
+
+      <div class="totals">
+        <div class="total-row">
+          <span class="muted">Total</span>
+          <span id="total_price_display">Rp 0</span>
+        </div>
+
+        <div style="margin-top:10px;">
+          <label for="id_payment_method">Payment Method</label>
+          {{ form.payment_method }}
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="submitBtn">Create Order</button>
+          <a href="{% url 'view_order' %}" class="btn btn-ghost">Cancel</a>
+        </div>
+      </div>
+    </aside>
+  </form>
+</div>
+
+<!-- Add-on modal -->
+<div id="addonModal" class="modal" role="dialog" aria-modal="true" style="max-width:420px;">
+  <h3 style="margin:0 0 4px 0;">Add-ons for <span id="addonModalMenuName" style="color:#007bff;"></span></h3>
+  <p class="muted" style="margin:0 0 14px 0;">Optional — select any add-ons</p>
+  <div id="addonCheckboxList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;"></div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;background:#f7f9fc;border:1px solid #e6ebf2;border-radius:8px;margin-bottom:14px;">
+    <span style="font-weight:600;">Quantity</span>
+    <div class="modal-qty-ctrl">
+      <button type="button" id="addonQtyDec">−</button>
+      <input type="number" id="addonQtyInput" min="1" value="1" inputmode="numeric">
+      <button type="button" id="addonQtyInc">+</button>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+    <span class="muted">Line subtotal</span>
+    <strong id="addonSubtotal" style="font-size:16px;">Rp 0</strong>
+  </div>
+
+  <div style="display:flex;gap:8px;">
+    <button type="button" class="btn btn-primary" id="confirmAddonBtn">Add to Cart</button>
+    <button type="button" class="btn btn-ghost" id="skipAddonBtn">Skip Add-ons</button>
+  </div>
+</div>
+
+<!-- Customer modal -->
+<div id="customerModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
+  <h3 id="customerModalTitle">Find existing member</h3>
+  <!-- QR Scan button -->
+  <button type="button" class="btn-scan" id="startScanBtn">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+      <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/>
+    </svg>
+    Scan Member QR
+  </button>
+
+  <!-- Scanner container -->
+  <div class="scanner-wrap" id="scannerWrap">
+    <div id="qr-reader"></div>
+    <button type="button" class="btn-stop-scan" id="stopScanBtn">✕ Stop Camera</button>
+  </div>
+
+  <!-- Confirm step after scan -->
+  <div class="qr-confirm" id="qrConfirm">
+    <div class="qr-confirm-name" id="qrConfirmName"></div>
+    <div class="qr-confirm-phone" id="qrConfirmPhone"></div>
+    <div class="qr-confirm-actions">
+      <button type="button" class="btn-confirm-yes" id="qrConfirmYes">✓ Use this member</button>
+      <button type="button" class="btn-confirm-no" id="qrConfirmNo">✕ Scan again</button>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:8px; margin-bottom:10px;">
+    <input id="customerSearch" type="text" placeholder="Search by name or phone..." style="flex:1; padding:10px; border-radius:8px; border:1px solid #ddd;">
+    <button type="button" class="btn btn-secondary" id="modalCreateBtn">Create</button>
+  </div>
+  <ul id="customerResults" style="list-style:none;padding:0;margin:0;max-height:240px;overflow:auto;border-top:1px solid #f0f0f0;">
+    {% for customer in customers %}
+      <li class="customer-row" data-id="{{ customer.id }}" data-name="{{ customer.name }}" data-phone="{{ customer.phone }}"
+          style="padding:10px;border-bottom:1px solid #f6f6f6;cursor:pointer;">
+        <strong>{{ customer.name }}</strong>
+        <div class="small" style="margin-top:4px;">{{ customer.phone }}</div>
+      </li>
+    {% endfor %}
+    {% if not customers %}<li class="empty">No members yet</li>{% endif %}
+  </ul>
+  <hr style="margin:12px 0;border-color:#f0f0f0;">
+  <h4 style="margin:0 0 8px 0;">Create quick member</h4>
+  <input id="newMemberName" type="text" placeholder="Name" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd;margin-bottom:8px;">
+  <input id="newMemberPhone" type="tel" placeholder="Phone" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd;margin-bottom:8px;">
+  <div style="display:flex;gap:8px;margin-top:6px;">
+    <button type="button" class="btn btn-primary" id="saveMemberBtn">Save & Use</button>
+    <button type="button" class="btn btn-ghost" id="closeModalBtn">Close</button>
+  </div>
+  <div id="modalFeedback" class="feedback" style="display:none;"></div>
+</div>
+
+<!-- Shooties Passport Scanner modal -->
+<div id="passportModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="passportModalTitle">
+  <h3 id="passportModalTitle">🎟️ Scan Shooties Passport</h3>
+  <p class="muted" style="margin-top:0;">Scan the customer's free-cup QR code to redeem.</p>
+
+  <div class="scanner-wrap open" id="passportScannerWrap">
+    <div id="passport-qr-reader"></div>
+    <button type="button" class="btn-stop-scan" id="passportStopBtn">✕ Stop Camera</button>
+  </div>
+
+  <div class="qr-confirm" id="passportConfirm">
+    <div class="qr-confirm-name" id="passportConfirmName"></div>
+    <div class="qr-confirm-phone" id="passportConfirmPhone"></div>
+    <div class="qr-confirm-actions">
+      <button type="button" class="btn-confirm-yes" id="passportConfirmYes">✓ Redeem free cup</button>
+      <button type="button" class="btn-confirm-no" id="passportConfirmNo">✕ Scan again</button>
+    </div>
+  </div>
+
+  <div id="passportFeedback" class="feedback" style="display:none;"></div>
+
+  <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+    <button type="button" class="btn btn-ghost" id="passportCloseBtn">Close</button>
+  </div>
+</div>
+
+<div id="modalBackdrop" class="modal-backdrop" tabindex="-1"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/* Add-on data injected from server */
+const SMOOTHIE_ADDONS = {
+  {% for smoothie in smoothies %}
+  "{{ smoothie.id }}": [{% for addon in smoothie.get_active_addons %}{"id":{{ addon.id }},"name":"{{ addon.name|escapejs }}","price":{{ addon.price|floatformat:0 }}},{% endfor %}],
+  {% endfor %}
+};
+</script>
+<script>
+function getCookie(name) {
+  let v = null;
+  if (document.cookie) {
+    for (let c of document.cookie.split(';')) {
+      c = c.trim();
+      if (c.startsWith(name + '=')) { v = decodeURIComponent(c.slice(name.length + 1)); break; }
+    }
+  }
+  return v;
+}
+const csrftoken = getCookie('csrftoken');
+
+(function () {
+  'use strict';
+
+  /* ── Utilities ── */
+  function formatRupiah(n) {
+    if (!n) return 'Rp 0';
+    return 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  let _uid = 0;
+  function uid() { return ++_uid; }
+
+  /* ── Cart state ── */
+  // Each entry: { uid, smoothieId, name, basePrice, addons:[{id,name,price}], qty }
+  let cart = [];
+
+  /* ── DOM refs ── */
+  const menuList        = document.getElementById('menuList');
+  const cartList        = document.getElementById('cartList');
+  const cartEmpty       = document.getElementById('cartEmpty');
+  const cartCount       = document.getElementById('cartCount');
+  const totalDisplay    = document.getElementById('total_price_display');
+  const totalHidden     = document.getElementById('total_price_hidden');
+  const cartJson        = document.getElementById('cart_json');
+  const submitBtn       = document.getElementById('submitBtn');
+  const nameField       = document.getElementById('id_name');
+  const paymentField    = document.getElementById('id_payment_method');
+  const form            = document.getElementById('orderForm');
+
+  /* ── Add-on modal ── */
+  const addonModal       = document.getElementById('addonModal');
+  const addonModalName   = document.getElementById('addonModalMenuName');
+  const addonCheckboxList= document.getElementById('addonCheckboxList');
+  const confirmAddonBtn  = document.getElementById('confirmAddonBtn');
+  const skipAddonBtn     = document.getElementById('skipAddonBtn');
+  const addonQtyInput    = document.getElementById('addonQtyInput');
+  const addonQtyInc      = document.getElementById('addonQtyInc');
+  const addonQtyDec      = document.getElementById('addonQtyDec');
+  const addonSubtotal    = document.getElementById('addonSubtotal');
+  const modalBackdrop    = document.getElementById('modalBackdrop');
+
+  // pending: info about item being added while modal is open
+  let pendingItem = null; // { smoothieId, name, basePrice }
+
+  function getModalQty() {
+    let q = parseInt(addonQtyInput.value) || 1;
+    if (q < 1) q = 1;
+    return q;
+  }
+
+  function getCheckedAddons() {
+    if (!pendingItem) return [];
+    const checks = addonCheckboxList.querySelectorAll('input[type=checkbox]:checked');
+    return Array.from(checks).map(c => {
+      const id = parseInt(c.value);
+      return (SMOOTHIE_ADDONS[pendingItem.smoothieId] || []).find(a => a.id === id);
+    }).filter(Boolean);
+  }
+
+  function updateModalSubtotal() {
+    if (!pendingItem) return;
+    const addonSum = getCheckedAddons().reduce((s, a) => s + parseInt(a.price), 0);
+    const qty = getModalQty();
+    addonSubtotal.textContent = formatRupiah((pendingItem.basePrice + addonSum) * qty);
+  }
+
+  function openAddonModal(smoothieId, name, basePrice) {
+    pendingItem = { smoothieId, name, basePrice };
+    addonModalName.textContent = name;
+    addonCheckboxList.innerHTML = '';
+    (SMOOTHIE_ADDONS[smoothieId] || []).forEach(addon => {
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #eee;border-radius:8px;cursor:pointer;';
+      lbl.innerHTML = `<input type="checkbox" value="${addon.id}" style="width:18px;height:18px;cursor:pointer;">
+        <span style="flex:1;font-weight:600;">${addon.name}</span>
+        <span style="color:#007bff;font-weight:600;">+${formatRupiah(addon.price)}</span>`;
+      addonCheckboxList.appendChild(lbl);
+    });
+    addonQtyInput.value = 1;
+    updateModalSubtotal();
+    addonModal.style.display = 'block';
+    modalBackdrop.style.display = 'block';
+  }
+
+  function closeAddonModal() {
+    addonModal.style.display = 'none';
+    if (customerModal.style.display !== 'block') modalBackdrop.style.display = 'none';
+    pendingItem = null;
+  }
+
+  // Modal quantity controls
+  addonQtyInc.addEventListener('click', () => {
+    addonQtyInput.value = getModalQty() + 1;
+    updateModalSubtotal();
+  });
+  addonQtyDec.addEventListener('click', () => {
+    addonQtyInput.value = Math.max(1, getModalQty() - 1);
+    updateModalSubtotal();
+  });
+  addonQtyInput.addEventListener('input', () => {
+    if (addonQtyInput.value !== '' && parseInt(addonQtyInput.value) < 1) addonQtyInput.value = 1;
+    updateModalSubtotal();
+  });
+  // Recompute subtotal whenever an add-on checkbox changes
+  addonCheckboxList.addEventListener('change', updateModalSubtotal);
+
+  function addToCart(smoothieId, name, basePrice, addons, qty) {
+    qty = Math.max(1, parseInt(qty) || 1);
+
+    // Shooties Passport orders may contain exactly 1 cup — a new selection
+    // replaces whatever was in the cart.
+    if (window.__passportMode) {
+      cart = [{ uid: uid(), smoothieId, name, basePrice, addons, qty: 1 }];
+      renderCart();
+      return;
+    }
+
+    // Look for an existing entry with same smoothie + same addon set to merge qty
+    const addonKey = addons.map(a => a.id).sort().join(',');
+    const existing = cart.find(e =>
+      e.smoothieId === smoothieId &&
+      e.addons.map(a => a.id).sort().join(',') === addonKey
+    );
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      cart.push({ uid: uid(), smoothieId, name, basePrice, addons, qty });
+    }
+    renderCart();
+  }
+
+  confirmAddonBtn.addEventListener('click', () => {
+    if (!pendingItem) return;
+    const addons = getCheckedAddons();
+    const qty = getModalQty();
+    const { smoothieId, name, basePrice } = pendingItem;
+    closeAddonModal();
+    addToCart(smoothieId, name, basePrice, addons, qty);
+  });
+
+  skipAddonBtn.addEventListener('click', () => {
+    if (!pendingItem) return;
+    const qty = getModalQty();
+    const { smoothieId, name, basePrice } = pendingItem;
+    closeAddonModal();
+    addToCart(smoothieId, name, basePrice, [], qty);
+  });
+
+  /* ── Menu list: Add button clicks ── */
+  menuList.addEventListener('click', e => {
+    const btn = e.target.closest('.add-item-btn');
+    if (!btn) return;
+    const item = btn.closest('.menu-item');
+    const smoothieId = item.dataset.id;
+    const name       = item.dataset.name;
+    const basePrice  = parseInt(item.dataset.price) || 0;
+    const hasAddons  = item.dataset.hasAddons === 'true';
+
+    if (hasAddons && (SMOOTHIE_ADDONS[smoothieId] || []).length > 0) {
+      openAddonModal(smoothieId, name, basePrice);
+    } else {
+      addToCart(smoothieId, name, basePrice, [], 1);
+    }
+  });
+
+  /* ── Cart rendering ── */
+  function renderCart() {
+    cartList.innerHTML = '';
+
+    if (cart.length === 0) {
+      cartList.appendChild(cartEmpty);
+      cartCount.textContent = 0;
+      totalDisplay.textContent = 'Rp 0';
+      totalHidden.value = 0;
+      cartJson.value = '[]';
+      updateSubmitAvailability();
+      return;
+    }
+
+    if (cartEmpty.parentNode) cartEmpty.parentNode.removeChild(cartEmpty);
+
+    let total = 0;
+    let totalQty = 0;
+
+    cart.forEach(entry => {
+      const addonSum = entry.addons.reduce((s, a) => s + parseInt(a.price), 0);
+      const unitPrice = entry.basePrice + addonSum;
+      const subtotal = unitPrice * entry.qty;
+      total += subtotal;
+      totalQty += entry.qty;
+
+      const addonLines = entry.addons.map(a =>
+        `<div class="cart-entry-addon">+ ${a.name} (+${formatRupiah(a.price)})</div>`
+      ).join('');
+
+      const div = document.createElement('div');
+      div.className = 'cart-entry';
+      div.dataset.uid = entry.uid;
+      div.innerHTML = `
+        <div class="cart-entry-top">
+          <div>
+            <div class="cart-entry-name">${entry.name}</div>
+            ${addonLines}
+          </div>
+          <button type="button" class="btn-remove" data-action="remove" title="Remove">✕</button>
+        </div>
+        <div class="cart-entry-bottom">
+          <div class="cart-entry-price">${formatRupiah(unitPrice)} each → <strong>${formatRupiah(subtotal)}</strong></div>
+          <div class="cart-qty-ctrl">
+            <button type="button" data-action="dec">−</button>
+            <span>${entry.qty}</span>
+            <button type="button" data-action="inc">+</button>
+          </div>
+        </div>`;
+      cartList.appendChild(div);
+    });
+
+    cartCount.textContent = totalQty;
+    totalDisplay.textContent = formatRupiah(total);
+    totalHidden.value = total;
+
+    // Serialise cart for form submission
+    cartJson.value = JSON.stringify(cart.map(e => ({
+      smoothie_id: e.smoothieId,
+      qty: e.qty,
+      addon_ids: e.addons.map(a => a.id),
+    })));
+
+    updateSubmitAvailability();
+  }
+
+  /* ── Cart entry controls (delegated) ── */
+  cartList.addEventListener('click', e => {
+    const action = e.target.dataset.action;
+    if (!action) return;
+    const entryEl = e.target.closest('.cart-entry');
+    if (!entryEl) return;
+    const entryUid = parseInt(entryEl.dataset.uid);
+    const idx = cart.findIndex(e => e.uid === entryUid);
+    if (idx === -1) return;
+
+    if (action === 'inc') {
+      // Passport orders are capped at a single cup.
+      if (window.__passportMode) return;
+      cart[idx].qty += 1;
+    } else if (action === 'dec') {
+      cart[idx].qty -= 1;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+    } else if (action === 'remove') {
+      cart.splice(idx, 1);
+    }
+    renderCart();
+  });
+
+  /* ── Submit availability ── */
+  function updateSubmitAvailability() {
+    const total = parseInt(totalHidden.value || '0', 10);
+    const nameOk    = nameField    ? nameField.value.trim() !== '' : true;
+    const paymentOk = paymentField ? paymentField.value !== ''     : true;
+    const ready = nameOk && paymentOk && total > 0;
+    submitBtn.disabled = !ready;
+    submitBtn.style.opacity = ready ? '1' : '0.6';
+  }
+  if (nameField)    nameField.addEventListener('input',  updateSubmitAvailability);
+  if (paymentField) paymentField.addEventListener('change', updateSubmitAvailability);
+  updateSubmitAvailability();
+
+  /* ── Form submit: validate then let it go ── */
+  function triggerShake(el) {
+    if (!el) return;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    el.addEventListener('animationend', () => el.classList.remove('shake'), { once: true });
+  }
+
+  form.addEventListener('submit', ev => {
+    const total    = parseInt(totalHidden.value || '0', 10);
+    const nameVal  = nameField    ? nameField.value.trim() : '';
+    const payVal   = paymentField ? paymentField.value     : '';
+
+    if (!nameVal) {
+      ev.preventDefault(); triggerShake(submitBtn);
+      setTimeout(() => { nameField && nameField.focus(); }, 150);
+      return;
+    }
+    if (!payVal) {
+      ev.preventDefault(); triggerShake(submitBtn);
+      setTimeout(() => alert('Please select a payment method.'), 220);
+      return;
+    }
+    if (total <= 0) {
+      ev.preventDefault(); triggerShake(submitBtn);
+      setTimeout(() => alert('Please add at least one item to the cart.'), 220);
+      return;
+    }
+    // valid — allow submit
+  });
+
+  /* ── Escape key ── */
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (addonModal.style.display === 'block') closeAddonModal();
+    else closeCustomerModal();
+  });
+
+  /* ── Customer modal ── */
+  const customerModal    = document.getElementById('customerModal');
+  const openCustomerBtn  = document.getElementById('openCustomerBtn');
+  const customerRows     = Array.from(document.querySelectorAll('.customer-row'));
+  const customerSearch   = document.getElementById('customerSearch');
+  const selectedCustomerWrap  = document.getElementById('selectedCustomerWrap');
+  const selectedCustomerName  = document.getElementById('selectedCustomerName');
+  const selectedCustomerPhone = document.getElementById('selectedCustomerPhone');
+  const selectedCustomerIdHidden = document.getElementById('selected_customer_id');
+  const phoneDisplay     = document.getElementById('phone_display');
+  const saveMemberBtn    = document.getElementById('saveMemberBtn');
+  const newMemberName    = document.getElementById('newMemberName');
+  const newMemberPhone   = document.getElementById('newMemberPhone');
+  const modalCreateBtn   = document.getElementById('modalCreateBtn');
+  const cancelCustomerBtn= document.getElementById('cancelCustomerBtn');
+  const modalFeedback    = document.getElementById('modalFeedback');
+
+  function openCustomerModal() {
+    customerModal.style.display = 'block';
+    modalBackdrop.style.display = 'block';
+    customerSearch.value = '';
+    filterCustomerRows('');
+    modalFeedback.style.display = 'none';
+    customerSearch.focus();
+  }
+  function closeCustomerModal() {
+    customerModal.style.display = 'none';
+    modalBackdrop.style.display = 'none';
+    modalFeedback.style.display = 'none';
+  }
+
+  openCustomerBtn.addEventListener('click', openCustomerModal);
+  document.getElementById('closeModalBtn')?.addEventListener('click', closeCustomerModal);
+  modalBackdrop.addEventListener('click', () => {
+    if (addonModal.style.display === 'block') { /* don't close customer modal via backdrop while addon modal is open */ return; }
+    closeCustomerModal();
+  });
+
+  function filterCustomerRows(q) {
+    q = (q || '').trim().toLowerCase();
+    customerRows.forEach(r => {
+      const match = r.dataset.name.toLowerCase().includes(q) || r.dataset.phone.toLowerCase().includes(q);
+      r.style.display = match ? 'block' : 'none';
+    });
+  }
+  customerSearch.addEventListener('input', e => filterCustomerRows(e.target.value));
+
+  customerRows.forEach(r => {
+    r.addEventListener('click', () => {
+      useCustomer(r.dataset.id, r.dataset.name, r.dataset.phone);
+      closeCustomerModal();
+    });
+  });
+
+  async function checkPhoneServer(phone) {
+    if (!phone) return { exists: false };
+    const url = `{% url 'customers_check_phone' %}?phone=${encodeURIComponent(phone)}`;
+    try { return await (await fetch(url, { credentials: 'same-origin' })).json(); }
+    catch { return { exists: false }; }
+  }
+  async function createCustomerServer(name, phone) {
+    const fd = new FormData();
+    fd.append('name', name); fd.append('phone', phone);
+    try {
+      return await (await fetch(`{% url 'customers_create_ajax' %}`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'X-CSRFToken': csrftoken }, body: fd
+      })).json();
+    } catch { return { success: false, error: 'Network error' }; }
+  }
+
+  saveMemberBtn.addEventListener('click', async () => {
+    modalFeedback.style.display = 'none';
+    const name  = newMemberName.value.trim();
+    const phone = newMemberPhone.value.trim();
+    if (!name || !phone) {
+      modalFeedback.textContent = 'Please fill name and phone.';
+      modalFeedback.style.display = 'block'; return;
+    }
+    modalFeedback.textContent = 'Checking phone…'; modalFeedback.style.display = 'block';
+    const chk = await checkPhoneServer(phone);
+    if (chk?.exists) {
+      if (confirm(`Phone ${phone} is already used by "${chk.name}".\nUse existing member?`)) {
+        useCustomer(chk.id, chk.name, chk.phone); closeCustomerModal();
+      } else {
+        modalFeedback.textContent = 'Please change phone or use the existing member.';
+      }
+      return;
+    }
+    modalFeedback.textContent = 'Creating member…';
+    const created = await createCustomerServer(name, phone);
+    if (created?.success) { useCustomer(created.id, created.name, created.phone); closeCustomerModal(); }
+    else modalFeedback.textContent = created?.error || 'Failed to create member.';
+  });
+
+  modalCreateBtn.addEventListener('click', () => newMemberName.focus());
+
+  function useCustomer(id, name, phone) {
+    selectedCustomerWrap.style.display = 'block';
+    selectedCustomerName.textContent = name;
+    selectedCustomerPhone.textContent = phone;
+    selectedCustomerIdHidden.value = id || '';
+    phoneDisplay.value = phone || '';
+    nameField.value = name || '';
+    nameField.readOnly = true;
+    nameField.style.backgroundColor = '#f6f6f6';
+    document.getElementById('new_phone').value = phone || '';
+  }
+
+  cancelCustomerBtn.addEventListener('click', () => {
+    selectedCustomerWrap.style.display = 'none';
+    selectedCustomerName.textContent = '';
+    selectedCustomerPhone.textContent = '';
+    selectedCustomerIdHidden.value = '';
+    phoneDisplay.value = '';
+    nameField.value = '';
+    nameField.readOnly = false;
+    nameField.style.backgroundColor = '';
+    document.getElementById('new_phone').value = '';
+    if (window.PassportMode) window.PassportMode.exit();
+  });
+
+  /* Expose hooks for the Passport / QR scripts (defined in later IIFEs) */
+  window._updateOrderSubmitState = updateSubmitAvailability;
+  window._recalcCart = renderCart;
+  // Trim the cart down to a single cup (used when entering Passport mode).
+  window._enforcePassportSingleCup = function () {
+    if (cart.length === 0) return;
+    const first = cart[0];
+    first.qty = 1;
+    cart = [first];
+    renderCart();
+  };
+
+  /* initial render */
+  renderCart();
+
+})();
+</script>
+
+<!-- QR Scanner logic (html5-qrcode) -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  const startScanBtn  = document.getElementById('startScanBtn');
+  const stopScanBtn   = document.getElementById('stopScanBtn');
+  const scannerWrap   = document.getElementById('scannerWrap');
+  const qrConfirm     = document.getElementById('qrConfirm');
+  const qrConfirmName = document.getElementById('qrConfirmName');
+  const qrConfirmPhone= document.getElementById('qrConfirmPhone');
+  const qrConfirmYes  = document.getElementById('qrConfirmYes');
+  const qrConfirmNo   = document.getElementById('qrConfirmNo');
+  const checkPhoneUrl = "{% url 'customers_check_phone' %}";
+
+  let html5QrCode = null;
+  let pendingCustomer = null;  // { id, name, phone }
+
+  // ── Extract phone from scanned URL ──────────────────────────────────────
+  // Expected format: http(s)://domain/<phone>/
+  function extractPhone(rawText) {
+    try {
+      const url = new URL(rawText);
+      // pathname = "/<phone>/"  →  strip slashes
+      const parts = url.pathname.replace(/^\/|\/$/g, '').split('/');
+      const candidate = parts[parts.length - 1];
+      // must be digits-only and reasonable length
+      if (/^\d{6,15}$/.test(candidate)) return candidate;
+    } catch (_) {
+      // not a URL — try treating raw text as phone directly
+      const clean = rawText.replace(/\D/g, '');
+      if (/^\d{6,15}$/.test(clean)) return clean;
+    }
+    return null;
+  }
+
+  // ── Start camera ─────────────────────────────────────────────────────────
+  async function startScanner() {
+    scannerWrap.classList.add('open');
+    startScanBtn.style.display = 'none';
+    qrConfirm.classList.remove('open');
+
+    html5QrCode = new Html5Qrcode('qr-reader');
+    try {
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        onScanSuccess,
+        () => {}   // suppress verbose errors
+      );
+    } catch (err) {
+      scannerWrap.classList.remove('open');
+      startScanBtn.style.display = '';
+      alert('Could not access camera. Please allow camera permission and try again.');
+      console.error(err);
+    }
+  }
+
+  // ── Stop camera ──────────────────────────────────────────────────────────
+  async function stopScanner() {
+    if (html5QrCode) {
+      try { await html5QrCode.stop(); } catch (_) {}
+      html5QrCode.clear();
+      html5QrCode = null;
+    }
+    scannerWrap.classList.remove('open');
+    startScanBtn.style.display = '';
+  }
+
+  // ── On successful scan ───────────────────────────────────────────────────
+  async function onScanSuccess(decodedText) {
+    await stopScanner();
+
+    const phone = extractPhone(decodedText);
+    if (!phone) {
+      alert('QR code not recognized. Make sure you scan a Shooties member QR.');
+      return;
+    }
+
+    // Look up customer via AJAX
+    try {
+      const res = await fetch(`${checkPhoneUrl}?phone=${encodeURIComponent(phone)}`, {
+        credentials: 'same-origin'
+      });
+      const data = await res.json();
+      if (data.exists) {
+        pendingCustomer = { id: data.id, name: data.name, phone: data.phone };
+        showConfirm(data.name, data.phone);
+      } else {
+        alert(`No member found for phone ${phone}. Ask them to register at /register/`);
+      }
+    } catch (err) {
+      alert('Network error while looking up member. Please try again.');
+      console.error(err);
+    }
+  }
+
+  // ── Show confirmation step ───────────────────────────────────────────────
+  function showConfirm(name, phone) {
+    qrConfirmName.textContent  = name;
+    qrConfirmPhone.textContent = phone;
+    qrConfirm.classList.add('open');
+  }
+
+  // ── Confirm: use this member ─────────────────────────────────────────────
+  qrConfirmYes.addEventListener('click', () => {
+    if (!pendingCustomer) return;
+    // call the existing useCustomer function defined in the main script
+    useCustomer(pendingCustomer.id, pendingCustomer.name, pendingCustomer.phone);
+    qrConfirm.classList.remove('open');
+    // close the whole customer modal
+    document.getElementById('customerModal').style.display = 'none';
+    document.getElementById('modalBackdrop').style.display = 'none';
+    pendingCustomer = null;
+  });
+
+  // ── Confirm: scan again ──────────────────────────────────────────────────
+  qrConfirmNo.addEventListener('click', () => {
+    qrConfirm.classList.remove('open');
+    pendingCustomer = null;
+    startScanner();
+  });
+
+  // ── Button listeners ─────────────────────────────────────────────────────
+  startScanBtn.addEventListener('click', startScanner);
+  stopScanBtn.addEventListener('click', stopScanner);
+
+  // Stop camera if modal closes
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+  [modalBackdrop, closeModalBtn].forEach(el => {
+    el?.addEventListener('click', () => {
+      stopScanner();
+      qrConfirm.classList.remove('open');
+    });
+  });
+  document.addEventListener('keydown', async (e) => {
+    if (e.key === 'Escape') { await stopScanner(); qrConfirm.classList.remove('open'); }
+  });
+
+  // Expose useCustomer to this scope (it's defined inside the IIFE above,
+  // so we grab it via the window bridge set there)
+  function useCustomer(id, name, phone) {
+    // replicate the same logic as the main useCustomer function
+    const selectedCustomerWrap   = document.getElementById('selectedCustomerWrap');
+    const selectedCustomerName   = document.getElementById('selectedCustomerName');
+    const selectedCustomerPhone  = document.getElementById('selectedCustomerPhone');
+    const selectedCustomerIdHidden = document.getElementById('selected_customer_id');
+    const phoneDisplay           = document.getElementById('phone_display');
+    const cancelCustomerBtn      = document.getElementById('cancelCustomerBtn');
+
+    selectedCustomerWrap.style.display = 'block';
+    selectedCustomerName.textContent   = name;
+    selectedCustomerPhone.textContent  = phone;
+    selectedCustomerIdHidden.value     = id || '';
+    phoneDisplay.value                 = phone || '';
+    document.getElementById('id_name').value           = name || '';
+    document.getElementById('id_name').readOnly        = true;
+    document.getElementById('id_name').style.backgroundColor = '#f6f6f6';
+    document.getElementById('new_phone').value         = phone || '';
+    cancelCustomerBtn.style.display = 'inline-block';
+
+    if (window._updateOrderSubmitState) window._updateOrderSubmitState();
+  }
+})();
+</script>
+
+<!-- Shooties Passport scanner logic -->
+<script>
+(function () {
+  const openBtn      = document.getElementById('openPassportBtn');
+  const modal        = document.getElementById('passportModal');
+  const backdrop     = document.getElementById('modalBackdrop');
+  const closeBtn     = document.getElementById('passportCloseBtn');
+  const stopBtn      = document.getElementById('passportStopBtn');
+  const scannerWrap  = document.getElementById('passportScannerWrap');
+  const confirmBox   = document.getElementById('passportConfirm');
+  const confirmName  = document.getElementById('passportConfirmName');
+  const confirmPhone = document.getElementById('passportConfirmPhone');
+  const confirmYes   = document.getElementById('passportConfirmYes');
+  const confirmNo    = document.getElementById('passportConfirmNo');
+  const feedback     = document.getElementById('passportFeedback');
+  const lookupUrl    = "{% url 'passport_lookup' %}";
+
+  let html5QrCode = null;
+  let pending = null;  // { claim_uuid, customer_id, name, phone }
+
+  function showFeedback(msg) {
+    feedback.textContent = msg;
+    feedback.style.display = msg ? 'block' : 'none';
+  }
+
+  function extractUuid(text) {
+    const m = String(text).trim().match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    return m ? m[0] : null;
+  }
+
+  async function startScanner() {
+    scannerWrap.classList.add('open');
+    confirmBox.classList.remove('open');
+    showFeedback('');
+    html5QrCode = new Html5Qrcode('passport-qr-reader');
+    try {
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        onScanSuccess,
+        () => {}
+      );
+    } catch (err) {
+      showFeedback('Could not access camera. Please allow camera permission.');
+      console.error(err);
+    }
+  }
+
+  async function stopScanner() {
+    if (html5QrCode) {
+      try { await html5QrCode.stop(); } catch (_) {}
+      try { html5QrCode.clear(); } catch (_) {}
+      html5QrCode = null;
+    }
+  }
+
+  async function onScanSuccess(decodedText) {
+    await stopScanner();
+    scannerWrap.classList.remove('open');
+
+    const uuid = extractUuid(decodedText);
+    if (!uuid) {
+      showFeedback('QR not recognized. Scan a valid passport claim code.');
+      scannerWrap.classList.add('open');
+      startScanner();
+      return;
+    }
+
+    try {
+      const res = await fetch(`${lookupUrl}?uuid=${encodeURIComponent(uuid)}`, { credentials: 'same-origin' });
+      const data = await res.json();
+      if (data.valid) {
+        pending = data;
+        confirmName.textContent = data.name;
+        confirmPhone.textContent = data.phone + ' · Free cup';
+        confirmBox.classList.add('open');
+      } else {
+        showFeedback(data.error || 'Invalid passport.');
+        scannerWrap.classList.add('open');
+        startScanner();
+      }
+    } catch (err) {
+      showFeedback('Network error while looking up passport.');
+      console.error(err);
+    }
+  }
+
+  function applyMember(d) {
+    // mirror useCustomer from main script
+    document.getElementById('selectedCustomerWrap').style.display = 'block';
+    document.getElementById('selectedCustomerName').textContent = d.name;
+    document.getElementById('selectedCustomerPhone').textContent = d.phone;
+    document.getElementById('selected_customer_id').value = d.customer_id || '';
+    document.getElementById('phone_display').value = d.phone || '';
+    const nameField = document.getElementById('id_name');
+    nameField.value = d.name || '';
+    nameField.readOnly = true;
+    nameField.style.backgroundColor = '#f6f6f6';
+    document.getElementById('new_phone').value = d.phone || '';
+    document.getElementById('passport_claim_uuid').value = d.claim_uuid || '';
+    document.getElementById('cancelCustomerBtn').style.display = 'inline-block';
+    if (window.PassportMode) window.PassportMode.enter();
+    if (window._updateOrderSubmitState) window._updateOrderSubmitState();
+  }
+
+  function openModal() {
+    modal.style.display = 'block';
+    backdrop.style.display = 'block';
+    showFeedback('');
+    confirmBox.classList.remove('open');
+    startScanner();
+  }
+  async function closeModal() {
+    await stopScanner();
+    modal.style.display = 'none';
+    backdrop.style.display = 'none';
+    confirmBox.classList.remove('open');
+  }
+
+  openBtn.addEventListener('click', openModal);
+  closeBtn.addEventListener('click', closeModal);
+  stopBtn.addEventListener('click', async () => { await stopScanner(); scannerWrap.classList.remove('open'); });
+  backdrop.addEventListener('click', closeModal);
+
+  confirmYes.addEventListener('click', () => {
+    if (pending) applyMember(pending);
+    pending = null;
+    closeModal();
+  });
+  confirmNo.addEventListener('click', () => {
+    pending = null;
+    confirmBox.classList.remove('open');
+    scannerWrap.classList.add('open');
+    startScanner();
+  });
+})();
+</script>
+
+<!-- Payment lock + 1-cup limit for Shooties Passport mode -->
+<script>
+(function () {
+  const paySel = document.getElementById('id_payment_method');
+
+  function passportOption() {
+    if (!paySel) return null;
+    for (const o of paySel.options) {
+      if (o.text.trim().toLowerCase() === 'shooties passport') return o;
+    }
+    return null;
+  }
+  const passportOpt = passportOption();
+
+  // By default the Shooties Passport option is shown but not selectable.
+  if (passportOpt) passportOpt.disabled = true;
+
+  window.__passportMode = false;
+
+  function setRegularOptionsDisabled(disabled) {
+    if (!paySel) return;
+    for (const o of paySel.options) {
+      if (o === passportOpt || o.value === '') continue;
+      o.disabled = disabled;   // lock Cash / QRIS while in passport mode
+    }
+  }
+
+  // The cart (managed by the main IIFE) enforces the single-cup rule for us:
+  // while __passportMode is true, addToCart replaces the cart with one cup, and
+  // window._enforcePassportSingleCup trims any existing cart to a single cup.
+
+  window.PassportMode = {
+    enter() {
+      if (!paySel) return;
+      window.__passportMode = true;
+      if (passportOpt) { passportOpt.disabled = false; paySel.value = passportOpt.value; }
+      setRegularOptionsDisabled(true);
+      paySel.dispatchEvent(new Event('change'));
+      // Reduce any existing cart to a single cup.
+      if (window._enforcePassportSingleCup) window._enforcePassportSingleCup();
+    },
+    exit() {
+      window.__passportMode = false;
+      setRegularOptionsDisabled(false);
+      if (passportOpt) passportOpt.disabled = true;
+      const uuidField = document.getElementById('passport_claim_uuid');
+      if (uuidField) uuidField.value = '';
+      if (paySel) { paySel.value = ''; paySel.dispatchEvent(new Event('change')); }
+    }
+  };
+})();
+</script>
+{% endblock %}

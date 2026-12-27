@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta
 from pytz import timezone as ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.contrib.admin.models import LogEntry
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -9,7 +10,8 @@ from core.models import Store
 from .models import Attendance, Employee, LeaveRequest, Payroll
 
 
-@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
+                   STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage")
 class WorkforceTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -58,6 +60,20 @@ class WorkforceTests(TestCase):
         self.client.post(url, {"decision":"rejected"})
         entry.refresh_from_db()
         self.assertEqual((entry.status, entry.reviewed_by), ("approved", self.manager))
+        page = self.client.get(reverse("leave_dashboard"))
+        self.assertContains(page, "Tidak ada pengajuan yang menunggu")
+        self.assertContains(page, "Dummy note")
+        self.assertEqual([list(page.context["waiting"]), list(page.context["history"])], [[], [entry]])
+        self.assertContains(page, self.manager.username)
+        self.client.force_login(self.other_manager)
+        self.assertEqual(self.client.post(url, {"decision":"pending"}).status_code, 404)
+        self.client.force_login(self.manager)
+        self.client.post(url, {"decision":"pending"})
+        entry.refresh_from_db()
+        self.assertEqual((entry.status, entry.reviewed_by, entry.reviewed_at), ("pending", None, None))
+        self.assertTrue(LogEntry.objects.filter(object_id=entry.pk, change_message__contains="Disetujui").exists())
+        self.client.force_login(self.other_manager)
+        self.assertNotContains(self.client.get(reverse("leave_dashboard")), "Dummy note")
 
     def test_payroll_groups_shifts_and_marks_only_selected_batches_once(self):
         t = ZoneInfo("Asia/Jakarta").localize(datetime(2026,12,7,5,0))
@@ -66,13 +82,17 @@ class WorkforceTests(TestCase):
             Attendance.objects.create(employee=self.emp,store=store,check_in=start,check_out=start+timedelta(hours=9))
         self.client.force_login(self.manager)
         prepare = reverse("prepare_payroll", args=[self.emp.pk])
-        self.assertContains(self.client.get(reverse("payroll_list")+"?month=2026-12"), "3 shift belum direkap")
-        self.assertEqual(self.client.post(prepare, {"month":"2026-12"}).status_code, 302)
-        self.client.post(prepare, {"month":"2026-12"})
+        self.assertContains(self.client.get(reverse("payroll_list")+"?month=2026-12"), 'data-label="Days to review" class="num">2')
+        page = self.client.get(prepare+"?month=2026-12")
+        picked = [d["date"].isoformat() for d in page.context["days"] if d["default"]]
+        self.assertEqual(picked, ["2026-12-07", "2026-12-08"])
+        data = {"month":"2026-12", "stamp":page.context["stamp"], "paid":picked}
+        self.assertEqual(self.client.post(prepare, data).status_code, 302)
+        self.client.post(prepare, data)
         batch = Payroll.objects.get()
-        self.assertEqual((batch.total_paid,batch.total_bonus,batch.attendances.count()), (300000,0,3))
+        self.assertEqual((batch.total_paid,batch.total_bonus,batch.attendances.count()), (200000,0,3))
         page = self.client.get(reverse("payroll_list")+"?month=2026-12")
-        self.assertContains(page, "Dummy employee", count=1)
+        self.assertEqual(len(page.context["rows"]), 1)
         self.assertEqual(page.context["rows"][0]["day_count"], 2)
         url = reverse("mark_employee_paid", args=[self.emp.pk])
         self.assertEqual(self.client.get(url).status_code, 405)

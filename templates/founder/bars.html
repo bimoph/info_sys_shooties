@@ -1,0 +1,4 @@
+{% load l10n %}{# Bar chart: chart dari analytics.sales_report.bars. Tooltip muncul saat bar disentuh atau dilewati kursor. #}
+{% if chart.peak %}<div class="chart" role="img" aria-label="{{ name }}"><div class="scale"><span>{{ chart.top }}</span><span>{{ chart.middle }}</span><span>0</span></div>
+<div class="plot{% if chart.crowded %} crowded{% endif %}">{% for bar in chart.rows %}<div data-tip="{{ bar.tip }}"><i style="height:{{ bar.height|unlocalize }}%"></i><span>{{ bar.label }}</span></div>{% endfor %}</div></div>
+{% else %}<p class="empty">Belum ada penjualan.</p>{% endif %}

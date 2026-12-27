@@ -1,8 +1,9 @@
 from django.db import models
 from core.models import Store
+from core.softdelete import SoftDeleteModel
 
-class Ingredient(models.Model):
-    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name='ingredients', blank=True, null=True)
+class Ingredient(SoftDeleteModel):
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name='ingredients', blank=True, null=True)
 
     name = models.CharField(max_length=100)
     unit = models.CharField(max_length=50, default='ml')  # could be ml, gram, pcs, etc.
@@ -22,7 +23,9 @@ class StockEntry(models.Model):
 
     # store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name='stock_entries', blank=True, null=True)
 
-    ingredient = models.ForeignKey(Ingredient, on_delete=models.CASCADE)
+    ingredient = models.ForeignKey(Ingredient, on_delete=models.PROTECT)
+    # Links sale movements to their order, so a cancellation returns exactly what was taken.
+    order = models.ForeignKey('sales.Order', null=True, blank=True, editable=False, on_delete=models.SET_NULL, related_name='stock_entries')
     quantity = models.FloatField()
     timestamp = models.DateTimeField(auto_now_add=True)
     reason = models.CharField(max_length=100, choices=[
@@ -35,7 +38,7 @@ class StockEntry(models.Model):
     def __str__(self):
         return f"{self.ingredient.name}: {self.quantity} ({self.reason})"
 
-class SmoothieMenu(models.Model):
+class SmoothieMenu(SoftDeleteModel):
     stores = models.ManyToManyField(Store, related_name='smoothie_menus')
     picture = models.ImageField(upload_to='smoothies/', blank=True, default='',
                                 help_text='Opsional. Gunakan foto persegi. Kosongkan untuk memakai gambar bawaan.')
@@ -49,7 +52,7 @@ class SmoothieMenu(models.Model):
     def get_active_addons(self):
         return self.addons.filter(is_active=True)
 
-class AddOn(models.Model):
+class AddOn(SoftDeleteModel):
     # An add-on (e.g. "Protein", "Extra shot") can be offered on many menus.
     menus = models.ManyToManyField(SmoothieMenu, related_name='addons', blank=True)
     name = models.CharField(max_length=100)

@@ -1,12 +1,23 @@
-{% extends "founder/base.html" %}
+{% extends "base.html" %}
+{% load staff %}
+{% block title %}{{ s.title }} · Shooties{% endblock %}
+{% block extra_css %}<style>.split{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:24px;align-items:start}@media(max-width:860px){.split{grid-template-columns:1fr;gap:24px}}
+.field input[type=checkbox],.field input[type=file]{width:auto;min-height:0}.field input[type=checkbox]{width:22px;height:22px;margin-right:8px;vertical-align:middle;accent-color:#c24a00}.field div label{display:flex;align-items:center;min-height:44px;margin:0;font-weight:400}.side h2{margin:0 0 8px}.side p{margin:4px 0}</style>{% endblock %}
 {% block content %}
-<section>
-  <p><a href="{% url 'founder_manage' %}">Kembali ke Kelola Shooties</a></p>
-  <h1>{% if editing %}Edit{% else %}Tambah{% endif %} {{ label }}</h1>
-  <p>Foto: JPG, PNG, atau WebP, maksimal 5 MB.</p>
-  <form method="post" enctype="multipart/form-data" class="stack">
-    {% csrf_token %}{{ form.as_p }}
-    <button type="submit" class="button accent">Simpan</button>
-  </form>
-</section>
+<p><a href="{% url 'manage_list' key %}">← {{ s.title }}</a></p>
+<h1>{% if obj %}Edit {{ s.one }}{% else %}Add {{ s.one }}{% endif %}</h1>{% include 'messages.html' %}
+{% if deleted %}<p class="msg">Data ini sedang {% if key == 'accounts' %}nonaktif{% elif key == 'branches' %}ditutup{% else %}dihapus{% endif %}. Pulihkan supaya bisa dipakai lagi.</p>{% endif %}
+<div class="split"><div class="panel">
+{% if blocked %}<p class="msg">Akun superuser hanya bisa diubah superuser.</p>{% else %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.non_field_errors }}
+{% for f in form %}<div class="field"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<small>{{ f.help_text|safe }}</small>{% endif %}{{ f.errors }}</div>{% endfor %}
+<button class="btn main">Save</button></form>{% endif %}</div>
+{% if obj %}<div class="side">
+{% if is_account and not blocked and not deleted %}<section class="panel"><h2>Password</h2><p>Pemilik akun membuka tautan ini lalu membuat password-nya sendiri. Tautan lama langsung mati.</p>
+<form method="post" action="{% url 'create_reset_link' obj.pk %}">{% csrf_token %}<button class="btn">Create reset link</button></form>
+{% for link in links %}<p class="muted">{{ link.created_at|edate:"j M Y H.i" }} oleh {{ link.created_by.username }} · {% if link.used_at %}dipakai{% elif link.revoked_at %}diganti{% elif link.expires_at < now %}kedaluwarsa{% else %}masih berlaku{% endif %}</p>{% endfor %}</section>{% endif %}
+{% if not blocked %}<section class="panel">{% if deleted %}<form method="post" action="{% url 'manage_state' key obj.pk %}">{% csrf_token %}<button class="btn" name="action" value="restore">Restore</button></form>
+{% elif reason %}<p class="muted">{{ reason }}</p>{% else %}<form method="post" action="{% url 'manage_state' key obj.pk %}" onsubmit="return confirm('{% if key == 'holidays' %}Hapus hari ini dari daftar?{% else %}Yakin? Riwayatnya tetap ada dan bisa dipulihkan.{% endif %}')">{% csrf_token %}<button class="btn plain" name="action" value="delete">{{ s.verb }} {{ s.one }}</button></form>{% endif %}</section>{% endif %}
+{% if history %}<section class="panel"><h2>History</h2>{% for h in history %}<p class="muted">{{ h.action_time|edate:"j M Y H.i" }} · {{ h.user.username }}<br>{{ h.change_message }}</p>{% endfor %}</section>{% endif %}
+</div>{% endif %}</div>
 {% endblock %}

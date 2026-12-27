@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Reset link · Shooties{% endblock %}
+{% block content %}<div class="narrow" style="margin:0"><p><a href="{% url 'manage_edit' 'accounts' account.pk %}">← Account</a></p><h1>Reset link siap</h1>
+<p>Untuk <strong>{{ customer.name|default:account.username }}</strong>. Berlaku 24 jam dan sekali pakai. Tautan ini hanya tampil sekali.</p>
+{% if customer %}<p class="msg">Kirim hanya ke nomor terdaftar: <strong>{{ customer.phone }}</strong></p>{% endif %}
+<div class="field"><label for="link">Reset link</label><input id="link" readonly value="{{ url }}" onfocus="this.select()"></div>
+<div class="close-row"><button class="btn main" type="button" id="copy">Copy link</button><a class="btn" target="_blank" rel="noopener noreferrer" href="{{ whatsapp }}">WhatsApp</a></div></div>{% endblock %}
+{% block extra_js %}<script>document.getElementById('copy').onclick=async e=>{const i=document.getElementById('link');i.select();try{await navigator.clipboard.writeText(i.value)}catch{document.execCommand('copy')}e.target.textContent='Copied'}</script>{% endblock %}

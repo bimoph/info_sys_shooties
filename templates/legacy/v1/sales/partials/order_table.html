@@ -1,0 +1,88 @@
+{% load currency_filters %}
+<thead>
+    <tr>
+        <th>
+            {% if table_type == "pending" %}Created
+            {% elif table_type == "ready" %}Ready At
+            {% elif table_type == "served" %}Served At
+            {% endif %}
+        </th>
+        <th>Name</th>
+        <th>Total</th>
+        <th>Items</th>
+        <th>Actions</th>
+    </tr>
+</thead>
+<tbody>
+    {% for order in orders %}
+    <tr data-order-id="{{ order.id }}">
+        <td class="td-time">
+            {% if table_type == "pending" %}{{ order.created_at|date:"H:i" }}
+            {% elif table_type == "ready" %}{{ order.ready_at|date:"H:i" }}
+            {% elif table_type == "served" %}{{ order.served_at|date:"H:i" }}
+            {% endif %}
+        </td>
+        <td class="td-name">{{ order.name }}{% if order.member_checkout %}<br><small>Tim Shooties · Lunas{% if order.member_checkout.is_simulated %} · Simulasi{% endif %}</small>{% endif %}{% if order.member_checkout.pickup_at %}<br><strong>Ambil {{ order.member_checkout.pickup_at|date:"d M, H.i" }} WIB</strong>{% endif %}</td>
+        <td class="td-total">{{ order.total_price|rupiah }}{% if order.member_checkout.passport_id %}<br>Shooties Passport · Rp0{% elif order.member_checkout.tip %}<br>+ tip {{ order.member_checkout.tip|rupiah }}<br>Dibayar {{ order.member_checkout.total_price|rupiah }}{% endif %}</td>
+        <td>
+            <ul class="menu-list">
+                {% for item in order.orderitem_set.all %}
+                <li>
+                    {{ item.smoothie.name }} × {{ item.quantity }}
+                    {% if user.role == 'admin' %}<small>{% if item.unit_cost != None %}HPP {{ item.unit_cost|rupiah }}/cup{% else %}HPP belum lengkap{% endif %}</small>{% endif %}
+                    {% if item.addons.all %}
+                    <ul class="addon-list" style="margin:2px 0 0 14px; padding:0; list-style:none;">
+                        {% for oa in item.addons.all %}
+                        <li style="font-size:12px; color:#007bff;">+ {{ oa.addon.name }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </td>
+        <td>
+            <div class="action-cell">
+                {% if table_type == "pending" %}
+                    <button class="btn-action btn-mark-ready btn-ready" data-id="{{ order.id }}">✅ Ready</button>
+                    <button class="btn-action btn-mark-served btn-served" data-id="{{ order.id }}">🍽️ Served</button>
+                {% elif table_type == "ready" %}
+                    <button class="btn-action btn-mark-served btn-served" data-id="{{ order.id }}">🍽️ Served</button>
+                {% endif %}
+
+                <div class="dropdown">
+                    <button class="btn-more">⋯</button>
+                    <div class="dropdown-menu">
+                        {% if not order.member_checkout %}<button class="btn-danger btn-delete" data-id="{{ order.id }}">🗑️ Delete</button>{% endif %}
+                        {% if table_type == "ready" %}
+                        <button class="btn-move-to-pending" data-id="{{ order.id }}">↩️ Back to Pending</button>
+                        {% elif table_type == "served" %}
+                        <button class="btn-move-to-ready" data-id="{{ order.id }}">↩️ Back to Ready</button>
+                        <button class="btn-move-to-pending" data-id="{{ order.id }}">↩️ Back to Pending</button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </td>
+    </tr>
+    {% empty %}
+    <tr>
+        <td colspan="5">
+            <div class="empty-state">
+                <span class="empty-icon">
+                    {% if table_type == "pending" %}⏳
+                    {% elif table_type == "ready" %}✅
+                    {% elif table_type == "served" %}🍽️
+                    {% endif %}
+                </span>
+                <p>
+                    {% if table_type == "pending" %}No Pending Orders
+                    {% elif table_type == "ready" %}No Ready Orders
+                    {% elif table_type == "served" %}No Served Orders
+                    {% endif %}
+                </p>
+            </div>
+        </td>
+    </tr>
+    {% endfor %}
+</tbody>

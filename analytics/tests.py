@@ -73,7 +73,7 @@ class FounderTests(TestCase):
         def send(**changes):
             return self.client.post('/finance/nota/',dict(data,**changes,
                 receipt=SimpleUploadedFile('r.png',image.getvalue()),proof=SimpleUploadedFile('p.png',image.getvalue())))
-        self.assertContains(self.client.get('/finance/nota/'),'Baca & isi otomatis')
+        self.assertContains(self.client.get('/finance/nota/'),'Read & fill in')
         with patch('analytics.bills.scan',return_value=[[[0,10,10,'7 Bery',1],[90,10,10,'210',1],
                 [0,30,10,'Ongkir',1],[90,30,10,'20',1],[90,50,10,'230',1]],[[0,0,10,'IDR230,000.00',1]]]):
             self.assertEqual(send(action='scan').json()['total'],230)
@@ -120,14 +120,14 @@ class FounderTests(TestCase):
         summary=report(self.month,self.store)
         self.assertEqual(len(summary['records']),1)
         self.assertEqual((summary['selected']['outflow'],summary['selected']['cost']),(230000,20000))
-        self.assertContains(self.client.get('/finance/'),'2 baris')
+        self.assertContains(self.client.get('/finance/'),'2 rows')
         self.assertContains(self.client.get('/hpp/'),'Rp 30 / gram')
         self.assertContains(self.client.get('/hpp/'),'Rp 30.000 / kg')
         url=reverse('bill_attachment',args=[Bill.objects.get().pk,'proof'])
         self.assertEqual(self.client.get(url).content,image.getvalue())
         old = Entry.objects.first()
         edit = '/finance/nota/?edit='+str(old.pk)
-        self.assertContains(self.client.get(edit),'Koreksi nota')
+        self.assertContains(self.client.get(edit),'Edit receipt')
         self.assertEqual(self.client.post(edit,dict(data,receipt_index=0,token=uuid.uuid4())).status_code,200)
         new = Entry.objects.filter(replaces=old).first()
         self.assertEqual(report(self.month,self.store)['selected']['outflow'],230000)
@@ -154,7 +154,7 @@ class FounderTests(TestCase):
         url = reverse('finance_receipt',args=[entry.pk])
         self.assertEqual(self.client.get(url).content,image.getvalue())
         for path in ('/pos/','/analytics/','/finance/'):
-            self.assertContains(self.client.get(path),'Navigasi Founder')
+            self.assertContains(self.client.get(path),'Main menu')
         for role in ('manager','cashier','member'):
             self.client.force_login(User.objects.create_user(username=role,role=role,store=self.store))
             self.assertEqual(self.client.get(url).status_code,302)
@@ -243,7 +243,7 @@ class FounderTests(TestCase):
         self.admin.store = self.store
         self.admin.save()
         def pos():
-            self.client.post(reverse('create_order'),dict(name='Demo',
+            self.client.post(reverse('create_order')+f'?branch={self.store.pk}',dict(name='Demo',
                 payment_method=PaymentMethod.objects.get(name='QRIS').pk,
                 cart_json=json.dumps([dict(smoothie_id=menu.pk,qty=2)])))
             return Order.objects.latest('pk')

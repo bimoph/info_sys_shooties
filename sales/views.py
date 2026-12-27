@@ -1,13 +1,13 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from core.branches import branch_filter, in_branch, picked_branch
 from core.decorators import management_required, outlet_scope, staff_required
 from django.utils import timezone
 from django.views.decorators.http import require_POST
-from django.http import JsonResponse
 from django.http import HttpResponse
 from customers.models import Customer  # import at the top
 from django.db import transaction
 import pytz
-from datetime import datetime, time
+from datetime import timedelta
 from django.db.models import Q, Sum
 
 from django.utils.dateparse import parse_date
@@ -15,13 +15,19 @@ from django.utils.dateparse import parse_date
 
 
 import json
-from inventory.models import SmoothieMenu, SmoothieIngredient, StockEntry, AddOn
+from uuid import UUID
+
+from core.audit import log
+from customers.models import Passport
+from django.utils.text import slugify
+from inventory.catalog import SIGNATURES
+from inventory.models import SmoothieMenu
 from .forms import OrderForm
 from .models import Order, OrderItem, OrderItemAddOn
-from .services import deduct_recipe_stock
+from .services import CannotCancel, cancel_order, deduct_recipe_stock, record_stamps
 from analytics.costing import record_costs
 
-from customers.utils import find_customer_by_phone, normalize_phone  # import helper
+from customers.utils import find_customer_by_phone
 
 @staff_required
 def view_order(request):
@@ -34,14 +40,17 @@ def view_order(request):
     # Paid member orders remain on the board until served, including after midnight.
     board_date = Q(created_at__date=today) | Q(member_checkout__isnull=False, is_served=False)
     board_orders = Order.objects.filter(board_date).select_related('payment_method')
-    board_orders = outlet_scope(board_orders, request.user)
+    board_orders = in_branch(outlet_scope(board_orders, request.user), request)
 
     _board_prefetch = ('member_checkout', 'orderitem_set__smoothie', 'orderitem_set__addons__addon')
 
-    pending_orders = board_orders.filter(
+    pending_orders = list(board_orders.filter(
         is_ready=False,
         is_served=False,
-    ).order_by('created_at').prefetch_related(*_board_prefetch)
+    ).select_related('store', 'member_checkout').prefetch_related(*_board_prefetch))
+    # Member orders are due 10 minutes before pickup, so the next drink to make is always on top.
+    pending_orders.sort(key=lambda o: o.member_checkout.pickup_at - timedelta(minutes=10)
+                        if hasattr(o, 'member_checkout') and o.member_checkout.pickup_at else o.created_at)
 
     ready_orders = board_orders.filter(
         is_ready=True,
@@ -50,7 +59,7 @@ def view_order(request):
 
     served_orders = board_orders.filter(
         is_served=True,
-    ).order_by('served_at').prefetch_related(*_board_prefetch)
+    ).order_by('-served_at').prefetch_related(*_board_prefetch)
     # --- New: Aggregate pending quantities per menu ---
     pending_items_summary = (
         OrderItem.objects
@@ -60,12 +69,22 @@ def view_order(request):
         .order_by('-pending_qty')
     )
 
-    return render(request, 'sales/orders.html', {
+    store = picked_branch(request)
+    closed_for = int((timezone.now() - store.online_closed_at).total_seconds()) if store and store.online_closed else None
+    # One card per menu of this outlet, in a fixed order. Founder sees every outlet, so only menus that are waiting.
+    waiting = {row['smoothie__name']: row['pending_qty'] for row in pending_items_summary}
+    menus = SmoothieMenu.objects.filter(stores=store) if store else SmoothieMenu.objects.none()
+    names = list(dict.fromkeys([*menus.order_by('pk').values_list('name', flat=True), *sorted(waiting)]))
+    template = 'sales/partials/board.html' if request.GET.get('board') else 'sales/orders.html'
+    return render(request, template, {
+        'store': store, 'closed_for': closed_for, 'can_manage': request.user.role != 'cashier',
         'pending_orders': pending_orders,
         'ready_orders': ready_orders,
         'served_orders': served_orders,
         'role': request.user.role,
         'pending_items_summary' : pending_items_summary,
+        'to_make': [(name, waiting.get(name, 0)) for name in names],
+        **branch_filter(request),
     })
 
 
@@ -107,6 +126,7 @@ def move_to_ready(request, order_id):
     order.is_ready = True
     order.is_served = False
     order.ready_at = timezone.now().astimezone(jakarta_tz)
+    order.first_ready_at = order.first_ready_at or order.ready_at
     order.served_at = None
     order.save()
     return HttpResponse(status=204)
@@ -117,7 +137,7 @@ def order_list(request):
     start_date_str = request.GET.get('start_date')
     end_date_str = request.GET.get('end_date')
 
-    orders = Order.objects.filter(store=request.user.store)
+    orders = in_branch(Order.all_objects.select_related('store'), request)
 
     if start_date_str:
         start_date = parse_date(start_date_str)
@@ -131,193 +151,132 @@ def order_list(request):
 
     # Calculate total price by payment method in filtered orders
     payment_totals = (
-        orders.values('payment_method')
+        orders.filter(cancelled_at=None).values('payment_method__name')
         .annotate(total_amount=Sum('total_price'))
-        .order_by('payment_method')
+        .order_by('payment_method__name')
     )
 
     context = {
-        'orders': orders.order_by('-created_at'),
+        'orders': orders.select_related('payment_method', 'cancelled_by').order_by('-created_at'),
         'payment_totals': payment_totals,
         'start_date': start_date_str or '',
         'end_date': end_date_str or '',
         'role': request.user.role,
+        **branch_filter(request),
     }
     return render(request, 'sales/order_list.html', context)
 
 @require_POST
 @staff_required
-def delete_order(request, order_id):
+def cancel(request, order_id):
     order = order_for_status_update(request, order_id)
-    if hasattr(order, 'member_checkout'):
-        return HttpResponse('Order member yang sudah dibayar tidak dapat dihapus dari POS.', status=409)
-
-    with transaction.atomic():
-        for item in order.orderitem_set.all():
-            smoothie = item.smoothie
-            qty = item.quantity
-            smoothie_ingredients = SmoothieIngredient.objects.filter(smoothie=smoothie)
-
-            for si in smoothie_ingredients:
-                total_restore = qty * si.amount
-                si.ingredient.quantity_in_stock += total_restore
-                si.ingredient.save()
-
-                StockEntry.objects.create(
-                    ingredient=si.ingredient,
-                    quantity=total_restore,
-                    reason='sale_cancellation'
-                )
-
-        order.delete()
-
+    try:
+        cancel_order(order, request.user, request.POST.get('reason', ''))
+    except CannotCancel as error:
+        return HttpResponse(str(error), status=409, content_type='text/plain; charset=utf-8')
     return HttpResponse(status=204)
+
+
+@require_POST
+@staff_required
+def toggle_online(request):
+    """Pause or reopen member orders for the Blendist's own outlet."""
+    store = picked_branch(request)
+    if not store:
+        return HttpResponse('Akun ini belum terhubung ke outlet.', status=409, content_type='text/plain; charset=utf-8')
+    closing = request.POST.get('state') == 'closed'
+    if closing != store.online_closed:
+        store.online_closed_at = timezone.now() if closing else None
+        store.save(update_fields=['online_closed_at'])
+        log(request.user, store, 'Pesanan online ditutup' if closing else 'Pesanan online dibuka')
+    return HttpResponse(status=204)
+
+
+def cart_lines(payload, store):
+    """Turn the posted cart into sellable lines. Unknown menus, add-ons and quantities are left out."""
+    try:
+        entries = json.loads(payload or '[]')
+    except (json.JSONDecodeError, TypeError):
+        entries = []
+    if not store:
+        return []
+    menus = {menu.pk: menu for menu in SmoothieMenu.objects.filter(stores=store).prefetch_related('addons')}
+    lines = []
+    for entry in entries if isinstance(entries, list) else []:
+        try:
+            menu, quantity = menus.get(int(entry.get('smoothie_id', 0))), int(entry.get('qty', 0))
+            wanted = {int(pk) for pk in entry.get('addon_ids') or []}
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if menu and quantity > 0:
+            lines.append((menu, quantity, [a for a in menu.addons.all() if a.is_active and a.pk in wanted]))
+    return lines
 
 
 @staff_required
 @transaction.atomic
 def create_order(request):
-    smoothies = SmoothieMenu.objects.filter(stores=request.user.store)
-    if request.method == 'POST':
-        form = OrderForm(request.POST)
-        print("POST received:", request.POST)
-        print("Form errors:", form.errors)
-        if form.is_valid():
-            print('order valid')
-            order = form.save(commit=False)
+    store = picked_branch(request)
+    smoothies = SmoothieMenu.objects.filter(stores=store)
+    form = OrderForm(request.POST if request.method == 'POST' else None)
 
-            customer_id = request.POST.get('selected_customer_id', '').strip()
-            new_phone = request.POST.get('new_phone', '').strip()
-            new_name = form.cleaned_data.get('name', '').strip()
+    def page(error=None):
+        for menu in smoothies:
+            key = slugify(menu.name)
+            menu.photo = f'menu/{key}.jpg' if key in SIGNATURES else None
+        return render(request, 'sales/create_order.html', {
+            'form': form, 'smoothies': smoothies, 'customers': Customer.objects.all(),
+            'role': request.user.role, 'error': error, 'no_branch': not store, **branch_filter(request),
+        })
 
-            # 1) If customer_id provided -> use it
-            selected_customer = None
-            if customer_id:
-                try:
-                    selected_customer = Customer.objects.get(pk=customer_id)
-                except Customer.DoesNotExist:
-                    selected_customer = None
+    if request.method != 'POST' or not form.is_valid():
+        return page()
+    lines = cart_lines(request.POST.get('cart_json'), store)
+    cups = sum(quantity for _, quantity, _ in lines)
+    if not lines:
+        return page('Pilih minimal satu menu dulu.')
 
-            # 2) else if new_phone provided -> find existing by normalized phone; if not found create new
-            elif new_phone:
-                existing = find_customer_by_phone(new_phone)
-                if existing:
-                    selected_customer = existing
-                else:
-                    # create new safely
-                    selected_customer = Customer.objects.create(name=new_name or new_phone, phone=new_phone)
+    order = form.save(commit=False)
+    customer = None
+    customer_id = request.POST.get('selected_customer_id', '').strip()
+    phone = request.POST.get('new_phone', '').strip()
+    name = form.cleaned_data.get('name', '').strip()
+    if customer_id.isdigit():
+        customer = Customer.objects.filter(pk=customer_id).first()
+    elif phone:
+        customer = find_customer_by_phone(phone)
 
-            # 3) else -> guest (no customer)
-            if selected_customer:
-                order.customer = selected_customer
-                order.name = selected_customer.name
-            else:
-                order.customer = None
-                order.name = new_name or 'Guest'
+    paying_with_passport = (order.payment_method.name if order.payment_method else '').strip().lower() == 'shooties passport'
+    passport = None
+    if paying_with_passport:
+        if cups != 1:
+            return page('A Shooties Passport order must contain exactly 1 cup.')
+        try:
+            claim = UUID(request.POST.get('passport_claim_uuid', '').strip())
+        except ValueError:
+            return page('Scan kode klaim Passport pelanggan dulu.')
+        passport = Passport.objects.select_for_update().filter(customer=customer, claim_uuid=claim).first() if customer else None
+        if not passport or not passport.can_claim:
+            return page('Hadiah Passport tidak tersedia lagi.')
 
-            # Parse cart entries from JSON (new add-on aware cart payload)
-            try:
-                cart_entries = json.loads(request.POST.get('cart_json', '[]'))
-            except (json.JSONDecodeError, TypeError):
-                cart_entries = []
-
-            # Total number of cups across all cart entries
-            total_cups = 0
-            for entry in cart_entries:
-                try:
-                    total_cups += int(entry.get('qty', 0))
-                except (TypeError, ValueError):
-                    continue
-
-            # Guard: a Shooties Passport order may contain exactly 1 cup.
-            pm_name_check = (order.payment_method.name if order.payment_method else '').strip().lower()
-            if pm_name_check == 'shooties passport' and total_cups != 1:
-                return render(request, 'sales/create_order.html', {
-                    'form': form,
-                    'smoothies': smoothies,
-                    'customers': Customer.objects.all(),
-                    'role': request.user.role,
-                    'error': 'A Shooties Passport order must contain exactly 1 cup.',
-                })
-
-            if pm_name_check == 'shooties passport' and request.POST.get('passport_claim_uuid'):
-                from customers.models import Passport
-                reward = Passport.objects.select_for_update().filter(
-                    customer=selected_customer, claim_uuid=request.POST['passport_claim_uuid']).first()
-                if not reward or not reward.can_claim:
-                    return render(request, 'sales/create_order.html', {
-                        'form': form, 'smoothies': smoothies, 'customers': Customer.objects.all(),
-                        'role': request.user.role, 'error': 'Hadiah Passport tidak tersedia lagi.',
-                    })
-            jakarta_tz = pytz.timezone("Asia/Jakarta")
-            order.created_at = timezone.now().astimezone(jakarta_tz)
-            order.store = request.user.store
-            order.total_price = 0
-            order.save()
-
-            total_price = 0
-            for entry in cart_entries:
-                try:
-                    smoothie_id = int(entry.get('smoothie_id', 0))
-                    qty = int(entry.get('qty', 0))
-                except (TypeError, ValueError):
-                    continue
-                if qty <= 0:
-                    continue
-                try:
-                    smoothie = SmoothieMenu.objects.get(pk=smoothie_id, stores=request.user.store)
-                except SmoothieMenu.DoesNotExist:
-                    continue
-
-                order_item = OrderItem.objects.create(order=order, smoothie=smoothie, quantity=qty)
-                total_price += qty * float(smoothie.price)
-
-                # Add-ons for this cart entry
-                addon_ids = entry.get('addon_ids', [])
-                for addon_id in addon_ids:
-                    try:
-                        addon = AddOn.objects.get(pk=int(addon_id), menus=smoothie, is_active=True)
-                        OrderItemAddOn.objects.create(order_item=order_item, addon=addon)
-                        total_price += qty * float(addon.price)
-                    except (AddOn.DoesNotExist, TypeError, ValueError):
-                        pass
-
-                deduct_recipe_stock(smoothie, qty)
-
-            # ── Shooties Passport handling ──────────────────────────────
-            pm_name = (order.payment_method.name if order.payment_method else '')
-            is_passport_payment = pm_name.strip().lower() == 'shooties passport'
-
-            if is_passport_payment:
-                # The redeemed free cup earns no stamp, but its nominal price is
-                # still recorded as revenue (the free cup is booked as promotion cost).
-                claim_uuid = request.POST.get('passport_claim_uuid', '').strip()
-                if claim_uuid and selected_customer:
-                    from customers.models import Passport
-                    passport = Passport.objects.filter(
-                        claim_uuid=claim_uuid,
-                        customer=selected_customer,
-                        free_claimed=False,
-                    ).first()
-                    if passport and passport.can_claim:
-                        passport.redeem(order)
-            elif selected_customer and total_cups > 0:
-                # Paid cups (QRIS / Cash) earn one stamp each.
-                selected_customer.add_stamps(total_cups)
-
-            order.total_price = total_price
-            order.save()
-            record_costs(order)
-            print('ok order masuk')
-            return redirect('view_order')
-    else:
-        print('order invalidd')
-        form = OrderForm()
-
-    customers = Customer.objects.all()
-    return render(request, 'sales/create_order.html', {
-        'form': form,
-        'smoothies': smoothies,
-        'customers': customers,
-        'role': request.user.role,
-    })
+    if phone and not customer and not customer_id:
+        if Customer.all_objects.filter(phone=phone).exists():
+            return page('Nomor ini milik pelanggan yang dihapus. Minta founder memulihkannya di Manage.')
+        customer = Customer.objects.create(name=name or phone, phone=phone)
+    order.customer = customer
+    order.name = customer.name[:20] if customer else name or 'Guest'
+    order.store = store
+    order.total_price = sum(quantity * (int(menu.price) + sum(int(a.price) for a in addons)) for menu, quantity, addons in lines)
+    order.save()
+    for menu, quantity, addons in lines:
+        item = OrderItem.objects.create(order=order, smoothie=menu, quantity=quantity, unit_price=int(menu.price))
+        OrderItemAddOn.objects.bulk_create([
+            OrderItemAddOn(order_item=item, addon=addon, unit_price=int(addon.price)) for addon in addons])
+        deduct_recipe_stock(menu, quantity, order)
+    if passport:
+        # The free cup earns no stamp. Its nominal price stays on the order as promotion value.
+        passport.redeem(order)
+    elif customer:
+        record_stamps(order, customer, cups)
+    record_costs(order)
+    return redirect('view_order')

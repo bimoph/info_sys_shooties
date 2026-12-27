@@ -1,40 +1,24 @@
 {% extends "employee/workforce_base.html" %}
-{% load humanize %}
-{% block title %}Dashboard Payroll | Shooties{% endblock %}
-{% block workforce_heading %}<h2>Dashboard payroll</h2><p>Satu baris per orang. Periode mengikuti tanggal akhir rekap gaji. Status dibayar dicatat manual, bukan transfer.</p>{% endblock %}
+{% load currency_filters staff %}
+{% block title %}Payroll · Shooties{% endblock %}
 {% block workforce_content %}
-<div class="wf-panel">
-  <form class="wf-filter" method="get"><label for="pay-month">Bulan</label><input id="pay-month" name="month" type="month" value="{{ month|date:'Y-m' }}" required><button type="submit">Tampilkan</button></form>
-  {% if rows %}
-  <div class="wf-tbl">
-    <table role="table" aria-label="Rekap payroll per orang">
-      <thead><tr><th scope="col">Karyawan</th><th scope="col">Hari kerja</th><th scope="col">Total bonus</th><th scope="col">Total gaji</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
-      <tbody>{% for row in rows %}
-      <tr>
-        <td data-label="Karyawan"><strong>{{ row.employee.name }}</strong></td>
-        <td data-label="Hari kerja">{% if not row.batches or row.missing_days %}<span class="wf-mute">Belum lengkap</span>{% else %}{{ row.day_count }}{% endif %}</td>
-        <td data-label="Total bonus">{% if not row.batches or row.unknown_bonus %}<span class="wf-mute">{% if row.unknown_bonus %}Riwayat tidak lengkap{% else %}Belum direkap{% endif %}</span>{% else %}Rp {{ row.bonus|intcomma }}{% endif %}</td>
-        <td data-label="Total gaji">{% if row.batches %}<strong>Rp {{ row.total|intcomma }}</strong>{% else %}<span class="wf-mute">Belum direkap</span>{% endif %}</td>
-        <td data-label="Status"><div>
-          {% if row.pending_ids %}<span class="wf-pill pending">{% if row.has_both %}Dibayar sebagian{% else %}Belum dibayar{% endif %}</span><br><small>Sisa Rp {{ row.unpaid|intcomma }}</small>
-          {% elif row.batches %}<span class="wf-pill">Sudah dibayar</span>{% endif %}
-          {% if row.unbatched %}<div class="wf-mute">{{ row.unbatched }} shift belum direkap</div>{% endif %}
-        </div></td>
-        <td data-label="Aksi"><div class="wf-actions">
-          {% if row.unbatched %}<form method="post" action="{% url 'prepare_payroll' row.employee.pk %}">
-            {% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}"><button type="submit">Siapkan rekap</button>
-          </form>{% endif %}
-          {% if row.pending_ids and not row.unbatched %}<form method="post" action="{% url 'mark_employee_paid' row.employee.pk %}">
-            {% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
-            {% for id in row.pending_ids %}<input type="hidden" name="payroll_ids" value="{{ id }}">{% endfor %}
-            <button class="is-primary" type="submit">Tandai sudah dibayar</button>
-          </form>{% endif %}
-          {% if row.batches %}<details><summary>Detail rekap</summary>{% for batch in row.batches %}<a href="{% url 'payroll_detail' batch.pk %}">{{ batch.period_start|date:"d M" }} – {{ batch.period_end|date:"d M" }}</a><br>{% endfor %}</details>{% endif %}
-        </div></td>
-      </tr>
-      {% endfor %}</tbody>
-    </table>
-  </div>
-  {% else %}<p class="wf-hint">Belum ada rekap gaji atau shift selesai untuk bulan ini.</p>{% endif %}
-</div>
+<div class="bar"><h1>Payroll</h1><form method="get" class="bar" style="margin:0" data-auto><input type="month" name="month" aria-label="{% say 'Bulan' %}" value="{{ month|date:'Y-m' }}" required><noscript><button class="btn">{% say 'Tampilkan' %}</button></noscript></form></div>
+{% if total %}<p>{% say 'Total tersimpan' %} <strong>{{ total|rupiah }}</strong>{% if unpaid %} · unpaid <strong>{{ unpaid|rupiah }}</strong>{% endif %}</p>{% endif %}
+<style>.acts>span{display:flex;justify-content:flex-end;gap:8px}.acts dialog{text-align:left;white-space:normal}.tick{display:flex;align-items:center;gap:12px;min-height:44px}.tick input{flex:none;width:22px;height:22px}@media(min-width:701px) and (max-width:1000px){.cards:has(.acts) :is(th,td):is(:first-child,:last-child,*){padding-inline:7px}.acts .btn{padding:0 10px}}@media(max-width:700px){.cards .acts{display:block}.acts .btn{flex:1}}</style>
+<table class="cards"><thead><tr><th>{% say 'Karyawan' %}</th><th>{% say 'Periode' %}</th><th class="num">{% say 'Hari dibayar' %}</th><th class="num">{% say 'Hari belum direkap' %}</th><th class="num">Bonus</th><th class="num">Total</th><th>Status</th><th class="num">{% say 'Aksi' %}</th></tr></thead><tbody>
+{% for row in rows %}<tr><td data-label="{% say 'Karyawan' %}"><strong>{{ row.employee.name }}</strong></td>
+<td data-label="{% say 'Periode' %}"><span>{% for b in row.batches %}<a href="{% url 'payroll_detail' b.pk %}">{{ b.period_start|date:"j" }}–{% when b.period_end "j M" %}</a>{% if not forloop.last %}<br>{% endif %}{% empty %}–{% endfor %}</span></td>
+<td data-label="{% say 'Hari dibayar' %}" class="num">{% if row.batches %}{{ row.day_count }}{% else %}–{% endif %}</td>
+<td data-label="{% say 'Hari belum direkap' %}" class="num">{% if row.todo %}{{ row.todo }}{% else %}–{% endif %}</td>
+<td data-label="Bonus" class="num">{% if row.unknown_bonus %}{% say 'Belum dicatat' %}{% elif row.batches %}{{ row.bonus|rupiah }}{% else %}–{% endif %}</td>
+<td data-label="Total" class="num">{% if row.batches %}<strong>{{ row.total|rupiah }}</strong>{% else %}–{% endif %}</td>
+<td data-label="Status"><span>{% if row.check %}<span class="pill no">{{ row.check }} to check</span>{% elif row.pending_ids %}<span class="pill">{% if row.has_both %}{% say 'Dibayar sebagian' %}{% else %}{% say 'Belum dibayar' %}{% endif %}</span>{% elif row.batches %}<span class="pill ok">{% say 'Sudah dibayar' %}</span>{% else %}<span class="pill">{% say 'Belum direkap' %}</span>{% endif %}</span></td>
+<td class="acts"><span>{% if row.todo or not row.batches %}<a class="btn plain" href="{% url 'prepare_payroll' row.employee.pk %}?month={{ month|date:'Y-m' }}">{% icon 'calendar' %}{% say 'Cek hari kerja' %}</a>{% endif %}
+{% if row.pending_ids %}<button type="button" class="btn next" onclick="this.closest('td').querySelector('dialog').showModal()">{% icon 'check' %}{% say 'Tandai dibayar' %}</button>{% endif %}</span>
+{% if row.pending_ids %}<dialog aria-label="Tandai gaji {{ row.employee.name }} dibayar"><h2>Gaji {{ row.employee.name }} sudah ditransfer?</h2>
+<p>Gajinya dicatat sebagai uang keluar di Finance. Aplikasi tidak mentransfer uang.</p>
+<form method="post" action="{% url 'mark_employee_paid' row.employee.pk %}">{% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}">{% for id in row.pending_ids %}<input type="hidden" name="payroll_ids" value="{{ id }}">{% endfor %}
+<label class="tick"><input type="checkbox" name="recorded">Sudah kucatat sendiri di Finance, jangan dicatat lagi</label>
+<div class="close-row"><button type="button" class="btn plain" onclick="this.closest('dialog').close()">{% say 'Batal' %}</button><button class="btn main">{% say 'Tandai dibayar' %}</button></div></form></dialog>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8">Belum ada karyawan atau absen untuk bulan ini.</td></tr>{% endfor %}</tbody></table>
 {% endblock %}

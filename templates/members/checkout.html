@@ -60,46 +60,21 @@
     <h2>Tukar hadiah Passport</h2>
     <p>Gunakan 5 stamp untuk 1 cup gratis. Setelah dikonfirmasi, pesanan langsung masuk ke Blendist.</p>
     <form method="post">{% csrf_token %}<button name="action" value="redeem">Tukar 5 stamp</button></form>
-  {% elif checkout.waiting_qris %}
+  {% elif checkout.waiting_qris and gateway_available %}
+    <h2>Bayar via QRIS</h2>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="qris_ready">
+      <p>Kamu akan diarahkan ke halaman QRIS DOKU. Timer {{ doku_minutes }} menit mulai saat halaman dibuka.</p>
+      <button>Bayar dengan QRIS</button>
+    </form>
+  {% elif checkout.waiting_qris and placeholder_payment %}
     <h2>Bayar via QRIS</h2>
     <form method="post" id="activate">{% csrf_token %}
       <input type="hidden" name="action" value="qris_ready">
-      {% if gateway_available %}
-        <p>Kamu akan diarahkan ke halaman QRIS DOKU. Timer {{ doku_minutes }} menit mulai saat halaman dibuka.</p>
-        <button>Bayar dengan QRIS</button>
-      {% elif placeholder_payment %}
-        <p>Menyiapkan simulasi QRIS. Jangan transfer uang.</p>
-        <button>Buka simulasi QRIS</button>
-      {% elif checkout.store.qris_image_url %}
-        <p id="loading">Menyiapkan kode QRIS. Timer belum berjalan.</p>
-        <img id="qr-preview" hidden src="{{ checkout.store.qris_image_url }}" alt="" referrerpolicy="no-referrer">
-        <noscript><button>Buka QRIS dan mulai timer</button></noscript>
-      {% else %}
-        <p>Minta kode QRIS resmi dari outlet. Mulai timer saat kode tersedia, sebelum transfer.</p>
-        <button>QRIS sudah tersedia</button>
-      {% endif %}
+      <p>Menyiapkan simulasi QRIS. Jangan transfer uang.</p>
+      <button>Buka simulasi QRIS</button>
     </form>
-    {% if manual_fallback %}
-    <form method="post">{% csrf_token %}
-      <input type="hidden" name="action" value="qris_ready"><input type="hidden" name="manual" value="1">
-      <p class="muted">Atau bayar ke QRIS outlet lalu kirim nomor referensi untuk diverifikasi staf.</p>
-      <button class="secondary">Bayar manual via QRIS outlet</button>
-    </form>
-    {% endif %}
-    {% if not gateway_available %}
-    <script>
-      const activate = () => document.getElementById('activate').requestSubmit();
-      {% if placeholder_payment %}
-      activate();
-      {% elif checkout.store.qris_image_url %}
-      const qr = document.getElementById('qr-preview');
-      const failed = () => document.getElementById('loading').textContent = 'Kode QRIS gagal dimuat. Muat ulang halaman atau hubungi outlet. Timer belum berjalan.';
-      qr.onload = activate;
-      qr.onerror = failed;
-      if (qr.complete) qr.naturalWidth ? activate() : failed();
-      {% endif %}
-    </script>
-    {% endif %}
+    <script>document.getElementById('activate').requestSubmit();</script>
   {% elif checkout.gateway_invoice %}
     <h2>Bayar via QRIS DOKU</h2>
     <p>Selesaikan pembayaran {{ checkout.total_price|rupiah }} di halaman DOKU. Pesanan otomatis masuk ke Blendist setelah pembayaran diterima.</p>
@@ -114,23 +89,12 @@
       <input type="hidden" name="action" value="check_payment">
       <button type="submit" id="check-payment-button">I already paid</button>
     </form>
-  {% elif can_submit %}
-    <h2>Bayar via QRIS</h2>
-    <p>Kirim referensi sebelum waktu habis. Staf harus memverifikasi sebelum jam pengambilan.</p>
-    {% if checkout.payment_needs_correction %}<p class="note">Pembayaran perlu dicek lagi. Cocokkan nominal dan referensi transaksi yang sudah kamu bayar sebelum mengirim ulang.</p>{% endif %}
-    {% if checkout.store.qris_image_url %}<a href="{{ checkout.store.qris_image_url }}" rel="noreferrer"><img class="qr" src="{{ checkout.store.qris_image_url }}" alt="Buka gambar QRIS {{ checkout.store.member_name }}" referrerpolicy="no-referrer"></a>
-    {% else %}<p>Minta kode QRIS resmi dari outlet {{ checkout.store.member_name }}.</p>{% endif %}
-    <p>Bayar {{ checkout.total_price|rupiah }}, lalu masukkan nomor referensi dari bukti transaksi.</p>
-    <form method="post">{% csrf_token %}
-      {{ form.non_field_errors }}
-      {% for field in form %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
-      <p class="muted">Nomor referensi ada di detail transaksi aplikasi pembayaranmu.</p>
-      <button type="submit">Kirim untuk verifikasi</button>
-    </form>
+  {% elif checkout.payment_reference %}
+    <h2>Hubungi outlet</h2>
+    <p>Referensi {{ checkout.payment_reference }} tercatat dari sistem pembayaran lama. Tunjukkan bukti pembayaranmu ke outlet.</p>
   {% else %}
-    <h2>Menunggu verifikasi</h2>
-    <p>Referensi {{ checkout.payment_reference }} sudah dikirim. Outlet akan menerima pesanan setelah pembayaran dikonfirmasi.</p>
-    <p class="muted">Kamu bisa cek status dari halaman ini.</p>
+    <h2>Pembayaran online belum tersedia</h2>
+    <p>Jangan transfer untuk pesanan ini. Silakan pesan langsung di outlet.</p>
   {% endif %}
   {% if can_submit and not checkout.payment_reference %}
   <form method="post" onsubmit="return confirm('Batalkan pesanan ini? Jika sudah transfer, jangan batalkan.')" >{% csrf_token %}

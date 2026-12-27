@@ -1,17 +1,5 @@
-{% extends "founder/base.html" %}
-{% block content %}
-<div class="heading"><div><div class="kicker">Founder</div><h1>Kelola Shooties</h1></div></div>
-{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
-<div class="pair">
-<section>
-  <div class="row"><h2>Karyawan</h2><a class="button accent" href="{% url 'founder_employee_create' %}">+ Tambah karyawan</a></div>
-  <p class="empty">Ubah nama, gaji harian, dan foto. Riwayat absensi serta payroll tetap tersimpan.</p>
-  <ul>{% for employee in employees %}<li><a href="{% url 'founder_employee_edit' employee.pk %}">{{ employee.name }}</a></li>{% empty %}<li>Belum ada karyawan.</li>{% endfor %}</ul>
-</section>
-<section>
-  <div class="row"><h2>Menu Shooties</h2><a class="button accent" href="{% url 'founder_menu_create' %}">+ Tambah menu</a></div>
-  <p class="empty">Ubah harga, foto, dan outlet yang menjual menu.</p>
-  <ul>{% for menu in menus %}<li><a href="{% url 'founder_menu_edit' menu.pk %}">{{ menu.name }}</a> <small>· {% for store in menu.stores.all %}{{ store.member_name }}{% if not forloop.last %}, {% endif %}{% empty %}Nonaktif{% endfor %}</small></li>{% empty %}<li>Belum ada menu.</li>{% endfor %}</ul>
-</section>
-</div>
-{% endblock %}
+{% extends "base.html" %}
+{% load staff %}{% block title %}Manage · Shooties{% endblock %}
+{% block extra_css %}<style>.dir{list-style:none;padding-block:8px!important;display:grid;grid-template-columns:1fr 1fr;column-gap:48px}.dir a{height:100%}.dir li:nth-last-child(-n+2) a{border-bottom:0}.dir a{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;break-inside:avoid}.dir a:hover strong{color:var(--orange)}.dir strong{display:block;font-size:18px}.dir a>span{flex:1}.dir .lead{flex:none;width:44px;height:44px;padding:10px;border-radius:12px;background:var(--tint);color:#ff6000}.dir b{color:var(--orange);font-size:18px}@media(max-width:760px){.dir{grid-template-columns:1fr}.dir li:nth-last-child(2) a{border-bottom:1px solid var(--line)}}</style>{% endblock %}
+{% block content %}<h1>Manage</h1>{% include 'messages.html' %}
+<ul class="dir panel">{% for key, title, about, count in cards %}<li><a href="{% url 'manage_list' key %}">{% icon key 'lead' %}<span><strong>{{ title }}</strong><span class="muted">{{ about }}</span></span><b>{{ count }}</b></a></li>{% endfor %}</ul>{% endblock %}

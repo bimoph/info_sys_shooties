@@ -3,6 +3,7 @@ from io import BytesIO
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from django.urls import reverse
 
 from core.models import Store, User
@@ -33,7 +34,7 @@ class FounderToolsTests(TestCase):
     def test_founder_updates_employee_without_django_admin(self):
         self.login_founder()
         self.assertFalse(self.founder.is_staff)
-        self.assertContains(self.client.get(reverse("founder_manage")),"Dummy Employee")
+        self.assertContains(self.client.get(reverse("manage_list",args=["employees"])),"Dummy Employee")
         url=reverse("founder_employee_edit",args=[self.employee.pk])
         self.assertEqual(self.client.post(url,{"name":"Updated Demo","daily_salary":"55000"}).status_code,302)
         self.employee.refresh_from_db()
@@ -68,7 +69,7 @@ class FounderToolsTests(TestCase):
             self.assertRedirects(self.client.get(reverse("founder_manage")),reverse("no_permission"),fetch_redirect_response=False)
             self.assertRedirects(self.client.get(url),reverse("no_permission"),fetch_redirect_response=False)
         self.login_founder()
-        self.assertContains(self.client.get(reverse("home")),"Tampilan Lama")
+        self.assertContains(self.client.get(reverse("home")),"Web V1")
         self.assertContains(self.client.get(reverse("legacy_founder_index")),"Tabel payroll lama")
         self.assertContains(self.client.get(reverse("legacy_founder_home")),"Kembali ke sistem baru")
         self.assertEqual(self.client.get(reverse("legacy_founder_payroll")).status_code,200)
@@ -85,8 +86,23 @@ class FounderToolsTests(TestCase):
         url=reverse("legacy_analytics")
         self.client.force_login(self.manager)
         page=self.client.get(url)
-        self.assertEqual(page.context["total_sales"],28000)
+        self.assertEqual(page.context["totals"]["sales"],28000)
         self.assertEqual(list(page.context["stores"]),[self.a])
-        self.assertEqual(self.client.get(url+"?store="+str(self.b.pk)).context["total_sales"],0)
+        self.assertEqual(self.client.get(url+"?branch="+str(self.b.pk)).status_code,404)
         self.login_founder()
-        self.assertEqual(self.client.get(url).context["total_sales"],97000)
+        self.assertEqual(self.client.get(url).context["totals"]["sales"],97000)
+
+    def test_sales_page_agrees_with_profit_and_shows_chart_numbers(self):
+        self.login_founder()
+        sales=self.client.get(reverse("legacy_analytics"))
+        profit=self.client.get(reverse("analytics_dashboard"))
+        self.assertEqual(sales.context["totals"]["sales"],profit.context["selected"]["sales"])
+        self.assertEqual(sum(row["sales"] for row in sales.context["table"]),97000)
+        self.assertContains(sales,"Rp 97.000")
+        # All orders are from today, so the average is today's sales. Empty days do not count.
+        self.assertEqual((sales.context["average_sales"],profit.context["average"],profit.context["median"]),(97000,97000,97000))
+        self.assertContains(sales,"data-tip=")
+        self.assertEqual([label for label,_ in sales.context["subnav"]],["Profit","Sales","Operations"])
+        year=self.client.get(reverse("legacy_analytics")+"?year="+str(timezone.localdate().year)+"&month=")
+        self.assertEqual(year.context["totals"]["sales"],97000)
+        self.assertEqual(self.client.get(reverse("legacy_analytics")+"?menu=x").status_code,400)

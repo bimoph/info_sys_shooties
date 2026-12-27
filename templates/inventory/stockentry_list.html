@@ -1,100 +1,12 @@
 {% extends 'base.html' %}
-
-{% block title %}Stock Entry List{% endblock %}
-
+{% load staff %}
+{% block title %}{% say 'Riwayat stok' %}{% endblock %}
 {% block content %}
-<div class="page-container" style="max-width:900px; margin:40px auto;">
-  <h1>Stock Entries</h1>
-
-  <a href="{% url 'inventory_dashboard' %}" class="btn btn-primary">Back to Dashboard</a>
-  {% if role == 'admin' or role == 'manager' %}
-  <a href="?export=true" class="btn btn-primary" style="margin-bottom:16px;">📤 Export as CSV</a>
-  {% endif %}
-
-  <div style="overflow-x:auto; background:#fff; border:1px solid #eee; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Timestamp</th>
-          <th>Ingredient</th>
-          <th>Quantity</th>
-          <th>Unit</th>
-          <th>Reason</th>
-          {% if role == 'admin' or role == 'manager' %}<th>Actions</th>{% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for entry in entries %}
-        <tr>
-          <td>{{ entry.timestamp|date:"Y-m-d H:i" }}</td>
-          <td>{{ entry.ingredient.name }}</td>
-          <td>{{ entry.quantity }}</td>
-          <td>{{ entry.ingredient.unit }}</td>
-          <td>{{ entry.get_reason_display }}</td>
-          {% if role == 'admin' or role == 'manager' %}<td>
-            {% if entry.is_manual %}
-            <a href="{% url 'stockentry_edit' entry.pk %}" class="btn-primary" style="margin-right:6px;">✏️ Edit</a>
-            <a href="{% url 'stockentry_delete' entry.pk %}" class="btn-secondary" >🗑️ Delete</a>
-            {% else %}<span>Otomatis</span>{% endif %}
-          </td>{% endif %}
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="{% if role == 'admin' or role == 'manager' %}6{% else %}5{% endif %}" style="text-align:center; color:#777;">No stock entries found.</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-{% endblock %}
-
-{% block extra_css %}
-<style>
-  h1 {
-    color: #222;
-    margin-bottom: 12px;
-  }
-  .btn-primary {
-    display: inline-block;
-    padding: 8px 14px;
-    background-color: #007bff;
-    color: white;
-    border-radius: 6px;
-    text-decoration: none;
-    font-weight: 600;
-    transition: background-color 0.2s ease;
-  }
-  .btn-secondary {
-    display: inline-block;
-    padding: 8px 14px;
-    background-color: #f20a5b;
-    color: white;
-    border-radius: 6px;
-    text-decoration: none;
-    font-weight: 600;
-    transition: background-color 0.2s ease;
-  }
-  .btn-primary:hover {
-    background-color: #0056b3;
-  }
-  table.table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  table.table th, table.table td {
-    border: 1px solid #ddd;
-    padding: 12px 16px;
-    text-align: left;
-    vertical-align: middle;
-  }
-  table.table th {
-    background-color: #f0f0f0;
-    font-weight: 700;
-    color: #444;
-  }
-  tbody tr:hover {
-    background-color: #f9f9f9;
-  }
-</style>
+<div class="page">{% include 'messages.html' %}
+<div class="bar"><h1>{% say 'Riwayat stok' %}</h1><a class="btn plain" href="{% url 'inventory_dashboard' %}">{% icon 'back' %}{% say 'Stok' %}</a>{% if role == 'admin' or role == 'manager' %}<a class="btn plain" href="?export=true{% if branch %}&amp;branch={{ branch.pk }}{% endif %}">{% icon 'download' %}{% say 'Unduh CSV' %}</a>{% endif %}<a class="btn main" href="{% url 'add_stock' %}">{% icon 'plus' %}{% say 'Tambah stok' %}</a></div>
+{% include 'branch_filter.html' %}
+{% if entries %}<table class="cards"><thead><tr><th>{% say 'Bahan' %}</th>{% if branches %}<th>{% say 'Cabang' %}</th>{% endif %}<th>{% say 'Waktu' %}</th><th class="num">{% say 'Jumlah' %}</th><th>{% say 'Alasan' %}</th>{% if role == 'admin' or role == 'manager' %}<th class="num">{% say 'Aksi' %}</th>{% endif %}</tr></thead><tbody>
+{% for entry in entries %}<tr><td><strong>{{ entry.ingredient.name }}</strong></td>{% if branches %}<td data-label="{% say 'Cabang' %}">{{ entry.ingredient.store.member_name|default:'–' }}</td>{% endif %}<td data-label="{% say 'Waktu' %}">{% when entry.timestamp "j M Y, H.i" %}</td><td class="num" data-label="{% say 'Jumlah' %}">{{ entry.quantity|floatformat:'-2' }} {{ entry.ingredient.unit }}</td><td data-label="{% say 'Alasan' %}">{{ entry.get_reason_display }}</td>
+{% if role == 'admin' or role == 'manager' %}<td class="links">{% if entry.is_manual %}<a href="{% url 'stockentry_edit' entry.pk %}" aria-label="{% say 'Ubah' %}">{% icon 'edit' %}</a><a href="{% url 'stockentry_delete' entry.pk %}" aria-label="{% say 'Hapus' %}">{% icon 'trash' %}</a>{% else %}<span class="muted">{% say 'Otomatis' %}</span>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+{% else %}<p class="muted">Belum ada catatan stok.</p>{% endif %}</div>
 {% endblock %}

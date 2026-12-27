@@ -1,0 +1,46 @@
+{% load staff %}<style>.shot{position:relative;display:grid;place-items:center;aspect-ratio:3/4;max-height:56vh;width:100%;margin:16px 0;border-radius:20px;background:#222;overflow:hidden}.shot video,.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot video{transform:scaleX(-1)}.shot p{margin:0;padding:24px;color:#fff;text-align:center}.shoot{width:100%;min-height:60px}.shoot+.shoot{margin-top:8px}.shot [hidden],.shoot[hidden]{display:none}</style>
+{# Camera only, no file picker: the photo proves who was at the outlet. #}
+<input type="file" name="{{ name }}" id="photo-file" hidden>
+<div class="shot"><p id="cam-note" role="status">Menyalakan kamera…</p><video id="cam" autoplay playsinline muted hidden></video><img id="cam-shot" alt="Foto yang akan dikirim" hidden></div>
+<button type="button" class="btn main shoot" id="cam-take" disabled>{% icon 'camera' %}{% say 'Ambil foto' %}</button>
+<button type="button" class="btn main shoot" id="cam-retry" hidden>{% say 'Coba lagi' %}</button>
+<button class="btn main shoot" id="cam-send" hidden>{% say action %}</button>
+<button type="button" class="btn shoot" id="cam-again" hidden>{% icon 'camera' %}{% say 'Foto ulang' %}</button>
+<a class="btn plain" style="width:100%;margin-top:8px" href="{% url 'attendance_list' %}">{% say 'Kembali' %}</a>
+<noscript><p>Aktifkan JavaScript untuk memakai kamera.</p></noscript>
+<script>
+{const $ = id => document.getElementById(id), video = $('cam'), shot = $('cam-shot'), note = $('cam-note'), file = $('photo-file');
+const take = $('cam-take'), retry = $('cam-retry'), send = $('cam-send'), again = $('cam-again'), form = file.form;
+let stream;
+const stop = () => {if(stream) stream.getTracks().forEach(track => track.stop()); stream = null;};
+const fail = text => {stop(); note.textContent = text; video.hidden = take.hidden = true; retry.hidden = false;};
+async function start(){
+  stop(); file.value = ''; note.textContent = 'Menyalakan kamera…';
+  shot.hidden = video.hidden = retry.hidden = send.hidden = again.hidden = true; take.hidden = false; take.disabled = true;
+  if(!navigator.mediaDevices?.getUserMedia) return fail('Kamera hanya bisa dipakai lewat alamat HTTPS. Buka aplikasi dari alamat resminya.');
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1280}}, audio:false});
+    video.srcObject = stream; await video.play(); video.hidden = false; take.disabled = false;
+  }catch(error){
+    fail(error.name === 'NotAllowedError' ? 'Izin kamera ditolak. Izinkan kamera di setelan browser, lalu coba lagi.'
+      : error.name === 'NotFoundError' ? 'Kamera tidak ditemukan di perangkat ini. Absen dari HP atau tablet.'
+      : 'Kamera tidak bisa dibuka. Tutup aplikasi lain yang memakai kamera, lalu coba lagi.');
+  }
+}
+take.onclick = async () => {
+  take.disabled = true;
+  const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+  const canvas = Object.assign(document.createElement('canvas'), {width:video.videoWidth*scale, height:video.videoHeight*scale});
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  const blob = await new Promise(done => canvas.toBlob(done,'image/jpeg',.85));
+  if(!blob) return fail('Foto gagal diambil. Coba lagi.');
+  const files = new DataTransfer(); files.items.add(new File([blob],'absen.jpg',{type:'image/jpeg'})); file.files = files.files;
+  shot.src = URL.createObjectURL(blob); stop();
+  video.hidden = take.hidden = true; shot.hidden = send.hidden = again.hidden = false;
+};
+retry.onclick = again.onclick = start;
+form.onsubmit = event => {if(!file.files.length) return event.preventDefault(); send.disabled = true; send.textContent = 'Mengirim…';};
+addEventListener('pagehide', stop);
+addEventListener('pageshow', event => {if(event.persisted) start();});
+start();}
+</script>

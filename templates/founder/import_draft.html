@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Check import · Shooties{% endblock %}
+{% block extra_css %}<style>.scroll{overflow-x:auto}.sheet{min-width:900px}.sheet td{padding:4px 8px 4px 0;vertical-align:top}.sheet .input{min-height:44px;font-size:15px}.sheet input[type=checkbox]{width:22px;height:22px;margin:11px 4px;accent-color:#c24a00}.sheet tr.bad .date,.sheet tr.bad .amount{border-color:#aa2532}.sheet tr.skip .input{opacity:.45}.sheet small{display:block}.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px 24px;margin-bottom:24px}.map label{display:block;font-weight:600;font-size:14px}
+.end{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 0;background:var(--paper);border-top:2px solid var(--ink)}@media(max-width:700px){.end{bottom:calc(64px + env(safe-area-inset-bottom,0px))}}</style>{% endblock %}
+{% block content %}<p><a href="{% url 'finance_import' %}">← Import</a></p><h1>{{ batch.name }}</h1>{% include 'messages.html' %}
+<p>Semua kolom bisa diubah. Hanya tanggal dan nominal yang wajib benar. Baris tanpa outlet tetap masuk dengan tanda “Perlu dilengkapi”.</p>
+{% if sources %}<h2>Match categories</h2><div class="map" id="map"></div>{% endif %}
+<div class="bar"><label class="muted" style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="only" style="width:22px;height:22px;min-height:0">Show rows to check only</label></div>
+<div class="scroll"><table class="sheet"><thead><tr><th>Use</th><th>Date</th><th>Description</th>{% if not batch.income %}<th>Category</th>{% endif %}<th>Branch</th><th>Amount (Rp)</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="months" class="muted"></p>
+<form method="post" id="save" class="end">{% csrf_token %}<input type="hidden" name="rows"><span><span id="count"></span><br><strong id="sum" style="font-size:22px"></strong></span><span class="bar" style="margin:0"><button class="btn plain" name="action" value="discard" onclick="return confirm('Buang impor ini?')">Discard</button><button class="btn main" name="action" value="save">Save import</button></span></form>
+{{ rows|json_script:"data" }}{{ stores|json_script:"stores" }}{{ categories|json_script:"categories" }}{{ sources|json_script:"sources" }}{% endblock %}
+{% block extra_js %}<script>
+const read = id => JSON.parse(document.getElementById(id).textContent), $ = id => document.getElementById(id);
+const rows = read('data'), stores = read('stores'), categories = read('categories'), income = {{ batch.income|yesno:'true,false' }}, opening = '{{ opening }}';
+const make = (tag, props = {}) => Object.assign(document.createElement(tag), props), views = [];
+const amount = r => {const v = String(r.amount ?? '').replace(/[^\d]/g,''); return v ? Number(v) : 0};
+const problem = r => !r.date ? 'Tanggal di file: ' + (r.raw_date || 'kosong') : !amount(r) ? 'Nominal di file: ' + (r.raw_amount || 'kosong') : opening && r.date >= opening ? 'Sudah masuk masa sistem baru' : r.error && r.error !== r.shown ? r.error : '';
+const warn = r => [r.sold ? 'Penjualan hari ini sudah ada di aplikasi' : '', !r.store ? (r.raw_store ? 'Outlet “' + r.raw_store + '” tidak dikenali' : 'Outlet belum diisi') : ''].filter(Boolean).join(' · ');
+function select(options, value, blank){const s = make('select',{className:'input'}); if(blank) s.add(new Option(blank,'')); options.forEach(([v,l]) => s.add(new Option(l,v))); s.value = value ?? ''; return s}
+function update(){
+  let count = 0, sum = 0, bad = 0; const months = {};
+  rows.forEach((r,i) => {const {tr,note,cat} = views[i], p = problem(r), w = warn(r);
+    tr.className = r.keep ? (p ? 'bad' : '') : 'skip'; note.textContent = p || w; note.style.color = p ? '#aa2532' : ''; if(cat) cat.value = r.category;
+    tr.hidden = $('only').checked && !p && !w; if(!r.keep) return; if(p){bad++; return} count++; sum += amount(r); const m = r.date.slice(0,7); months[m] = (months[m] || 0) + amount(r)});
+  $('count').textContent = count + ' baris siap' + (bad ? ', ' + bad + ' perlu diperbaiki' : ''); $('sum').textContent = 'Rp ' + sum.toLocaleString('id-ID');
+  $('months').textContent = 'Total per bulan untuk dicocokkan: ' + Object.keys(months).sort().map(m => m + ' Rp ' + months[m].toLocaleString('id-ID')).join(' · ');
+}
+rows.forEach(r => {
+  const tr = make('tr'), note = make('small'), cell = (...n) => {const td = make('td'); td.append(...n); tr.append(td)};
+  const field = (key, props) => {const input = make('input',{className:'input ' + key, value:r[key] ?? '', ...props}); input.setAttribute('aria-label', key + ' baris ' + r.line); input.oninput = () => {r[key] = input.value; r.error = ''; update()}; return input};
+  const keep = make('input',{type:'checkbox',checked:!!r.keep}); keep.setAttribute('aria-label','Pakai baris ' + r.line); keep.onchange = () => {r.keep = keep.checked; update()};
+  cell(keep); cell(field('date',{type:'date'})); cell(field('name',{maxLength:140}), note);
+  let cat; if(!income){cat = select(Object.entries(categories), r.category); cat.setAttribute('aria-label','Kategori baris ' + r.line); cat.onchange = () => {r.category = cat.value; update()}; cell(cat)}
+  const st = select(stores.map(s => [s.id,s.name]), r.store, 'Belum diisi'); st.setAttribute('aria-label','Outlet baris ' + r.line); st.onchange = () => {r.store = st.value; update()}; cell(st);
+  cell(field('amount',{inputMode:'numeric'})); views.push({tr,note,cat}); $('rows').append(tr);
+});
+if($('map')) read('sources').forEach(source => {const s = select(Object.entries(categories), rows.find(r => r.source === source).category), label = make('label',{textContent:source || 'Tanpa kategori'}); label.append(s); $('map').append(label); s.onchange = () => {rows.filter(r => r.source === source).forEach(r => r.category = s.value); update()}});
+$('only').onchange = update; $('save').onsubmit = () => {$('save').elements.rows.value = JSON.stringify(rows)}; update();
+</script>{% endblock %}

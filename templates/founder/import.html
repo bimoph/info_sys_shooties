@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load staff %}
+{% load currency_filters %}
+{% block title %}Import · Shooties{% endblock %}
+{% block content %}<h1>Import old records</h1>{% include 'messages.html' %}
+<p>Unduh tiap catatan di Google Sheet sebagai CSV, lalu unggah satu per satu: Fixed Cost, Variable Cost, dan Revenue. Cash Flow tidak perlu diimpor karena isinya rekap.</p>
+<form method="post" enctype="multipart/form-data" class="narrow panel" style="margin:0 0 24px">{% csrf_token %}
+<div class="field"><label for="kind">File content</label><select id="kind" name="kind"><option value="out">Expenses (Fixed Cost, Variable Cost)</option><option value="in">Revenue</option></select></div>
+<div class="field"><label for="file">CSV file</label><input id="file" type="file" name="file" accept=".csv,text/csv" required></div><button class="btn main">Upload and check</button></form>
+{% if drafts %}<section class="panel"><h2>Not saved yet</h2>{% for b in drafts %}<p><a href="{% url 'import_draft' b.pk %}">{{ b.name }}</a> <span class="muted">{{ b.rows|length }} baris · {{ b.created_at|edate:"j M H.i" }}</span></p>{% endfor %}</section>{% endif %}
+{% if todo %}<h2>Incomplete</h2><table class="cards"><tbody>{% for e in todo %}<tr><td data-label="Catatan"><strong>{{ e.name }}</strong></td><td data-label="Tanggal">{{ e.date|edate:"j M Y" }}</td><td data-label="Kurang">{% if not e.store_id %}Outlet{% endif %}{% if e.name == e.NO_NAME %} Keterangan{% endif %}</td><td data-label="Nominal" class="num">{{ e.amount|rupiah }}</td><td><a href="{% url 'import_row' e.pk %}">Complete</a></td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if batches %}<section class="panel"><h2>Import history</h2>{% for b, count, undone in batches %}<div class="bar" style="margin:0;padding:12px 0;border-bottom:1px solid var(--line)"><span style="margin-right:auto"><strong>{{ b.name }}</strong><br><span class="muted">{{ b.saved_at|edate:"j M Y H.i" }} · {% if undone %}dibatalkan{% else %}{{ count }} baris{% endif %}</span></span>{% if not undone %}<form method="post" action="{% url 'import_undo' b.pk %}" onsubmit="return confirm('Batalkan seluruh impor ini?')">{% csrf_token %}<button class="btn plain">Undo import</button></form>{% endif %}</div>{% endfor %}</section>{% endif %}
+{% endblock %}

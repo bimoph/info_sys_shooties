@@ -1,32 +1,26 @@
 {% load static %}
 <!doctype html><html lang="id"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ page|title }} · Shooties!</title>
-<link rel="stylesheet" href="{% static 'founder.css' %}">
+<title>{% block title %}{{ page|title }} · Shooties!{% endblock %}</title>
+{% block sheet %}<link rel="stylesheet" href="{% static 'founder.css' %}">{% endblock %}
+<link rel="stylesheet" href="{% static 'founder-nav.css' %}">
+{% block extra_css %}{% endblock %}
 </head><body>
-<header><div class="shell">
-<a class="brand" href="{% url 'home' %}"><img src="{% static 'branding/shooties_logo.png' %}" width="30" height="30" alt="">Shooties!</a>
-<nav class="primary" aria-label="Navigasi Founder">
-<a href="{% url 'home' %}" {% if page == 'home' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/></svg>Home</a>
-<a href="{% url 'analytics_dashboard' %}{% include 'founder/query.html' %}" {% if page == 'analytics' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16V9m6 7V4m6 12v-5"/></svg>Analytics</a>
-<a href="{% url 'finance' %}{% include 'founder/query.html' %}" {% if page == 'finance' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M20 7H4V5l14-2v4M4 7v13h16V7m0 5h-5v4h5"/></svg>Finance</a>
-<button class="mobile" onclick="document.querySelector('#more').showModal()"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lainnya</button>
-</nav>
-<nav class="desktop"><a href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}" {% if page == 'hpp' %}aria-current="page"{% endif %}>HPP</a>{% include 'founder/links.html' %}</nav>
-<button class="profile" onclick="document.querySelector('#more').showModal()">Founder ▾</button>
-</div></header>
-<dialog id="more" aria-label="Menu Founder"><form method="dialog"><button class="close" aria-label="Tutup">×</button></form>
-<h2>{{ user.get_full_name|default:user.username }}</h2><p>Founder</p>
-<a class="button full" href="{% url 'hpp' %}?branch={{ branch.pk|default:'' }}">Harga bahan & HPP</a>
-<nav>{% include 'founder/links.html' %}<a href="{% url 'attendance_list' %}">Kehadiran</a><a href="{% url 'operations_dashboard' %}">Analisis operasional</a><a href="{% url 'legacy_analytics' %}">Laporan Sales lama</a></nav>
-<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Keluar</button></form></dialog>
-<main class="shell">
+{% include 'navbar.html' %}
+<main class="shell f-main">
 {% if period %}
-<div class="heading"><div><div class="kicker">Shooties! / Founder</div><h1>{{ page|title }}</h1></div>
-<form class="filters" method="get">
-<label>Cabang<select name="branch"><option value="">Semua cabang</option>{% for s in stores %}<option value="{{ s.pk }}" {% if s == branch %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>
-<label>Periode<input type="month" name="period" required min="2000-01" max="{{ today|date:'Y' }}-12" value="{{ period|date:'Y-m' }}"></label><button>Terapkan</button>
+<div class="heading"><h1>{% block heading %}{{ page|title }}{% endblock %}</h1>
+<form class="filters" method="get" id="period" data-auto>
+{% if stores|length > 1 %}<label>Branch<select name="branch"><option value="">All branches</option>{% for s in stores %}<option value="{{ s.pk }}" {% if s == branch %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select></label>{% endif %}
+<label>Year<select name="year">{% for y in years %}<option {% if y == period.year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+<label>Month<select name="month"><option value="">All year</option>{% for n,label in month_names %}<option value="{{ n }}" {% if not whole_year and n == period.month %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><noscript><button>Apply</button></noscript>
 </form></div>
 {% endif %}
 {% block content %}{% endblock %}
-</main></body></html>
+</main><script>{const tab=document.querySelector('.f-sub [aria-current]');if(tab){const box=tab.closest('.f-sub');box.scrollLeft=tab.offsetLeft-box.clientWidth/2+tab.clientWidth/2}}</script><script>
+// Filters with data-auto apply themselves. While a year is being typed (0002, 0020, ...) we wait.
+document.addEventListener('change', event => {
+  const field = event.target, form = field.form;
+  if(!form || !form.matches('[data-auto]') || /^(date|month)$/.test(field.type) && field.value && field.value < '2000') return;
+  form.requestSubmit();
+});</script>{% block extra_js %}{% endblock %}</body></html>

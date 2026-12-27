@@ -51,40 +51,40 @@
       box-shadow: 0 2px 24px rgba(0,0,0,0.07), 0 1px 4px rgba(0,0,0,0.04);
       width: 100%;
       max-width: 420px;
-      padding: 36px 32px;
+      padding: 32px 32px;
     }
 
     .card-title {
       font-size: 22px;
       font-weight: 700;
       color: #1a1a1a;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .card-subtitle {
       font-size: 14px;
       color: #777;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
       line-height: 1.5;
     }
 
     /* Form */
     .form-group {
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     label {
       display: block;
       font-size: 13px;
       font-weight: 600;
       color: #444;
-      margin-bottom: 7px;
+      margin-bottom: 8px;
       letter-spacing: 0.2px;
     }
     input[type="text"],
     input[type="tel"] {
       width: 100%;
-      padding: 12px 14px;
+      padding: 12px 16px;
       border: 1.5px solid #e8e8e8;
-      border-radius: 10px;
+      border-radius: 12px;
       font-size: 15px;
       color: #1a1a1a;
       background: #fafafa;
@@ -100,12 +100,12 @@
     .field-error {
       font-size: 12px;
       color: #e03e3e;
-      margin-top: 5px;
+      margin-top: 4px;
     }
     .field-hint {
       font-size: 12px;
       color: #aaa;
-      margin-top: 5px;
+      margin-top: 4px;
     }
 
     /* Already registered notice */
@@ -114,7 +114,7 @@
       border: 1.5px solid #ffd59e;
       border-radius: 12px;
       padding: 16px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .already-notice .notice-title {
       font-size: 15px;
@@ -126,7 +126,7 @@
       font-size: 20px;
       font-weight: 800;
       color: #1a1a1a;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .already-notice .notice-sub {
       font-size: 13px;
@@ -138,11 +138,11 @@
     /* Submit button */
     .btn-submit {
       width: 100%;
-      padding: 13px;
+      padding: 12px;
       background: linear-gradient(135deg, #ff8c00, #ff6000);
       color: #fff;
       border: none;
-      border-radius: 10px;
+      border-radius: 12px;
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
@@ -162,7 +162,7 @@
     }
 
     @media (max-width: 480px) {
-      .card { padding: 28px 20px; }
+      .card { padding: 24px 16px; }
     }
   </style>
 {% include 'members/nav_style.html' %}
@@ -224,7 +224,7 @@
     </a>
     {% endif %}
 
-    <div class="member-cta" style="text-align:center;margin-top:18px;padding-top:18px;border-top:1px solid #f0f0f0;font-size:13px;color:#888;">
+    <div class="member-cta" style="text-align:center;margin-top:16px;padding-top:16px;border-top:1px solid #f0f0f0;font-size:13px;color:#888;">
       Already a member?
       <a href="{% url 'member_lookup' %}" style="color:#ff6000;font-weight:700;text-decoration:none;">Enter your phone →</a>
     </div>

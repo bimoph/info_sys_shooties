@@ -5,6 +5,10 @@ from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from .models import User, Store
 class CustomUserAdmin(UserAdmin):
     model = User
+
+    def has_delete_permission(self, request, obj=None):
+        return False  # Accounts are deactivated, never deleted.
+
     add_form = UserCreationForm
     form = UserChangeForm
 

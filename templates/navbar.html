@@ -1,0 +1,12 @@
+{# Satu navbar untuk semua akun staff. Isinya dari core/navigation.py, gayanya dari static/founder-nav.css. #}
+{% load static %}
+<header class="f-head"><div class="shell">
+<a class="f-brand" href="{% url 'home' %}"><img src="{% static 'branding/shooties_logo.png' %}" width="30" height="30" alt="">Shooties!</a>
+{% if user.is_authenticated %}<nav class="f-nav" aria-label="Main menu">{% for item in sections %}<a href="{{ item.url }}"{% if item.key == section %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ item.icon }}"/></svg>{{ item.label }}</a>{% endfor %}</nav>
+<button type="button" class="f-me" onclick="document.querySelector('#me').showModal()">{{ user.get_full_name|default:user.username|truncatechars:14 }}</button>{% endif %}
+</div>
+{% if subnav %}<div class="f-sub"><nav aria-label="{{ section_label|default:section|title }}">{% for label, url in subnav %}<a href="{{ url }}{% if user.role == "admin" and branch.pk %}?branch={{ branch.pk }}{% endif %}"{% if url == subnav_current %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav></div>{% endif %}
+</header>
+{% if user.is_authenticated %}<dialog class="f-dialog" id="me" aria-labelledby="me-name"><h2 id="me-name">{{ user.get_full_name|default:user.username }}</h2><p>{% if user.role == 'admin' %}Founder{% elif user.role == 'manager' %}Manager{% else %}Blendist{% endif %}{% if user.role != 'admin' and user.store %} · {{ user.store.member_name }}{% endif %}</p>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>{% if user.role == 'cashier' %}Keluar{% else %}Log out{% endif %}</button></form>
+<form method="dialog"><button>{% if user.role == 'cashier' %}Tutup{% else %}Close{% endif %}</button></form></dialog>{% endif %}

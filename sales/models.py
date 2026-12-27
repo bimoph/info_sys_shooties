@@ -8,23 +8,32 @@ from inventory.models import SmoothieMenu
 from django.utils import timezone
 from customers.models import Customer
 from core.models import Store
+from core.softdelete import SoftDeleteModel
 
 
-class PaymentMethod(models.Model):
+class PaymentMethod(SoftDeleteModel):
     name = models.CharField(max_length=50, unique=True)
     is_active = models.BooleanField(default=True)
 
     def __str__(self):
         return self.name
 
+class ActiveOrderManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(cancelled_at__isnull=True)
+
+
 class Order(models.Model):
+    # Cancelled orders are kept, but never count as sales, cups, bonus or HPP.
+    objects = ActiveOrderManager()
+    all_objects = models.Manager()
 
     # PAYMENT_METHOD_CHOICES = [
     #     ('cash', 'Cash'),
     #     ('qris', 'QRIS'),
     #     # Add more if needed
     # ]
-    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name='orders', null=True, blank=True)
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name='orders', null=True, blank=True)
 
     name = models.CharField(max_length=20)
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True)
@@ -46,6 +55,17 @@ class Order(models.Model):
 
     list_menu = models.ManyToManyField(SmoothieMenu, through='OrderItem')
 
+    # Kept even when an order moves back to pending: from then on only management may cancel.
+    first_ready_at = models.DateTimeField(null=True, blank=True, editable=False)
+    cancelled_at = models.DateTimeField(null=True, blank=True, editable=False)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, editable=False,
+                                     on_delete=models.PROTECT, related_name='+')
+    cancel_reason = models.CharField(max_length=200, blank=True, editable=False)
+    # Stamps this order really added, and to which passport. Empty on orders made before this existed.
+    stamps_added = models.PositiveIntegerField(null=True, editable=False)
+    stamp_passport = models.ForeignKey('customers.Passport', null=True, blank=True, editable=False,
+                                       on_delete=models.SET_NULL, related_name='+')
+
     @property
     def gross_profit(self):
         items = list(self.orderitem_set.all())
@@ -58,11 +78,13 @@ class Order(models.Model):
     def mark_ready(self):
         self.is_ready = True
         self.ready_at = timezone.now()
+        self.first_ready_at = self.first_ready_at or self.ready_at
         self.save()
 
     def mark_served(self):
         self.is_served = True
         self.served_at = timezone.now()
+        self.first_ready_at = self.first_ready_at or self.served_at
         self.save()
 
 class OrderItem(models.Model):
@@ -76,13 +98,18 @@ class OrderItem(models.Model):
     unit_cost = models.PositiveBigIntegerField(null=True, editable=False)
     cost_snapshot = models.TextField(null=True, editable=False)
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
-    smoothie = models.ForeignKey(SmoothieMenu, on_delete=models.CASCADE)
+    smoothie = models.ForeignKey(SmoothieMenu, on_delete=models.PROTECT)
     quantity = models.PositiveIntegerField(default=1)
+    # Selling price when ordered. Empty on orders made before it was recorded.
+    unit_price = models.PositiveIntegerField(null=True, editable=False)
 
 
 class OrderItemAddOn(models.Model):
     order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name='addons')
-    addon = models.ForeignKey('inventory.AddOn', on_delete=models.CASCADE)
+    addon = models.ForeignKey('inventory.AddOn', on_delete=models.PROTECT)
+    unit_price = models.PositiveIntegerField(null=True, editable=False)
+    # True when the price was unknown and filled with the price at migration time.
+    price_estimated = models.BooleanField(default=False, editable=False)
 
     def __str__(self):
         return f"{self.addon.name} for {self.order_item}"
@@ -94,7 +121,7 @@ class MemberCheckout(models.Model):
     payment_deadline = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
 
-    # DOKU Checkout. An empty invoice means the checkout uses the manual QRIS flow.
+    # DOKU Checkout. The only way members pay with QRIS.
     gateway_invoice = models.CharField(max_length=64, blank=True, db_index=True)
     gateway_url = models.URLField(max_length=500, blank=True)
     gateway_paid_at = models.DateTimeField(null=True, blank=True)
@@ -103,6 +130,7 @@ class MemberCheckout(models.Model):
 
     @property
     def awaiting_review(self):
+        """Old checkouts from before DOKU that sent a manual reference. No new ones are made."""
         return bool(self.payment_reference and not self.payment_needs_correction and not self.order_id)
 
     @property
@@ -155,9 +183,7 @@ class MemberCheckout(models.Model):
             return 'Waktu pengambilan lewat'
         if self.waiting_qris:
             return 'Menyiapkan QRIS'
-        if self.payment_needs_correction:
-            return 'Perlu koreksi pembayaran'
-        return 'Menunggu verifikasi' if self.payment_reference else 'Menunggu pembayaran'
+        return 'Hubungi outlet' if self.payment_reference else 'Menunggu pembayaran'
 
     is_simulated = models.BooleanField(default=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

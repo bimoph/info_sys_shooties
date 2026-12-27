@@ -1,0 +1,17 @@
+{% extends "employee/workforce_base.html" %}
+{% block title %}Izin Saya | Shooties{% endblock %}
+{% block workforce_heading %}<h2>Izin saya</h2><p>Ajukan izin untuk outletmu dan pantau keputusannya di sini.</p>{% endblock %}
+{% block workforce_content %}
+{% if can_submit %}<div class="wf-panel">
+  <h3>Pengajuan baru</h3><form method="post">{% csrf_token %}{{ form.as_p }}<button class="wf-btn is-primary" type="submit">Ajukan izin</button></form>
+</div>{% else %}<p class="wf-hint">Akun ini belum terhubung ke outlet untuk mengajukan izin.</p>{% endif %}
+<h3>Riwayat izin</h3>
+<div class="wf-grid">
+  {% for leave in requests %}<article class="wf-card">
+    <span class="wf-pill {{ leave.status }}">{{ leave.get_status_display }}</span>
+    <p><strong>{{ leave.start_date|date:"d M Y" }} – {{ leave.end_date|date:"d M Y" }}</strong></p>
+    <p><strong>{{ leave.get_kind_display }}</strong></p>
+    <p>{{ leave.reason|linebreaksbr }}</p>
+  </article>{% empty %}<p class="wf-hint">Kamu belum punya pengajuan izin.</p>{% endfor %}
+</div>
+{% endblock %}

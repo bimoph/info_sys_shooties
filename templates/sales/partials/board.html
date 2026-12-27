@@ -1,0 +1,14 @@
+{% load staff %}<div id="board-state" data-pending="{% for o in pending_orders %}{{ o.pk }} {% endfor %}" data-count="{{ pending_orders|length }}"{% if closed_for is not None %} data-closed-for="{{ closed_for }}"{% endif %}></div>
+<section class="stage" aria-labelledby="pending">
+<div class="stage-head"><h2 id="pending">{% icon 'clock' %}Pending <span>{{ pending_orders|length }}</span></h2></div>
+{% if to_make %}<ul class="make" aria-label="Cup yang harus dibuat per menu">{% for name, cups in to_make %}<li{% if not cups %} class="none"{% endif %}><span>{{ name }}</span><strong>{{ cups }}</strong></li>{% endfor %}</ul>{% endif %}
+<table>{% include 'sales/partials/order_rows.html' with orders=pending_orders stage='pending' %}</table>
+</section>
+<section class="stage" aria-labelledby="ready">
+<div class="stage-head"><h2 id="ready">{% icon 'check' %}Ready <span>{{ ready_orders|length }}</span></h2></div>
+<table>{% include 'sales/partials/order_rows.html' with orders=ready_orders stage='ready' %}</table>
+</section>
+<section class="stage" aria-labelledby="served">
+<div class="stage-head"><h2 id="served">{% icon 'checks' %}Served <span>{{ served_orders|length }}</span></h2></div>
+<div class="served-scroll" id="served-scroll"><table>{% include 'sales/partials/order_rows.html' with orders=served_orders stage='served' %}</table></div>
+</section>

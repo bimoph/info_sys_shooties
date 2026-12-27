@@ -71,8 +71,17 @@ def signup(request):
     return render(request, 'members/account.html', {'form': form, 'title': 'Daftar Tim Shooties'})
 
 
+ONLINE_CLOSED = 'Lagi ramai pesanan nih, jadi pesanan online tutup sebentar. Coba lagi sekitar 10 menit lagi.'
+
+
 def branches():
     return Store.objects.filter(smoothie_menus__price__gt=0).distinct().order_by('name')
+
+
+@require_GET
+def online_status(request, store_id):
+    """Lets an open menu page unlock itself once the outlet reopens."""
+    return JsonResponse({'closed': get_object_or_404(Store, pk=store_id).online_closed})
 
 
 @require_GET
@@ -135,7 +144,9 @@ def create_checkout(request, store_id, cart=None):
         items = [MemberCheckoutItem(smoothie=menu, unit_price=int(menu.price), quantity=form.cleaned_data[f'menu_{menu.pk}'])
                  for menu in menus if form.cleaned_data[f'menu_{menu.pk}']]
         prices = {str(item.smoothie_id): item.unit_price for item in items}
-        if not times:
+        if store.online_closed:
+            form.add_error(None, ONLINE_CLOSED)
+        elif not times:
             form.add_error(None, 'Pemesanan hari ini sudah ditutup.')
         elif data.get('pickup_day', day) != day:
             form.add_error(None, 'Hari sudah berganti. Konfirmasi ulang waktu pengambilan hari ini.')
@@ -160,6 +171,8 @@ def create_checkout(request, store_id, cart=None):
         'pickup_day': day, 'has_slots': bool(times), 'has_menus': bool(menus),
         'server_time': current.isoformat(),
         'editing': bool(initial),
+        'online_closed': store.online_closed,
+        'closed_for': int((timezone.now() - store.online_closed_at).total_seconds()) if store.online_closed else 0,
     })
 
 
@@ -203,7 +216,9 @@ def review_cart(request, draft_id):
         method = form.cleaned_data['method']
         redeem = method == 'Shooties Passport'
         tip = form.cleaned_data['tip'] or 0
-        if len(request.POST.getlist('method')) != 1:
+        if store.online_closed:
+            form.add_error(None, ONLINE_CLOSED)
+        elif len(request.POST.getlist('method')) != 1:
             form.add_error('method', 'Pilih satu metode pembayaran.')
         elif not PaymentMethod.objects.filter(name__iexact=method, is_active=True).exists():
             form.add_error('method', f'{method} sedang tidak tersedia.')
@@ -232,7 +247,7 @@ def review_cart(request, draft_id):
     return render(request, 'members/review.html', {
         'branch':store, 'slot':slot, 'items':items, 'subtotal':subtotal, 'cups':cups,
         'passport_active':passport_active, 'passport_eligible':passport_eligible,
-        'form':form, 'reward':reward, 'demo':settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER,
+        'form':form, 'online_closed':store.online_closed, 'reward':reward, 'demo':settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER,
     })
 
 
@@ -258,7 +273,6 @@ def checkout_detail(request, checkout_id):
     placeholder = (settings.DEBUG and settings.MEMBER_PAYMENT_PLACEHOLDER and not gateway_available
                    and not checkout.gateway_invoice and not checkout.passport_id and not checkout.awaiting_review)
     payment_error = ''
-    manual_fallback = False
     action = request.POST.get('action')
     # A member who paid before the deadline may still ask DOKU after the page shows the time is up.
     gateway_unsettled = bool(checkout.gateway_invoice and not checkout.gateway_paid_at and not checkout.order_id)
@@ -280,15 +294,13 @@ def checkout_detail(request, checkout_id):
             checkout.cancelled_at = timezone.now()
             checkout.save(update_fields=['cancelled_at'])
         return redirect('member_checkout', checkout_id=checkout.pk)
-    if checkout.waiting_qris and request.method == 'POST' and action == 'qris_ready' and gateway_available \
-            and not request.POST.get('manual'):
+    if checkout.waiting_qris and request.method == 'POST' and action == 'qris_ready' and gateway_available:
         invoice = doku.new_invoice()
         try:
             url = doku.create_payment(checkout, request.build_absolute_uri(
                 reverse('member_checkout', args=[checkout.pk])), invoice)
         except doku.DokuError:
             payment_error = 'Halaman pembayaran DOKU belum bisa dibuka. Coba lagi.'
-            manual_fallback = True
         else:
             checkout.waiting_qris = False
             checkout.gateway_invoice = invoice
@@ -297,7 +309,7 @@ def checkout_detail(request, checkout_id):
             checkout.save(update_fields=['waiting_qris', 'gateway_invoice', 'gateway_url', 'payment_deadline'])
             return redirect(url)
     elif checkout.waiting_qris and request.method == 'POST':
-        if action == 'qris_ready':
+        if action == 'qris_ready' and placeholder:
             checkout.waiting_qris = False
             checkout.payment_deadline = timezone.now() + timedelta(minutes=5)
             checkout.save(update_fields=['waiting_qris', 'payment_deadline'])
@@ -317,25 +329,12 @@ def checkout_detail(request, checkout_id):
         else:
             return redirect('member_checkout', checkout_id=checkout.pk)
     can_submit = not checkout.order_id and not checkout.closed and not checkout.awaiting_review
-    form = forms.Form(request.POST if request.method == 'POST' else None)
-    form.fields['reference'] = forms.CharField(max_length=80, label='Nomor referensi QRIS')
-    if (not placeholder and not checkout.passport_id and not checkout.gateway_invoice and not action
-            and request.method == 'POST' and can_submit and form.is_valid()):
-        reference = ''.join(form.cleaned_data['reference'].split()).upper()
-        if len(reference) > 80:
-            form.add_error('reference', 'Nomor referensi maksimal 80 karakter.')
-        else:
-            MemberCheckout.objects.filter(
-                pk=checkout.pk, order__isnull=True, payment_reference=checkout.payment_reference,
-                payment_needs_correction=checkout.payment_needs_correction,
-            ).update(payment_reference=reference, payment_needs_correction=False)
-            return redirect('member_checkout', checkout_id=checkout.pk)
     return render(request, 'members/checkout.html', {
         'checkout': checkout, 'items': checkout.items.select_related('smoothie'),
-        'form': form, 'can_submit': can_submit,
+        'can_submit': can_submit,
         'placeholder_payment': placeholder,
         'payment_error': payment_error or request.session.pop('payment_notice', ''),
-        'gateway_available': gateway_available, 'manual_fallback': manual_fallback,
+        'gateway_available': gateway_available,
         'doku_minutes': settings.DOKU_PAYMENT_MINUTES,
         'remaining_ms': max(0, int((checkout.payment_deadline-timezone.now()).total_seconds()*1000))
                         if checkout.payment_deadline else None,

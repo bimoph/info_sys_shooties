@@ -1,0 +1,4 @@
+{# Pie chart: rows dari analytics.sales_report.pie. #}
+{% if rows %}<div class="pie"><svg viewBox="0 0 100 100" role="img" aria-label="{{ name }}">{% for s in rows %}{% if s.path %}<path d="{{ s.path }}" fill="{{ s.color }}" data-tip="{{ s.name }}: {{ s.value }} ({{ s.share }})"/>{% else %}<circle cx="50" cy="50" r="48" fill="{{ s.color }}" data-tip="{{ s.name }}: {{ s.value }} ({{ s.share }})"/>{% endif %}{% endfor %}</svg>
+<table class="plain"><tbody>{% for s in rows %}<tr><td><i style="background:{{ s.color }}"></i>{{ s.name }}</td><td class="num">{{ s.value }}</td><td class="num">{{ s.share }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="empty">Belum ada penjualan.</p>{% endif %}

@@ -1,7 +1,12 @@
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
-from core.models import FounderPost, User
+from PIL import Image
+
+from core.models import FounderPost, GalleryPhoto, User
 
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
@@ -33,6 +38,33 @@ class FounderUpdatesTests(TestCase):
         self.assertTrue(FounderPost.objects.filter(pk=post.pk).exists())
         self.assertRedirects(self.client.post(delete), landing + '#shooties-update')
         self.assertFalse(FounderPost.objects.filter(pk=post.pk).exists())
+
+    def test_gallery_upload_view_delete_and_founder_only(self):
+        def photo(name='a.png'):
+            data = BytesIO()
+            Image.new('RGBA', (2000, 1000), 'orange').save(data, 'PNG')
+            return SimpleUploadedFile(name, data.getvalue(), 'image/png')
+        add, home = reverse('gallery_add'), reverse('home')
+        self.client.force_login(self.manager)
+        self.client.post(add, {'photos': [photo()]})
+        self.assertFalse(GalleryPhoto.objects.exists())
+        self.client.force_login(self.founder)
+        broken = SimpleUploadedFile('x.jpg', b'<script>', 'image/jpeg')
+        self.assertRedirects(self.client.post(add, {'photos': [photo(), photo('b.png'), broken]}), home + '#gallery',
+                             fetch_redirect_response=False)
+        self.assertContains(self.client.get(home), '1 foto tidak bisa dibaca')
+        first, second = GalleryPhoto.objects.all()
+        url = reverse('gallery_photo', args=[first.pk])
+        self.assertEqual(Image.open(BytesIO(self.client.get(url).content)).size, (1280, 640))
+        self.assertEqual(self.client.get(reverse('gallery_delete', args=[first.pk])).status_code, 405)
+        self.client.post(reverse('gallery_delete', args=[first.pk]))
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertTrue(GalleryPhoto.all_objects.filter(pk=first.pk, deleted_by=self.founder).exists())
+        for user in (self.manager, self.blendie, self.member):
+            self.client.force_login(user)
+            self.assertNotEqual(self.client.get(reverse('gallery_photo', args=[second.pk])).status_code, 200)
+            self.client.post(reverse('gallery_delete', args=[second.pk]))
+        self.assertTrue(GalleryPhoto.objects.filter(pk=second.pk).exists())
 
     def test_posts_are_not_visible_or_mutable_by_other_roles(self):
         post = FounderPost.objects.create(title='Kabar privat', body='Tidak untuk non-founder')

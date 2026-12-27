@@ -1,15 +1,24 @@
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
-from datetime import timedelta
 from core.models import Store
+from core.softdelete import SoftDeleteModel
 from sales.models import Order, OrderItem
 from django.db.models import Sum
 
-class Employee(models.Model):
+FULL_DAY_HOURS = 9
+
+
+def cup_bonus(cups):
+    return 30000 + (cups - 80) * 1000 if cups > 80 else 0
+
+
+class Employee(SoftDeleteModel):
     name = models.CharField(max_length=100)
     photo = models.ImageField(upload_to='employee_photos/', blank=True, null=True)
     daily_salary = models.PositiveIntegerField()
+    # The login that checks in as this person.
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='employee')
 
     # stores = models.ManyToManyField(Store, related_name='employees', blank=True)
 
@@ -20,14 +29,27 @@ class Employee(models.Model):
 
 
 class Attendance(models.Model):
-    employee = models.ForeignKey(Employee, on_delete=models.CASCADE)
-    store = models.ForeignKey(Store, on_delete=models.CASCADE, null=True, blank=True)
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT)
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, null=True, blank=True)
     check_in = models.DateTimeField()
     check_out = models.DateTimeField(null=True, blank=True)
 
     check_in_photo = models.ImageField(upload_to='checkin_photos/', null=True, blank=True)
     check_out_photo = models.ImageField(upload_to='checkout_photos/', null=True, blank=True)
     payroll = models.ForeignKey('Payroll', on_delete=models.SET_NULL, null=True, blank=True, related_name='attendances')
+
+    class Note(models.TextChoices):
+        PENDING = 'pending', 'Belum dicek'
+        ACCEPTED = 'accepted', 'Diterima'
+        REVOKED = 'revoked', 'Dicabut'
+
+    # Forgotten check-out: the Blendist's own claim. It stays here even when management revokes it.
+    note = models.CharField(max_length=300, blank=True, editable=False)
+    note_out = models.DateTimeField(null=True, editable=False)
+    note_at = models.DateTimeField(null=True, editable=False)
+    note_status = models.CharField(max_length=10, choices=Note.choices, blank=True, editable=False)
+    note_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, editable=False, on_delete=models.PROTECT, related_name='+')
+    note_reviewed_at = models.DateTimeField(null=True, editable=False)
 
 
 
@@ -38,60 +60,66 @@ class Attendance(models.Model):
             return delta.total_seconds() / 3600
         return 0
 
+    @property
+    def day(self):
+        return timezone.localdate(self.check_in)
+
+    @property
+    def note_waiting(self):
+        return self.note_status == self.Note.PENDING
+
     def salary_breakdown(self):
-        # --- BASE SALARY LOGIC (your original rules) ---
-        hours = self.duration_in_hours()
-        full_day = self.employee.daily_salary
-        if hours >= 9:
-            base_salary = full_day
-        elif hours >= 8.5:
-            base_salary = full_day - 10000
-        elif hours >= 5:
-            base_salary = full_day // 2
-        else:
-            base_salary = 0
-
-        # --- SALES CALCULATION ---
-        # Get the date of the attendance
-        attendance_date = timezone.localdate(self.check_in)
-        
-        # Get all orders for this store on this date
-        orders = Order.objects.filter(
-            store=self.store,
-            served_at__date=attendance_date
-        )
-
-        # Sum quantities via OrderItem
-        total_cups = OrderItem.objects.filter(
-            order__in=orders
+        """A paid day earns the full daily salary, whatever its hours. The cup bonus depends on the outlet's day."""
+        cups = OrderItem.objects.filter(
+            order__in=Order.objects.filter(store=self.store, served_at__date=self.day)
         ).aggregate(total=Sum('quantity'))['total'] or 0
-        # --- BONUS RULES ---
-        bonus = 0
-        if total_cups > 80:
-            bonus += 30000  # base bonus
-            bonus += (total_cups - 80) * 1000  # extra per cup
-
-        return base_salary, bonus
-
-    def salary_earned(self):
-        base, bonus = self.salary_breakdown()
-        return base + bonus
+        return self.employee.daily_salary, cup_bonus(cups)
 
     def __str__(self):
         return f"{self.employee.name} - {self.check_in.date()}"
 
 class Payroll(models.Model):
-    employee = models.ForeignKey(Employee, on_delete=models.CASCADE)
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT)
     period_start = models.DateField(blank=True, null=True)
     period_end = models.DateField(blank=True, null=True)
     total_paid = models.IntegerField(blank=True, null=True)
     total_bonus = models.PositiveIntegerField(blank=True, null=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     is_paid = models.BooleanField(default=False)
+    saved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, editable=False, on_delete=models.PROTECT, related_name='+')
+    saved_at = models.DateTimeField(null=True, editable=False)
+    paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, editable=False, on_delete=models.PROTECT, related_name='+')
 
 
     def __str__(self):
         return f"{self.employee.name} - {self.period_start} to {self.period_end}"
+
+class PayrollDay(models.Model):
+    """What was decided for one day when a payroll was saved. Never recalculated."""
+    payroll = models.ForeignKey(Payroll, on_delete=models.PROTECT, related_name='days')
+    date = models.DateField()
+    store = models.ForeignKey(Store, null=True, on_delete=models.PROTECT, related_name='+')
+    paid = models.BooleanField()
+    salary = models.PositiveIntegerField(default=0)
+    bonus = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['date']
+        constraints = [models.UniqueConstraint(fields=['payroll', 'date'], name='payroll_day_once')]
+
+
+class SpecialDay(models.Model):
+    """A public holiday, or a Sunday that counts as a normal work day."""
+    date = models.DateField(unique=True)
+    name = models.CharField(max_length=80)
+    day_off = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['date']
+
+    def __str__(self):
+        return f"{self.date:%d/%m/%Y} {self.name}"
+
 
 class LeaveRequest(models.Model):
     class Kind(models.TextChoices):

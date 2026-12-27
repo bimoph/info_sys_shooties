@@ -1,0 +1,23 @@
+{% extends "employee/workforce_base.html" %}
+{% block title %}Dashboard Izin | Shooties{% endblock %}
+{% block workforce_heading %}<h2>Dashboard izin</h2><p>Tinjau pengajuan tim. Persetujuan izin tidak otomatis mengubah payroll.</p>{% endblock %}
+{% block workforce_content %}
+<form class="wf-filter" method="get"><label for="leave-status">Status</label>
+  <select name="status" id="leave-status"><option value="all">Semua</option>
+    {% for value, label in statuses %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select><button type="submit">Tampilkan</button>
+</form>
+<div class="wf-grid">
+  {% for leave in entries %}<article class="wf-card">
+    <span class="wf-pill {{ leave.status }}">{{ leave.get_status_display }}</span>
+    <h3>{{ leave.requester.get_full_name|default:leave.requester.username }}</h3>
+    <p class="wf-mute">{{ leave.store.member_name }} · {{ leave.start_date|date:"d M Y" }} – {{ leave.end_date|date:"d M Y" }}</p>
+    <p><strong>{{ leave.get_kind_display }}</strong></p>
+    <p>{{ leave.reason|linebreaksbr }}</p>
+    {% if leave.status == 'pending' and leave.requester_id != request.user.pk %}<form class="wf-actions" method="post" action="{% url 'review_leave' leave.pk %}">{% csrf_token %}
+      <button class="is-primary" name="decision" value="approved" type="submit">Setujui</button>
+      <button name="decision" value="rejected" type="submit">Tolak</button>
+    </form>{% elif leave.reviewed_at %}<p class="wf-mute">Ditinjau {{ leave.reviewed_at|date:"d M Y H:i" }}</p>{% endif %}
+  </article>{% empty %}<p class="wf-hint">Tidak ada pengajuan dengan status ini.</p>{% endfor %}
+</div>
+{% endblock %}

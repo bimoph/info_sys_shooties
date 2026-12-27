@@ -1,0 +1,10 @@
+{% load staff %}<p class="clock" style="font-variant-numeric:tabular-nums"><time id="clock" data-now="{{ now|date:'U' }}">{% when now "l, j F Y · H.i.s" %}</time> WIB</p>
+<script>
+{// Runs on the server's time, so a wrong phone clock does not matter.
+const clock = document.getElementById('clock'), offset = clock.dataset.now * 1000 - Date.now();
+const show = options => new Intl.DateTimeFormat('{% if user.role == "admin" or user.role == "manager" %}en-GB{% else %}id-ID{% endif %}', {timeZone:'Asia/Jakarta', ...options});
+const day = show({weekday:'long', day:'numeric', month:'long', year:'numeric'}), hour = show({hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
+const tick = () => {const at = new Date(Date.now() + offset), part = Object.fromEntries(day.formatToParts(at).map(p => [p.type, p.value]));
+  clock.textContent = `${part.weekday}, ${part.day} ${part.month} ${part.year} · ${hour.format(at).replaceAll(':', '.')}`;};
+tick(); setInterval(tick, 1000);}
+</script>

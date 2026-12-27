@@ -29,12 +29,19 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-temp-key")
 DEBUG = os.environ.get("DEBUG", "True").lower() in ("true", "1", "yes")
 MEMBER_PAYMENT_PLACEHOLDER = os.environ.get('MEMBER_PAYMENT_PLACEHOLDER', str(DEBUG)).lower() in ('true', '1', 'yes')
 
-# DOKU Checkout for member QRIS. Leave the keys empty to keep the manual QRIS flow.
+# DOKU Checkout for member QRIS. Without keys, members cannot pay online (local demo uses a simulation).
 DOKU_CLIENT_ID = os.environ.get('DOKU_CLIENT_ID', '')
 DOKU_SECRET_KEY = os.environ.get('DOKU_SECRET_KEY', '')
 DOKU_ENV = os.environ.get('DOKU_ENV', 'sandbox').lower()
 DOKU_PAYMENT_MINUTES = 5
 DOKU_TIMEOUT = 15
+# Member password reset over WhatsApp (inbound webhook only). Off until all four values are set.
+WHATSAPP_NUMBER = ''.join(c for c in os.environ.get('WHATSAPP_NUMBER', '') if c.isdigit())  # 628…
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '')
+WHATSAPP_APP_SECRET = os.environ.get('WHATSAPP_APP_SECRET', '')
+WHATSAPP_VERIFY_TOKEN = os.environ.get('WHATSAPP_VERIFY_TOKEN', '')
+# Local preview only: simulate the WhatsApp message. Keep it off everywhere else.
+WHATSAPP_DEMO = os.environ.get('WHATSAPP_DEMO', 'False').lower() in ('true', '1', 'yes')
 # Vercel's file system is read-only, so SQLite can't save anything there: default to PostgreSQL.
 ON_VERCEL = bool(os.environ.get("VERCEL"))
 USE_SQLITE = os.environ.get("USE_SQLITE", str(not ON_VERCEL)).lower() in ("true", "1", "yes")
@@ -87,12 +94,17 @@ TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [BASE_DIR / "templates"],
-        "APP_DIRS": True,
         "OPTIONS": {
+            "loaders": [("core.web_v1.Loader", [
+                ("core.web_v1.OldTemplates", [BASE_DIR / "templates" / "legacy" / "v1"]),
+                "django.template.loaders.filesystem.Loader",
+                "django.template.loaders.app_directories.Loader",
+            ])],
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.navigation.shell",
             ],
         },
     },
@@ -138,7 +150,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # ---------------------------
 # INTERNATIONALIZATION
 # ---------------------------
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "id"
 TIME_ZONE = "Asia/Jakarta"
 USE_I18N = True
 USE_TZ = True
