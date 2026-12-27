@@ -61,7 +61,15 @@ class PasswordResetTests(TestCase):
         form = self.client.get(reverse('member_reset_password'))
         self.assertContains(form, 'Kata sandi')
         self.assertNotContains(form, 'Your password')
-        self.assertRedirects(self.save(), reverse('member_account'))
+        saved = self.client.post(reverse('member_reset_password'),
+                                 {'new_password1': NEW, 'new_password2': NEW}, follow=True)
+        self.assertRedirects(saved, reverse('member_login'))
+        self.assertContains(saved, 'Password berhasil diganti')
+        self.assertContains(saved, 'value="081234567890"')
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertNotContains(self.client.get(reverse('member_login')), 'Password berhasil diganti')
+        self.assertRedirects(self.client.post(reverse('member_login'), {'username': '081234567890', 'password': NEW}),
+                             reverse('member_orders'))
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(NEW))
         self.assertFalse(self.user.check_password(OLD))

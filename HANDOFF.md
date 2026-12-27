@@ -380,10 +380,11 @@ Dimulai Faris pada 19 Desember 2026 untuk di-QA bareng-bareng. Setiap poin ditul
 
 - **Masalah awal:** Member yang lupa password tidak bisa memulihkan akun sendiri.
 - **Cara yang dipilih Faris (19 Desember 2026):** member mengirim pesan WhatsApp yang sudah terisi ke nomor Shooties. Shooties tidak mengirim pesan apa pun.
-- **Alur:** Lupa password → masukkan nomor HP → Buka WhatsApp → tekan Kirim → kembali ke halaman → buat password baru → langsung masuk. Detail teknis ada di System.md D2.
+- **Alur:** Lupa password → masukkan nomor HP → Buka WhatsApp → tekan Kirim → kembali ke halaman → buat password baru → halaman masuk dengan pesan "Password berhasil diganti" → masuk dengan password baru [Keputusan Faris, 27 Desember 2026: tidak login otomatis]. Detail teknis ada di System.md D2.
 - **Lokasi kode:** `customers/password_reset.py` (alur), `customers/whatsapp.py` (webhook), `customers/models.py` (`PasswordReset`), `templates/members/password_reset.html`, `customers/test_password_reset.py`. Migrasi: customers 0004.
-- **Status:** alur lolos tes otomatis dan dicoba di browser dalam mode demo. Pesan WhatsApp sungguhan **belum pernah diuji**.
+- **Status:** alur lolos tes otomatis dan dicoba dengan WhatsApp sungguhan memakai nomor uji Meta. Nomor produksi belum ada.
 - **Setup oleh founder, belum dikerjakan:**
+  0. [Keputusan Faris, 27 Desember 2026] Uji coba memakai app Meta AppShooties (app baru, menggantikan rencana memakai FarisLab), dengan nomor uji gratis dari Meta. Untuk produksi Faris cenderung memakai nomor baru khusus reset password, karena nomor Shooties masih aktif di aplikasi WhatsApp dan ditolak Meta saat didaftarkan. Pindah nomor cukup mengganti setelan `WHATSAPP_`. Pesan WhatsApp sungguhan dari HP sudah berhasil lewat ngrok pada 27 Desember 2026. Akun WhatsApp nomornya harus dihubungkan ke app Meta lewat `POST /<WABA_ID>/subscribed_apps`; tanpa itu webhook terverifikasi tetapi pesan tidak pernah dikirim.
   1. Siapkan nomor khusus Shooties dan akun Meta Business. Sebelum memakai nomor yang aktif di aplikasi WhatsApp Business, cek syarat pemindahannya di Meta.
   2. Buat aplikasi di Meta for Developers, tambahkan WhatsApp, lalu daftarkan nomornya.
   3. Isi environment server: `WHATSAPP_NUMBER` (format 628…), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, dan `WHATSAPP_VERIFY_TOKEN` (teks acak buatan sendiri). Jangan simpan di Git.

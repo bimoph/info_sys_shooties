@@ -3,6 +3,7 @@
 {% block content %}
 <section class="account">
   <p class="eyebrow">Tim Shooties</p>
+  {% if reset_done %}<div class="msg success" role="status"><p><strong>Password berhasil diganti.</strong> Silakan masuk dengan password barumu.</p></div>{% endif %}
   <h1>{{ title }}</h1>
   {% if request.session.smoothie_cart %}<p class="note">Pilihanmu tersimpan. Setelah masuk, kamu bisa cek ringkasan sebelum membayar. <a href="{% url 'member_menu' request.session.smoothie_cart.store %}">Ubah menu</a></p>{% endif %}
   {% if not form.phone.field.disabled %}<p>Punya stamp tapi belum punya akun? <a href="{% url 'passport_lookup_page' %}">Daftar lewat Passport</a></p>{% endif %}

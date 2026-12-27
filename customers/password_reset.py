@@ -5,7 +5,6 @@ from datetime import timedelta
 
 from django import forms
 from django.conf import settings
-from django.contrib.auth import login
 from django.contrib.auth.forms import SetPasswordForm
 from django.db import transaction
 from django.http import JsonResponse
@@ -186,9 +185,7 @@ def new_password(request):
             # Codes requested earlier for this number must not work afterwards.
             PasswordReset.objects.filter(phone=reset.phone, used_at__isnull=True).update(used_at=timezone.now())
         request.session.pop(SESSION_KEY, None)
-        login(request, user)
-        from .member_views import resume_cart
-        if not request.session.get('smoothie_cart'):
-            request.session['password_changed'] = True
-        return resume_cart(request, redirect('member_account'))
+        # The member signs in with the new password. A saved cart continues after that.
+        request.session['reset_done'] = saved['phone']
+        return redirect('member_login')
     return page(request, 'password', form=form)

@@ -28,6 +28,17 @@ from sales import doku, pickup
 
 
 class MemberLoginView(LoginView):
+    def get(self, request, *args, **kwargs):
+        # Set once by the forgotten-password flow: the number that just got a new password.
+        self.reset_phone = request.session.pop('reset_done', '')
+        return super().get(request, *args, **kwargs)
+
+    def get_initial(self):
+        return {**super().get_initial(), 'username': getattr(self, 'reset_phone', '')}
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(reset_done=bool(getattr(self, 'reset_phone', '')), **kwargs)
+
     def form_valid(self, form):
         response = super().form_valid(form)
         return resume_cart(self.request, response)
