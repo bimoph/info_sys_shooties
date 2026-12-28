@@ -1,4 +1,7 @@
+from django.conf import settings
+from datetime import time
 from django.db import models
+from django.utils import timezone
 from core.models import Store
 from core.softdelete import SoftDeleteModel
 
@@ -33,10 +36,27 @@ class StockEntry(models.Model):
         ('manual_deduct', 'Manual Deduction'),
         ('sale_deduct', 'Sale Deduction'),
         ('sale_cancellation', 'Sale Cancellation'),
+        ('stock_count', 'Stock Update'),
     ])
 
     def __str__(self):
         return f"{self.ingredient.name}: {self.quantity} ({self.reason})"
+
+
+class StockCount(models.Model):
+    """One closing count. `rows` keeps the names and numbers as they were at that moment."""
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    rows = models.JSONField()  # [{name, unit, before, left}]
+
+    @property
+    def has_time(self):
+        """Paper notes entered afterwards carry a date only and are stored at midnight."""
+        return timezone.localtime(self.created_at).time() != time(0)
+
+    def __str__(self):
+        return f'{self.store} · {self.created_at:%d/%m/%Y %H:%M}'
 
 class SmoothieMenu(SoftDeleteModel):
     stores = models.ManyToManyField(Store, related_name='smoothie_menus')

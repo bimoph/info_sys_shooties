@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% load staff %}
+{% block title %}{% say 'Update stok' %}{% endblock %}
+{% block content %}
+<style>.fold{margin-bottom:16px}.fold summary{padding:12px 0;font-weight:600;cursor:pointer}.count input{width:130px;min-height:48px;padding:8px 12px;border:1.5px solid #deded9;border-radius:12px;background:#fff;font:16px "Segoe UI",sans-serif;text-align:right}.count input:focus{border-color:#ff8c00}.count label{display:inline-flex;align-items:center;gap:8px}.count label span{min-width:40px;text-align:left}.count small{display:block;font-weight:400}.count td:first-child{overflow-wrap:anywhere}
+@media(max-width:700px){.count.cards td{align-items:center}.count.cards td:first-child{display:block;text-align:left}}</style>
+<div class="page">{% include 'messages.html' %}
+<div class="bar"><h1>{% say 'Update stok' %}</h1><a class="btn plain" href="{% url 'inventory_dashboard' %}">{% icon 'back' %}{% say 'Stok' %}</a><a class="btn plain" href="{% url 'stockentry_list' %}">{% icon 'history' %}{% say 'Riwayat stok' %}</a></div>
+{% if choices|length > 1 %}<form method="get" class="branch-filter"><select name="branch" aria-label="Branch" onchange="this.form.submit()">{% for s in choices %}<option value="{{ s.pk }}"{% if s == store %} selected{% endif %}>{{ s.member_name }}</option>{% endfor %}</select><noscript><button class="btn">Show</button></noscript></form>{% endif %}
+<p class="muted">Isi sekali sehari saat mau tutup. Tulis sisa akhirnya saja, termasuk barang yang datang hari ini. Bahan yang dikosongkan tidak berubah.</p>
+{% if rows %}
+<details class="fold"{% if note and not was_read %} open{% endif %}><summary>{% say 'Tempel catatan' %}</summary>
+<form method="post" action="?branch={{ store.pk }}">{% csrf_token %}<input type="hidden" name="action" value="read">
+<div class="field"><label for="note">{% say 'Catatan stok hari ini' %}</label><textarea id="note" name="note" rows="8" maxlength="5000" required placeholder="Pisang: 5,3 kg&#10;Coklat: 8&#10;Oat 1kg: 8">{{ note }}</textarea></div>
+<button class="btn">{% say 'Baca catatan' %}</button></form></details>
+{% if was_read %}<p class="msg" role="status">Catatan sudah dibaca, tetapi belum disimpan. Cek angkanya dulu.</p>{% endif %}
+{% if unread %}<div class="msg error" role="alert">Baris ini tidak terbaca. Kalau itu bahan, isi sendiri di bawah:{% for line in unread %}<br>{{ line }}{% endfor %}</div>{% endif %}
+<form method="post" action="?branch={{ store.pk }}">{% csrf_token %}
+<table class="cards count"><thead><tr><th>{% say 'Bahan' %}</th><th class="num">{% say 'Tercatat' %}</th><th class="num">{% say 'Sisa sekarang' %}</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><strong>{{ r.item.name }}</strong>{% if r.line %}<small>{{ r.line }}</small>{% endif %}{% if r.error %}<small role="alert" id="error-{{ r.item.pk }}">{{ r.error }}</small>{% endif %}</td><td class="num" data-label="{% say 'Tercatat' %}">{{ r.item.quantity_in_stock|floatformat:'-2' }} {{ r.item.unit }}</td>
+<td class="num" data-label="{% say 'Sisa sekarang' %}"><label><input name="left_{{ r.item.pk }}" inputmode="decimal" autocomplete="off" value="{{ r.left }}" aria-label="{% say 'Sisa sekarang' %} {{ r.item.name }}"{% if r.error %} aria-invalid="true" aria-describedby="error-{{ r.item.pk }}"{% endif %}><span>{{ r.item.unit }}</span></label></td></tr>{% endfor %}</tbody></table>
+<div class="close-row"><a class="btn plain" href="{% url 'inventory_dashboard' %}">{% say 'Batal' %}</a><button class="btn main">{% say 'Simpan stok' %}</button></div></form>
+{% else %}<p class="muted">Belum ada bahan di outlet ini.</p>{% endif %}</div>
+{% endblock %}

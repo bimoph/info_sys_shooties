@@ -186,6 +186,17 @@ class FounderTests(TestCase):
         self.assertEqual(self.client.post(change,{'action':'void'}).status_code,403)
         self.assertEqual(report(self.month,None)['selected']['outflow'],25000)
 
+    def test_cost_links_to_cash_out(self):
+        link = f'/finance/kas/?period=2026-11&amp;branch={self.store.pk}&amp;flow=out'
+        self.assertContains(self.client.get('/analytics/', {'period': '2026-11', 'branch': self.store.pk}), link)
+        for amount, category in ((50000, 'operation'), (70000, 'income')):
+            Entry.objects.create(store=self.store, date='2026-11-03', name=f'Catatan {category}', category=category,
+                                 amount=amount, pic='Faris', created_by=self.admin)
+        page = self.client.get(link.replace('&amp;', '&'))
+        self.assertContains(page, 'Catatan operation')
+        self.assertNotContains(page, 'Catatan income')
+        self.assertNotContains(self.client.get('/analytics/', {'year': '2026', 'month': ''}), 'flow=out')
+
     def test_cash_and_profit(self):
         for method,demo in [('QRIS',False),('QRIS',True),('Shooties Passport',False)]:
             order = Order.objects.create(store=self.store,total_price=20000,name='Demo',

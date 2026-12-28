@@ -3,7 +3,7 @@
 {% block title %}{{ smoothie.name }}{% endblock %}
 {% block content %}
 {% url 'smoothie_menu_list' as back %}{% include 'staff_form.html' with title=smoothie.name %}
-<div class="narrow" style="margin-top:32px"><div class="bar" style="margin-bottom:8px"><h2 style="margin:0 auto 0 0">{% say 'Resep per cup' %}</h2><a class="btn" href="{% url 'add_smoothie_ingredient' smoothie.pk %}">{% icon 'plus' %}{% say 'Tambah bahan' %}</a></div>
+<div class="narrow" id="recipe" style="margin-top:32px;scroll-margin-top:96px"><div class="bar" style="margin-bottom:8px"><h2 style="margin:0 auto 0 0">{% say 'Resep per cup' %}</h2><a class="btn" href="{% url 'add_smoothie_ingredient' smoothie.pk %}">{% icon 'plus' %}{% say 'Tambah bahan' %}</a></div>
 {% if ingredients %}<table><thead><tr><th>{% say 'Bahan' %}</th><th class="num">{% say 'Jumlah' %}</th><th class="num">{% say 'Aksi' %}</th></tr></thead><tbody>
 {% for item in ingredients %}<tr><td><strong>{{ item.ingredient.name }}</strong></td><td class="num">{{ item.amount|floatformat:'-2' }} {{ item.ingredient.unit }}</td><td class="links"><a href="{% url 'edit_smoothie_ingredient' item.id %}" aria-label="{% say 'Ubah' %}">{% icon 'edit' %}</a><a href="{% url 'delete_smoothie_ingredient' item.id %}" aria-label="{% say 'Hapus' %}">{% icon 'trash' %}</a></td></tr>{% endfor %}</tbody></table>
 {% else %}<p class="muted">Resep belum diisi, jadi stok tidak berkurang saat menu ini terjual.</p>{% endif %}</div>

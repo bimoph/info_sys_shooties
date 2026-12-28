@@ -122,7 +122,8 @@ def stockentry_list(request):
             ])
         return response
 
-    return render(request, 'inventory/stockentry_list.html', {'entries': entries, 'role': request.user.role, **branch_filter(request)})
+    from .counting import daily_counts
+    return render(request, 'inventory/stockentry_list.html', {'entries': entries, 'counts': daily_counts(request), 'role': request.user.role, **branch_filter(request)})
 
 def apply_stock_deltas(deltas):
     # Update in stable PK order and let the database do the addition to avoid stale writes.

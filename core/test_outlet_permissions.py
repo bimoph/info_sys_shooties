@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from core.models import Store
 from employee.models import Attendance, Employee, Payroll
-from inventory.models import Ingredient, StockEntry
+from inventory.models import Ingredient, StockEntry, StockCount
 from sales.models import Order, PaymentMethod
 
 
@@ -33,9 +33,13 @@ class OutletPermissionsTests(TestCase):
 
     def test_blendist_sees_own_stock_and_can_restock_but_not_manage(self):
         self.client.force_login(self.blendist)
+        # Blendist sees the daily updates of the own branch. The list of every movement is for manager and founder.
+        rows = [dict(name='Audit', unit='gram', before=1, left=1)]
+        own, other = [StockCount.objects.create(store=s, created_by=self.founder, rows=rows) for s in (self.a, self.b)]
         result = self.client.get(reverse('stockentry_list'))
-        self.assertContains(result, self.a_stock.name)
-        self.assertNotContains(result, self.b_stock.name)
+        self.assertContains(result, reverse('stock_count_detail', args=[own.pk]))
+        self.assertNotContains(result, reverse('stock_count_detail', args=[other.pk]))
+        self.assertNotContains(result, self.a_stock.name)
         self.assertRedirects(self.client.get(reverse('stockentry_list')+'?export=true'), reverse('no_permission'), fetch_redirect_response=False)
         self.assertRedirects(self.client.get(reverse('stockentry_edit', args=[self.a_entry.pk])), reverse('no_permission'), fetch_redirect_response=False)
         self.assertEqual(self.client.post(reverse('add_stock'), {'ingredient': self.a_stock.pk, 'quantity': 2}).status_code, 302)

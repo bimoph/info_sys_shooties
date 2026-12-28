@@ -1,9 +1,11 @@
 from django.urls import path
-from . import views
+from . import counting, views
 
 urlpatterns = [
     path('', views.inventory_dashboard, name='inventory_dashboard'),
     path('add-stock/', views.add_stock, name='add_stock'),
+    path('update/', counting.stock_count, name='stock_count'),
+    path('update/<int:pk>/', counting.stock_count_detail, name='stock_count_detail'),
     path('stock-entries/', views.stockentry_list, name='stockentry_list'),
     path('stock-entries/<int:pk>/edit/', views.stockentry_edit, name='stockentry_edit'),
     path('stock-entries/<int:pk>/delete/', views.stockentry_delete, name='stockentry_delete'),

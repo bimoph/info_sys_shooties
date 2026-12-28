@@ -2,11 +2,12 @@
 {% load staff %}
 {% load currency_filters %}
 {% block title %}{% say 'Menu dan resep' %}{% endblock %}
+{% block extra_css %}<style>.links .btn{min-height:44px;margin-left:8px;font-size:15px}@media(max-width:700px){.cards td.links{flex-wrap:wrap;justify-content:flex-start;gap:8px;padding-top:12px}.cards td.links:before{display:none}.links .btn{flex:1;margin-left:0}.cards td.links a:last-child{margin-left:8px}}</style>{% endblock %}
 {% block content %}
 <div class="page">{% include 'messages.html' %}
 <div class="bar"><h1>{% say 'Menu dan resep' %}</h1><a class="btn plain" href="{% url 'inventory_dashboard' %}">{% icon 'back' %}{% say 'Stok' %}</a><a class="btn main" href="{% url 'create_smoothie_menu' %}">{% icon 'plus' %}{% say 'Menu baru' %}</a></div>
 {% include 'branch_filter.html' %}
-{% if smoothies %}<table><thead><tr><th>Menu</th>{% if branches %}<th>{% say 'Cabang' %}</th>{% endif %}<th class="num">{% say 'Harga' %}</th><th class="num">{% say 'Aksi' %}</th></tr></thead><tbody>
-{% for smoothie in smoothies %}<tr><td><strong>{{ smoothie.name }}</strong></td>{% if branches %}<td>{% for s in smoothie.stores.all %}{{ s.member_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>{% endif %}<td class="num">{{ smoothie.price|rupiah }}</td><td class="links"><a href="{% url 'smoothie_detail' smoothie.pk %}">{% say 'Resep' %}</a><a href="{% url 'smoothie_menu_delete' smoothie.pk %}" aria-label="{% say 'Hapus' %}">{% icon 'trash' %}</a></td></tr>{% endfor %}</tbody></table>
+{% if smoothies %}<table class="cards"><thead><tr><th>Menu</th>{% if branches %}<th>{% say 'Cabang' %}</th>{% endif %}<th class="num">{% say 'Harga' %}</th><th class="num">{% say 'Aksi' %}</th></tr></thead><tbody>
+{% for smoothie in smoothies %}<tr><td><strong>{{ smoothie.name }}</strong></td>{% if branches %}<td data-label="{% say 'Cabang' %}">{% for s in smoothie.stores.all %}{{ s.member_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>{% endif %}<td class="num" data-label="{% say 'Harga' %}">{{ smoothie.price|rupiah }}</td><td class="links"><a class="btn" href="{% url 'smoothie_detail' smoothie.pk %}#recipe">{% icon 'edit' %}{% say 'Ubah resep' %}</a><a class="btn plain" href="{% if role == 'admin' %}{% url 'manage_edit' 'menu' smoothie.pk %}{% else %}{% url 'smoothie_detail' smoothie.pk %}{% endif %}">{% icon 'edit' %}{% say 'Ubah menu' %}</a><a href="{% url 'smoothie_menu_delete' smoothie.pk %}" aria-label="{% say 'Hapus' %} {{ smoothie.name }}">{% icon 'trash' %}</a></td></tr>{% endfor %}</tbody></table>
 {% else %}<p class="muted">Belum ada menu di outlet ini.</p>{% endif %}</div>
 {% endblock %}

@@ -50,6 +50,15 @@ class ManageTests(TestCase):
         self.assertRedirects(self.client.post(reverse('create_reset_link', args=[self.member.pk])), reverse('no_permission'), fetch_redirect_response=False)
         self.assertFalse(ResetLink.objects.exists())
 
+    def test_recipes_open_from_manage(self):
+        menu = SmoothieMenu.objects.create(name='M', price=1)
+        self.assertContains(self.client.get(reverse('founder_manage')), reverse('smoothie_menu_list'))
+        page = self.client.get(reverse('smoothie_menu_list') + '?branch=all')
+        self.assertEqual((page.context['section'], page.context['subnav_current']), ('manage', reverse('smoothie_menu_list')))
+        self.assertContains(page, 'Edit recipe')
+        self.assertContains(page, reverse('smoothie_detail', args=[menu.pk]) + '#recipe')
+        self.assertContains(page, reverse('manage_edit', args=['menu', menu.pk]))
+
     def test_reset_link_is_single_use_and_signs_out(self):
         old, new = self.link(self.blendist), self.link(self.blendist)
         phone = Client()

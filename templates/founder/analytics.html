@@ -28,7 +28,7 @@
 <div class="line">{% if whole_year %}Monthly{% else %}Daily{% endif %} median<strong>{{ median|rupiah }}</strong></div>
 <small>{% if whole_year %}Bulan{% else %}Hari{% endif %} tanpa penjualan tidak dihitung.</small>{% else %}<p>Belum ada penjualan berbayar.</p>{% endif %}
 <div class="line">Other income<strong>{{ selected.income|rupiah }}</strong></div></section>
-<section><h2>Cost · {{ selected.cost|rupiah }}</h2><p>Bahan terpakai dan biaya operasional</p>{% include 'founder/rank.html' with rows=costs unit="Rp" %}
+<section><div class="row"><h2>Cost · {{ selected.cost|rupiah }}</h2>{% if not whole_year %}<span class="post-actions"><a class="button" href="{% url 'finance_cash' %}?period={{ period|date:'Y-m' }}&amp;branch={{ branch.pk|default:'' }}&amp;flow=out">View cash out</a></span>{% endif %}</div><p>Bahan terpakai dan biaya operasional</p>{% include 'founder/rank.html' with rows=costs unit="Rp" %}
 {% if selected.unknown %}<p class="notice">{{ selected.unknown }} cup belum memiliki HPP tersimpan.</p>{% endif %}
 {% if selected.cogs %}<p class="notice">COGS manual ditambahkan ke HPP otomatis. Pastikan biaya yang sama tidak dicatat dua kali.</p>{% endif %}
 <details><summary>How profit is calculated</summary><p>Penjualan berbayar + pendapatan lain − biaya operasional − HPP tersimpan − COGS manual. Pembelian stok memengaruhi kas. Tip terpisah dari kas bisnis dan profit. Passport bernilai Rp0 dengan biaya resep tetap dihitung. Simulasi dikecualikan.</p></details></section>

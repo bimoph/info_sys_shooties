@@ -259,8 +259,12 @@ def is_deleted(obj):
 @founder_only
 @never_cache
 def index(request):
-    return render(request, 'founder/manage.html', {'page': 'manage', 'cards': [
-        (key, s.title, s.about, s.rows().count()) for key, s in SECTIONS.items()]})
+    cards = []
+    for key, s in SECTIONS.items():
+        cards.append((key, reverse('manage_list', args=[key]), s.title, s.about, s.rows().count()))
+        if key == 'menu':
+            cards.append(('recipes', reverse('smoothie_menu_list'), 'Recipes', 'Bahan dan takaran per cup untuk tiap menu.', ''))
+    return render(request, 'founder/manage.html', {'page': 'manage', 'cards': cards})
 
 
 @founder_only

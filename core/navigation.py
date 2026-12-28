@@ -17,14 +17,15 @@ SECTIONS = [
 PAGES = {
     'analytics': [('Profit', 'analytics_dashboard'), ('Sales', 'legacy_analytics'), ('Operations', 'operations_dashboard')],
     'sales': [('Queue', 'view_order'), ('Orders', 'order_list'), ('Stock', 'inventory_dashboard')],
-    'manage': [(label, 'manage_list', key) for key, label in (
-        ('accounts', 'Accounts'), ('employees', 'Employees'), ('customers', 'Customers'), ('menu', 'Menu'), ('addons', 'Add-ons'),
-        ('holidays', 'Holidays'), ('branches', 'Branches'), ('payments', 'Payment Methods'))],
+    'manage': [(label, 'manage_list', key) if key else (label, 'smoothie_menu_list') for key, label in (
+        ('accounts', 'Accounts'), ('employees', 'Employees'), ('customers', 'Customers'), ('menu', 'Menu'),
+        ('', 'Recipes'),  # The same page as Stock → Menu & recipes.
+        ('addons', 'Add-ons'), ('holidays', 'Holidays'), ('branches', 'Branches'), ('payments', 'Payment Methods'))],
     'finance': [('Cash flow', 'finance_cash'), ('Add transaction', 'finance_upload'), ('Import', 'finance_import'), ('Transfers', 'transfers'), ('HPP', 'hpp')],
     'employee': [('Payroll', 'payroll_list'), ('Attendance', 'attendance_list'), ('Leave', 'leave_dashboard')],
 }
-PREFIXES = [('/pos/legacy/', 'legacy'), ('/pos/kelola/', 'manage'), ('/customers/', 'manage'), ('/pos/', 'home'), ('/analytics/', 'analytics'),
-            ('/sales/', 'sales'), ('/inventory/', 'sales'), ('/finance/', 'finance'), ('/hpp/', 'finance'),
+PREFIXES = [('/pos/legacy/', 'legacy'), ('/pos/kelola/', 'manage'), ('/customers/', 'manage'), ('/inventory/smoothies/', 'manage'),
+            ('/pos/', 'home'), ('/analytics/', 'analytics'), ('/sales/', 'sales'), ('/inventory/', 'sales'), ('/finance/', 'finance'), ('/hpp/', 'finance'),
             ('/employee/', 'employee')]
 
 
