@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 
 from core.decorators import role_required
 from core.models import Store
+from inventory.counting import in_parts
 from sales.models import Order, OrderItem
 from .forms import EntryForm
 from .models import Entry, Bill
@@ -202,8 +203,11 @@ def hpp(request):
     prices, recipes = {}, []
     if branch:
         prices, recipes = catalog(branch, timezone.now(), branch.smoothie_menus.order_by('name'))
+    name = lambda row: row['ingredient'].name
+    for recipe in recipes:
+        recipe['lines'] = [line for _, lines in in_parts(recipe['lines'],name) for line in lines]
     return render(request,'founder/hpp.html',dict(page='hpp',stores=stores,branch=branch,
-                  prices=prices.values(),recipes=recipes))
+                  parts=in_parts(prices.values(),name) if prices else [],recipes=recipes))
 
 
 @founder

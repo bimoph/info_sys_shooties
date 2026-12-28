@@ -2,20 +2,22 @@
 {% load staff %}
 {% load currency_filters %}
 {% block content %}
+{% include 'inventory/part_style.html' %}<style>@media(max-width:1000px){.hpp .part,.hpp .part th{display:block}.hpp .part{padding:0;border:0}.hpp .part th{border:0;border-radius:8px}.hpp .part+tr{border-top:0}}</style>
 <div class="heading"><div><div class="kicker">Shooties! / Founder</div><h1>Cost per cup (HPP)</h1></div>
 {% if branch %}<form class="filters"><label>Branch<select name="branch" onchange="this.form.submit()">
 {% for s in stores %}<option value="{{ s.pk }}" {% if s == branch %}selected{% endif %}>{{ s.member_name }}</option>{% endfor %}
 </select></label><noscript><button>Apply</button></noscript></form>{% endif %}</div>
 <section><div class="row"><h2>Ingredient prices</h2>
-{% if prices %}<a class="button accent" href="{% url 'finance' %}?branch={{ branch.pk }}&amp;new=stock">+ Add purchase</a>{% endif %}</div>
+{% if parts %}<a class="button accent" href="{% url 'finance' %}?branch={{ branch.pk }}&amp;new=stock">+ Add purchase</a>{% endif %}</div>
 <p>Harga satuan mengikuti tanggal pembelian terbaru di Finance untuk cabang ini.</p>
-{% if prices %}
+{% if parts %}
 <table class="hpp"><thead><tr><th>Ingredient</th><th class="from">Bought as</th><th>Purchase price</th><th>Quantity</th><th class="kg">Per kg</th><th>Unit price</th><th>Date</th></tr></thead>
-<tbody>{% for p in prices %}<tr>
+<tbody>{% for part, rows in parts %}<tr class="part"><th colspan="7" scope="colgroup">{% say part %}</th></tr>
+{% for p in rows %}<tr>
 <td><strong>{{ p.ingredient.name }}</strong></td><td class="from">{{ p.entry.name }}</td>
 <td>{% if p.entry %}{{ p.entry.amount|rupiah }}{% endif %}</td><td>{% if p.entry %}{% if p.kg %}{{ p.kg|floatformat:"-7" }} kg{% else %}{{ p.entry.purchased_qty|floatformat:"-4" }} {{ p.entry.purchased_unit }}{% endif %}{% endif %}</td>
 <td class="kg">{% if p.rate != None and p.kg %}{{ p.per_kg|unit_rupiah }} / kg{% else %}–{% endif %}</td><td class="amount">{% if p.rate != None %}{{ p.rate|unit_rupiah }} / {{ p.ingredient.unit }}{% elif p.entry %}Satuan berubah. Catat harga baru.{% else %}No price yet{% endif %}</td>
-<td>{{ p.entry.date|edate:"d M Y" }}</td></tr>{% endfor %}</tbody></table>
+<td>{{ p.entry.date|edate:"d M Y" }}</td></tr>{% endfor %}{% endfor %}</tbody></table>
 {% else %}<p class="notice">Belum ada bahan di cabang ini. <a href="/inventory/">Tambahkan bahan dan resep di Stock →</a></p>{% endif %}
 </section>
 <h2>HPP per menu</h2><p>Harga dan resep terkini dipakai saat order masuk. HPP order sebelumnya tetap tersimpan.</p>

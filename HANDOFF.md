@@ -249,7 +249,7 @@ Pedoman desain lengkap ada di bagian Prinsip UI/UX. Poin bertanda "Usulan" adala
 - [Keputusan Faris] Satu sel berisi satu nilai. Nilai kedua mendapat kolom sendiri atau dipindah ke rincian.
 - [Keputusan Faris] Finance tidak punya halaman menu sendiri. Urutan tab: Cash flow, Add transaction, Transfers, Import, HPP. Tombol di Cash flow tanpa ikon.
 - [Keputusan Faris] Payroll berupa daftar satu baris per bulan dan karyawan. Tampilan awalnya semua bulan sejak Januari, termasuk yang belum ada datanya, lalu bisa difilter per bulan.
-- [Keputusan Faris] Stok diurutkan per bagian: Buah (mangga, stroberi, pisang), Bubuk (coklat, creamer, vanilla, oat, protein, gula), Cairan (yogurt, air, es batu), Kemasan (packaging, sedotan). Bahan lain masuk Lainnya. Letak gula dan es batu masih usulan. Urutannya di `PARTS`, `inventory/counting.py`.
+- [Keputusan Faris] Stok dan HPP diurutkan per bagian: Buah (mangga, stroberi, pisang), Bubuk (coklat, creamer, vanilla, oat, protein, gula), Cairan (yogurt, air, es batu), Kemasan (packaging, sedotan). Bahan lain masuk Lainnya. Letak gula dan es batu masih usulan. Urutannya di `PARTS`, `inventory/counting.py`.
 - [Keputusan Faris] Angka stok ditampilkan dalam kg dan liter, bukan gram dan ml. Resep tetap gram dan ml.
 - [Keputusan Faris] Halaman Update stok menekankan pengisian saat mau tutup, baik tutup setengah hari maupun akhir hari. Salah tulis dibetulkan dengan mengisi ulang bahan yang salah, sampai 7 hari ke belakang.
 - [Keputusan Faris] Stok diisi sekali sehari saat mau tutup, dan yang ditulis hanya sisa akhirnya, tanpa tambah atau kurang. Tombol Tambah stok disembunyikan. Riwayat stok berupa tabel harian, dan harinya ditekan untuk melihat sisa bahan. Es batu tidak diisi otomatis.

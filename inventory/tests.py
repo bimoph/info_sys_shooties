@@ -259,6 +259,9 @@ class StockCountTests(TestCase):
         self.assertEqual([(part, [r['item'].name for r in rows]) for part, rows in page.context['parts']], order)
         page = self.client.get(reverse('inventory_dashboard'))
         self.assertEqual([(part, [i.name for i in rows]) for part, rows in page.context['parts']], order)
+        self.client.force_login(self.founder)
+        page = self.client.get(reverse('hpp'), {'branch': self.store.pk})
+        self.assertEqual([(part, [r['ingredient'].name for r in rows]) for part, rows in page.context['parts']], order)
 
     def test_note_entered_afterwards_shows_no_time(self):
         from django.utils import timezone
