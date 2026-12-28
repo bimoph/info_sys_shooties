@@ -53,7 +53,7 @@ Disepakati Faris pada 27 Desember 2026. Target: versi pertama siap dicoba founde
 | P-6 | Pembenahan data | Stok antar cabang, hapus menu, dan celah kasir. Agent mengerjakan logikanya, Faris mengecek hasilnya. | 6, 7, 8 | Selesai dikoding 27 Des 2026, menunggu dicek Faris |
 | P-7 | Server UAT | Alamat yang bisa dibuka founder dari HP, database terpisah dari produksi, setelan aman, dan penyimpanan foto. | 11 (sebagian) | Belum dibahas |
 
-**Hasil coding 27 Desember 2026.** Semua P-1 sampai P-6 sudah ada di working tree dan belum di-commit. 128 tes lulus di Python 3.12, `makemigrations --check` bersih, dan semua halaman dibuka dengan empat role tanpa error. Tampilan dicek di browser pada 1366, 1180, 820, 390 dan 360 px.
+**Hasil coding 27 Desember 2026.** Semua P-1 sampai P-6 sudah ada di working tree dan belum di-commit. 133 tes lulus di Python 3.12, `makemigrations --check` bersih, dan semua halaman dibuka dengan empat role tanpa error. Tampilan dicek di browser pada 1366, 1180, 820, 390 dan 360 px.
 
 Pilihan agent yang perlu dilihat Faris saat UAT:
 
@@ -247,6 +247,10 @@ Pedoman desain lengkap ada di bagian Prinsip UI/UX. Poin bertanda "Usulan" adala
 - [Keputusan Faris] Warna tombol mengikuti kepentingannya. Oranye penuh hanya untuk aksi utama layar (Pesanan baru), oranye muda `#ffb55e` untuk Served karena itu langkah terakhir, putih bergaris oranye untuk Ready, garis oranye untuk ajakan di notifikasi, putih untuk sisanya.
 - [Keputusan Faris] Tiap bagian halaman founder (punya judul sendiri) duduk di card putih (`panel`, atau `section` di `founder/base.html`) supaya batasnya jelas. Card tidak dipakai untuk tiap baris isi.
 - [Keputusan Faris] Satu sel berisi satu nilai. Nilai kedua mendapat kolom sendiri atau dipindah ke rincian.
+- [Keputusan Faris] Payroll berupa daftar satu baris per bulan dan karyawan. Tampilan awalnya semua bulan sejak Januari, termasuk yang belum ada datanya, lalu bisa difilter per bulan.
+- [Keputusan Faris] Stok diurutkan per bagian: Buah (mangga, stroberi, pisang), Bubuk (coklat, creamer, vanilla, oat, protein, gula), Cairan (yogurt, air, es batu), Kemasan (packaging, sedotan). Bahan lain masuk Lainnya. Letak gula dan es batu masih usulan. Urutannya di `PARTS`, `inventory/counting.py`.
+- [Keputusan Faris] Angka stok ditampilkan dalam kg dan liter, bukan gram dan ml. Resep tetap gram dan ml.
+- [Keputusan Faris] Halaman Update stok menekankan pengisian saat mau tutup, baik tutup setengah hari maupun akhir hari. Salah tulis dibetulkan dengan mengisi ulang bahan yang salah, sampai 7 hari ke belakang.
 - [Keputusan Faris] Stok diisi sekali sehari saat mau tutup, dan yang ditulis hanya sisa akhirnya, tanpa tambah atau kurang. Tombol Tambah stok disembunyikan. Riwayat stok berupa tabel harian, dan harinya ditekan untuk melihat sisa bahan. Es batu tidak diisi otomatis.
 - [Keputusan Faris] Nominal di Cash flow cukup dibedakan warna: hijau untuk masuk, merah untuk keluar, tanpa tulisan.
 - [Keputusan Faris] Di layar founder dan manager, judul, menu, card, kolom, dan label memakai bahasa Inggris. Kalimat penjelas boleh bahasa Indonesia. Halaman yang dipakai bersama Blendist memakai `{% say 'Stok' %}` dan `{% when tanggal "j M" %}` dari `core/templatetags/staff.py`. Blendist tetap bahasa Indonesia.

@@ -150,6 +150,15 @@ class StockCountTests(TestCase):
                                    'Oat': 8800, 'Stroberi': 4000, 'Yogurt': 5000})
         self.assertEqual(unread, ['Protein : 4'])
 
+    def test_stock_is_shown_in_kg_and_liter(self):
+        from core.templatetags.staff import stock
+        for value, unit, text in ((5300, 'gram', '5,3 kg'), (9500, 'ml', '9,5 liter'), (20000, 'g', '20 kg'), (400, 'pcs', '400 pcs'),
+                                  (1500, 'pcs', '1.500 pcs'), (-150, 'gram', '-0,15 kg'), (0, 'gram', '0 kg'), (3, 'bungkus', '3 bungkus')):
+            self.assertEqual(stock(value, unit), text)
+        Ingredient.objects.filter(pk=self.items['Pisang'].pk).update(quantity_in_stock=5300)
+        for name in ('inventory_dashboard', 'stock_count'):
+            self.assertContains(self.client.get(reverse(name)), '5,3 kg')
+
     def test_unclear_amounts_are_not_guessed(self):
         from .counting import read_note
         items = list(self.items.values())
@@ -162,31 +171,94 @@ class StockCountTests(TestCase):
     def test_reading_saves_nothing_and_saving_replaces_the_balance(self):
         from .models import StockCount
         page = self.client.post(reverse('stock_count'), {'action': 'read', 'note': NOTE})
-        self.assertContains(page, 'value="5300"')
+        self.assertContains(page, 'value="5,3"')
         self.assertContains(page, 'Protein : 4')
         self.assertEqual((self.left('Pisang'), StockCount.objects.count()), (100, 0))
-        self.assertEqual(self.save(Pisang='5300,5', Es_batu='0', Sedotan='100').status_code, 302)
+        self.assertEqual(self.save(Pisang='5,3005', Es_batu='0', Sedotan='100').status_code, 302)
         self.assertEqual([self.left(n) for n in ('Pisang', 'Es batu', 'Sedotan', 'Mangga')], [5300.5, 0, 100, 100])
         self.assertEqual(dict(StockEntry.objects.values_list('ingredient__name', 'quantity')), {'Pisang': 5200.5, 'Es batu': -100})
         self.assertEqual(len(StockCount.objects.get().rows), 3)
 
     def test_bad_or_empty_input_changes_nothing(self):
-        for value in ('-1', 'abc', 'nan', 'inf', ''):
+        for value in ('-1', 'abc', 'nan', 'inf', '5300', ''):
             self.assertEqual(self.save(Pisang=value, Mangga='' if value == '' else '5').status_code, 200, value)
         self.assertEqual((self.left('Pisang'), self.left('Mangga'), StockEntry.objects.count()), (100, 100, 0))
 
     def test_history_has_one_row_per_day_with_the_last_amounts(self):
         from datetime import timedelta
         from .models import StockCount
-        self.save(Pisang='70')
+        self.save(Pisang='0,07')
         StockCount.objects.update(created_at=StockCount.objects.get().created_at - timedelta(days=1))
-        self.save(Pisang='60', Mangga='40')
-        self.save(Pisang='50')
+        self.save(Pisang='0,06', Mangga='0.04')
+        self.save(Pisang='0,05')
         page = self.client.get(reverse('stockentry_list'))
         self.assertEqual(len(page.context['counts']), 2)
         self.assertNotContains(page, reverse('add_stock'))
-        rows = self.client.get(reverse('stock_count_detail', args=[page.context['counts'][0].pk])).context['rows']
-        self.assertEqual([(r['name'], r['left']) for r in rows], [('Mangga', 40), ('Pisang', 50)])
+        rows = self.client.get(reverse('stock_count_detail', args=[page.context['counts'][0].pk])).context['parts']
+        self.assertEqual([(r['name'], r['left']) for _, group in rows for r in group], [('Mangga', 40), ('Pisang', 50)])
+
+    def test_a_wrong_amount_can_be_corrected_the_same_day(self):
+        from datetime import timedelta
+        from .models import StockCount
+        url = reverse('stock_count')
+        self.assertContains(self.client.get(url), 'Isi stok saat mau tutup')
+        self.save(Pisang='53', Mangga='3,1')
+        self.assertContains(self.client.get(url), 'Stok hari ini sudah diisi')
+        self.save(Pisang='5,3')
+        self.assertEqual((self.left('Pisang'), self.left('Mangga')), (5300, 3100))
+        page = self.client.get(reverse('stock_count_detail', args=[StockCount.objects.latest('pk').pk]))
+        self.assertEqual([(r['name'], r['left']) for _, group in page.context['parts'] for r in group], [('Mangga', 3100), ('Pisang', 5300)])
+        self.assertContains(page, 'Betulkan stok')
+        for count in StockCount.objects.all():
+            StockCount.objects.filter(pk=count.pk).update(created_at=count.created_at - timedelta(days=1))
+        self.assertContains(self.client.get(url), 'Isi stok saat mau tutup')
+
+    def test_an_earlier_day_can_be_corrected_for_a_week(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import StockCount
+        today = timezone.localdate()
+        def age(count, days):
+            StockCount.objects.filter(pk=count.pk).update(created_at=count.created_at - timedelta(days=days))
+        self.save(Pisang='53', Mangga='3')
+        first = StockCount.objects.get()
+        age(first, 7)
+        self.save(Mangga='2')
+        age(StockCount.objects.latest('pk'), 1)
+        url = f'{reverse("stock_count")}?day={today - timedelta(days=7)}'
+        page = self.client.get(url)
+        self.assertEqual([r['item'].name for _, group in page.context['parts'] for r in group], ['Mangga', 'Pisang'])
+        fields = {'action': 'save', f'left_{self.items["Pisang"].pk}': '5,3', f'left_{self.items["Mangga"].pk}': '4', f'left_{self.items["Air"].pk}': '9'}
+        self.assertRedirects(self.client.post(url, fields), reverse('stock_count_detail', args=[first.pk]))
+        # Mangga was counted again later, so only its history changes.
+        self.assertEqual((self.left('Pisang'), self.left('Mangga'), self.left('Air')), (5300, 2000, 100))
+        self.assertEqual(sorted(StockEntry.objects.filter(ingredient=self.items['Mangga']).values_list('quantity', flat=True)), [-1000, -1000, 1000, 2900])
+        page = self.client.get(reverse('stock_count_detail', args=[first.pk]))
+        self.assertEqual({r['name']: r['left'] for _, group in page.context['parts'] for r in group}, {'Mangga': 4000, 'Pisang': 5300})
+        self.assertContains(page, 'dibetulkan')
+        self.assertContains(page, 'Betulkan stok')
+        self.assertEqual(len(self.client.get(reverse('stockentry_list')).context['counts']), 2)
+        # Another branch's day and a day older than a week stay closed.
+        self.client.force_login(get_user_model().objects.create_user(username='demo_far', role='cashier', store=self.far))
+        self.assertEqual(self.client.post(url, fields).status_code, 302)
+        self.client.force_login(self.cashier)
+        for count in StockCount.objects.filter(created_at__lt=timezone.now() - timedelta(days=5)):
+            age(count, 1)
+        old = f'{reverse("stock_count")}?day={today - timedelta(days=8)}'
+        self.client.post(old, {'action': 'save', f'left_{self.items["Pisang"].pk}': '1'})
+        self.assertEqual((self.left('Pisang'), StockCount.objects.count()), (5300, 3))
+        self.assertNotContains(self.client.get(reverse('stock_count_detail', args=[first.pk])), 'Betulkan stok')
+        self.assertEqual(self.client.get(reverse('stock_count') + '?day=abc').status_code, 404)
+
+    def test_ingredients_are_listed_in_counting_order(self):
+        for name, unit in (('Vanila', 'gram'), ('Creamer', 'gram'), ('Protein', 'gram'), ('Gula', 'gram'), ('Packaging', 'pcs'), ('Madu', 'ml')):
+            Ingredient.objects.create(name=name, store=self.store, unit=unit)
+        order = [('Buah', ['Mangga', 'Stroberi', 'Pisang']), ('Bubuk', ['Coklat', 'Creamer', 'Vanila', 'Oat', 'Protein', 'Gula']),
+                 ('Cairan', ['Yogurt', 'Air', 'Es batu']), ('Kemasan', ['Packaging', 'Sedotan']), ('Lainnya', ['Madu'])]
+        page = self.client.get(reverse('stock_count'))
+        self.assertEqual([(part, [r['item'].name for r in rows]) for part, rows in page.context['parts']], order)
+        page = self.client.get(reverse('inventory_dashboard'))
+        self.assertEqual([(part, [i.name for i in rows]) for part, rows in page.context['parts']], order)
 
     def test_note_entered_afterwards_shows_no_time(self):
         from django.utils import timezone
@@ -201,11 +273,11 @@ class StockCountTests(TestCase):
     def test_branches_stay_apart(self):
         from .models import StockCount
         url = reverse('stock_count') + f'?branch={self.far.pk}'
-        self.client.post(url, {'action': 'save', f'left_{self.other.pk}': 5})
+        self.client.post(url, {'action': 'save', f'left_{self.other.pk}': '0,005'})
         self.other.refresh_from_db()
         self.assertEqual(self.other.quantity_in_stock, 500)
         self.client.force_login(self.founder)
-        self.client.post(url, {'action': 'save', f'left_{self.other.pk}': 5})
+        self.client.post(url, {'action': 'save', f'left_{self.other.pk}': '0,005'})
         self.other.refresh_from_db()
         self.assertEqual(self.other.quantity_in_stock, 5)
         self.client.force_login(self.cashier)

@@ -65,33 +65,55 @@ def decidable(user, days):
     return [d for d in open_days(days) if user.role == 'admin' or all(s.store_id == user.store_id for s in d['shifts'])]
 
 
-@management_required
-def payroll_dashboard(request):
-    month, end = month_bounds(request.GET.get("month"))
-    people = list(payable_employees(request.user, month, end))
-    batches = defaultdict(list)
-    for batch in payroll_scope(request.user).filter(
-            period_end__gte=month, period_end__lt=end).select_related("employee").prefetch_related("days").order_by("pk"):
-        batches[batch.employee_id].append(batch)
-        if batch.employee not in people:
-            people.append(batch.employee)
-    calendar = month_days(people, month, end)
+def month_rows(user, month, end, people, batches, calendar):
+    """One row per employee for one month."""
     rows = []
     for person in people:
-        mine, todo = batches[person.pk], decidable(request.user, calendar[person.pk])
+        mine = batches[person.pk]
+        todo = decidable(user, [d for d in calendar[person.pk] if month <= d["date"] < end])
         worked = [d for d in todo if d["shifts"]]
         unpaid = [b for b in mine if not b.is_paid]
         rows.append({
-            "employee": person, "batches": mine, "todo": len(worked),
+            "month": month, "employee": person, "batches": mine, "todo": len(worked),
             "check": sum(d["missing_out"] or any(s.note_waiting for s in d["notes"]) for d in todo),
             "day_count": len([d for b in mine for d in b.days.all() if d.paid] or
-                             {s.day for d in calendar[person.pk] for s in d["shifts"] if s.payroll_id}),
+                             {s.day for d in calendar[person.pk] if month <= d["date"] < end for s in d["shifts"] if s.payroll_id}),
             "bonus": sum(b.total_bonus or 0 for b in mine), "unknown_bonus": any(b.total_bonus is None for b in mine),
             "total": sum(b.total_paid or 0 for b in mine), "unpaid": sum(b.total_paid or 0 for b in unpaid),
             "pending_ids": [b.pk for b in unpaid], "has_both": bool(unpaid) and len(unpaid) < len(mine),
         })
+    return rows
+
+
+@management_required
+def payroll_dashboard(request):
+    """?month=2026-12 is one month. Without it, or with ?month=2026, every month of that year from January."""
+    today = timezone.localdate(timezone=JAKARTA)
+    picked = request.GET.get("month", "")
+    oldest = Attendance.objects.order_by("check_in").values_list("check_in__year", flat=True).first() or today.year
+    years = range(today.year, min(oldest, today.year) - 1, -1)
+    if "-" in picked:
+        single = month_bounds(picked)[0]
+        months = [single]
+    else:
+        single = None
+        year = int(picked) if picked.isascii() and picked.isdigit() and int(picked) in years else today.year
+        months = [date(year, n, 1) for n in range(today.month if year == today.year else 12, 0, -1)]
+    spans = [(m, month_bounds(f"{m:%Y-%m}")[1]) for m in months]
+    batches = defaultdict(lambda: defaultdict(list))
+    for batch in payroll_scope(request.user).filter(
+            period_end__gte=spans[-1][0], period_end__lt=spans[0][1]).select_related("employee").prefetch_related("days").order_by("pk"):
+        batches[batch.period_end.replace(day=1)][batch.employee_id].append(batch)
+    people = {}
+    for month, end in spans:
+        people[month] = list(payable_employees(request.user, month, end))
+        people[month] += {b.employee for mine in batches[month].values() for b in mine} - set(people[month])
+    everyone = {p.pk: p for group in people.values() for p in group}
+    calendar = month_days(list(everyone.values()), spans[-1][0], spans[0][1])
+    rows = [row for month, end in spans for row in month_rows(request.user, month, end, people[month], batches[month], calendar)]
     return render(request, "employee/payroll_list.html", {
-        "rows": rows, "month": month, "role": request.user.role,
+        "rows": rows, "month": single, "year": months[0].year, "role": request.user.role,
+        "choices": [(y, [date(y, n, 1) for n in range(today.month if y == today.year else 12, 0, -1)]) for y in years],
         "total": sum(r["total"] for r in rows), "unpaid": sum(r["unpaid"] for r in rows),
     })
 

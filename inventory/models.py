@@ -49,6 +49,8 @@ class StockCount(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
     rows = models.JSONField()  # [{name, unit, before, left}]
+    # Set when an earlier day was corrected. created_at then holds the time of the count it corrects.
+    corrected_at = models.DateTimeField(null=True, editable=False)
 
     @property
     def has_time(self):

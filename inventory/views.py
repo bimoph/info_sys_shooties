@@ -4,6 +4,7 @@ from core.branches import branch_filter, holds_all, in_branch, picked_branch
 from core.decorators import outlet_scope, management_required, staff_required
 from django.db import transaction
 from django.db.models import F
+from .counting import in_parts
 from .models import Ingredient, StockEntry, SmoothieMenu, SmoothieIngredient
 
 from .forms import StockEntryForm, IngredientForm, SmoothieIngredientForm, SmoothieMenuForm, StockEntryEditForm
@@ -19,7 +20,7 @@ def inventory_dashboard(request):
     ingredients = in_branch(Ingredient.objects.select_related('store').order_by('name'), request)
     # low_stock = ingredients.filter(quantity_in_stock__lt=5)  # ✅ fixed threshold
     return render(request, 'inventory/dashboard.html', {
-        'ingredients': ingredients,
+        'parts': in_parts(ingredients, lambda i: i.name),
         'role': request.user.role,
         **branch_filter(request),
     })

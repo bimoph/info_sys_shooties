@@ -2,8 +2,9 @@
 {% load staff %}
 {% block title %}{% say 'Update stok' %} {% when count.created_at "j M Y" %}{% endblock %}
 {% block content %}
-<div class="page"><div class="bar"><h1>{% when count.created_at "l, j F Y" %}</h1><a class="btn plain" href="{% url 'stockentry_list' %}">{% icon 'back' %}{% say 'Riwayat stok' %}</a></div>
-<p class="muted">{{ count.store.member_name }} · {% for u in updates %}{% if not forloop.first %}, {% endif %}{% if u.has_time %}{% when u.created_at "H.i" %} {% endif %}{% say 'oleh' %} {{ u.created_by.first_name|default:u.created_by.username }}{% endfor %}</p>
+{% include 'inventory/part_style.html' %}<div class="page"><div class="bar"><h1>{% when count.created_at "l, j F Y" %}</h1><a class="btn plain" href="{% url 'stockentry_list' %}">{% icon 'back' %}{% say 'Riwayat stok' %}</a>{% if can_correct %}<a class="btn plain" href="{% url 'stock_count' %}?branch={{ count.store_id }}&amp;day={{ day|date:'Y-m-d' }}">{% icon 'edit' %}{% say 'Betulkan stok' %}</a>{% endif %}</div>
+<p class="muted">{{ count.store.member_name }} · {% for u in updates %}{% if not forloop.first %}, {% endif %}{% if u.corrected_at %}{% say 'dibetulkan' %} {% when u.corrected_at "j M H.i" %} {% elif u.has_time %}{% when u.created_at "H.i" %} {% endif %}{% say 'oleh' %} {{ u.created_by.first_name|default:u.created_by.username }}{% endfor %}</p>
 <table><thead><tr><th>{% say 'Bahan' %}</th><th class="num">{% say 'Sisa' %}</th></tr></thead><tbody>
-{% for r in rows %}<tr><td><strong>{{ r.name }}</strong></td><td class="num"><strong>{{ r.left|floatformat:'-2' }}</strong> {{ r.unit }}</td></tr>{% endfor %}</tbody></table></div>
+{% for part, rows in parts %}<tr class="part"><th colspan="2" scope="colgroup">{% say part %}</th></tr>
+{% for r in rows %}<tr><td><strong>{{ r.name }}</strong></td><td class="num"><strong>{{ r.left|stock:r.unit }}</strong></td></tr>{% endfor %}{% endfor %}</tbody></table></div>
 {% endblock %}

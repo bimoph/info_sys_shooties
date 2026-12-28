@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.admin.models import LogEntry
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import Store
 from .models import Attendance, Employee, LeaveRequest, Payroll
@@ -74,6 +75,31 @@ class WorkforceTests(TestCase):
         self.assertTrue(LogEntry.objects.filter(object_id=entry.pk, change_message__contains="Disetujui").exists())
         self.client.force_login(self.other_manager)
         self.assertNotContains(self.client.get(reverse("leave_dashboard")), "Dummy note")
+
+    def test_payroll_lists_every_month_per_employee(self):
+        from unittest.mock import patch
+        jakarta = ZoneInfo("Asia/Jakarta")
+        saved = Payroll.objects.create(employee=self.emp, period_start=date(2026, 12, 1), period_end=date(2026, 12, 26), total_paid=500000, is_paid=True)
+        for month, day, payroll in ((11, 30, None), (12, 1, saved)):
+            start = jakarta.localize(datetime(2026, month, day, 9))
+            Attendance.objects.create(employee=self.emp, store=self.a, check_in=start, check_out=start+timedelta(hours=9), payroll=payroll)
+        self.client.force_login(get_user_model().objects.create_user(username="dummy-founder", role="admin"))
+        url = reverse("payroll_list")
+        real = timezone.localdate
+        with patch("employee.workforce.timezone.localdate", side_effect=lambda value=None, timezone=None: real(value, timezone) if value else date(2026, 12, 28)):
+            page = self.client.get(url)
+            rows = page.context["rows"]
+            self.assertEqual([(r["month"].month, r["employee"]) for r in rows], [(m, self.emp) for m in range(12, 0, -1)])
+            self.assertEqual([(r["total"], r["todo"], r["day_count"]) for r in rows[:3]], [(500000, 0, 1), (0, 1, 0), (0, 0, 0)])
+            self.assertContains(page, "?month=2026-11\"")
+            self.assertEqual([r["month"] for r in self.client.get(url, {"month": "2026-11"}).context["rows"]], [date(2026, 11, 1)])
+            for odd in ("abc", "2026-99", "1800", "²"):
+                self.assertEqual(self.client.get(url, {"month": odd}).status_code, 200)
+            # A manager only sees the months worked at the own outlet.
+            self.client.force_login(self.manager)
+            self.assertEqual([r["month"].month for r in self.client.get(url).context["rows"]], [12, 11])
+            self.client.force_login(self.other_manager)
+            self.assertEqual(self.client.get(url).context["rows"], [])
 
     def test_payroll_groups_shifts_and_marks_only_selected_batches_once(self):
         t = ZoneInfo("Asia/Jakarta").localize(datetime(2026,12,7,5,0))

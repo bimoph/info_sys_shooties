@@ -4,6 +4,8 @@ from django.utils import translation
 from django.utils.html import format_html
 from django.utils import timezone
 
+from inventory.units import shown_number, shown_unit
+
 register = template.Library()
 # One set of line icons, drawn like the Member dock and the founder menu.
 ICONS = {
@@ -80,7 +82,7 @@ FOUNDER_EN = {
     'Keranjang': 'Cart',
     'Buat pesanan': 'Create order',
     'Stok': 'Stock', 'Bahan': 'Ingredient', 'Sisa': 'Left', 'Batas menipis': 'Low at', 'Menipis': 'Low', 'Aman': 'OK', 'Aksi': 'Action',
-    'Menu dan resep': 'Menu & recipes', 'Bahan baru': 'New ingredient', 'Riwayat stok': 'Stock history', 'Update stok': 'Update stock', 'Simpan stok': 'Save stock', 'Tercatat': 'Recorded', 'Sisa sekarang': 'Left now',
+    'Menu dan resep': 'Menu & recipes', 'Bahan baru': 'New ingredient', 'Riwayat stok': 'Stock history', 'Betulkan stok': 'Correct stock', 'dibetulkan': 'corrected', 'Sisa yang benar': 'Correct amount', 'Buah': 'Fruit', 'Bubuk': 'Powder', 'Cairan': 'Liquid', 'Kemasan': 'Packaging', 'Lainnya': 'Other', 'Update stok': 'Update stock', 'Simpan stok': 'Save stock', 'Tercatat': 'Recorded', 'Sisa sekarang': 'Left now',
     'Tempel catatan': 'Paste a note', 'Catatan stok hari ini': 'Stock note', 'Baca catatan': 'Read note', 'Jam update': 'Updated at', 'Oleh': 'By', 'oleh': 'by', 'Semua perubahan stok': 'All stock changes', 'Tambah stok': 'Add stock',
     'Unduh CSV': 'Download CSV', 'Waktu': 'Time', 'Jumlah': 'Quantity', 'Alasan': 'Reason', 'Otomatis': 'Automatic',
     'Resep per cup': 'Recipe per cup', 'Tambah bahan': 'Add ingredient', 'Harga': 'Price', 'Resep': 'Recipe', 'Ubah resep': 'Edit recipe', 'Ubah menu': 'Edit menu', 'Menu baru': 'New menu',
@@ -102,7 +104,7 @@ FOUNDER_EN = {
     'Semua outlet': 'All branches', 'Karyawan': 'Employee', 'Pulang': 'Out', 'Absen masuk': 'Check in', 'Absen pulang': 'Check out',
     'Belum ada': 'Missing', 'Tersimpan': 'Saved', 'Belum': 'Not yet', 'Menunggu': 'Waiting', 'Diterima': 'Accepted', 'Dicabut': 'Revoked',
     'Disetujui': 'Approved', 'Ditolak': 'Rejected', 'Sakit': 'Sick', 'Kirim absen masuk': 'Submit check-in', 'Kirim absen pulang': 'Submit check-out',
-    'Izin tim': 'Leave', 'Semua': 'All', 'Setujui': 'Approve', 'Tolak': 'Reject', 'Bulan': 'Month', 'Total tersimpan': 'Total saved',
+    'Izin tim': 'Leave', 'Semua': 'All', 'Setujui': 'Approve', 'Tolak': 'Reject', 'Bulan': 'Month', 'Semua bulan': 'All months', 'Total tersimpan': 'Total saved',
     'Periode': 'Period', 'Hari dibayar': 'Paid days', 'Belum direkap': 'Not reviewed', 'Hari belum direkap': 'Days to review',
     'Tidak tercatat': 'Not recorded', 'Dibayar sebagian': 'Partly paid', 'Belum dibayar': 'Unpaid', 'Sudah dibayar': 'Paid',
     'Cek hari kerja': 'Review days', 'Tandai dibayar': 'Mark as paid', 'Total gaji': 'Total salary', 'Gaji': 'Salary', 'Tidak dibayar': 'Unpaid day',
@@ -133,6 +135,17 @@ def shift_salary(shift):
 @register.simple_tag
 def icon(name, extra=''):
     return format_html('<svg class="i {}" viewBox="0 0 24 24" aria-hidden="true"><path d="{}"/></svg>', extra, ICONS[name])
+
+
+@register.filter
+def stock(value, unit):
+    """An amount of stock the way people say it: 5,3 kg, 9,5 liter, 400 pcs."""
+    return f'{shown_number(value or 0, unit)} {shown_unit(unit)[0]}'
+
+
+@register.filter
+def stock_unit(unit):
+    return shown_unit(unit)[0]
 
 
 @register.filter(expects_localtime=True)

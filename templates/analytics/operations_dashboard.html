@@ -1,4 +1,5 @@
 {% extends 'founder/base.html' %}
+{% load staff %}
 {% block title %}Operations · Shooties!{% endblock %}
 {% block content %}
 <div class="heading"><h1>Operations</h1>
@@ -16,6 +17,6 @@
 <form class="filters" method="get" action="#stock" data-auto>{% if store_selected %}<input type="hidden" name="store" value="{{ store_selected }}">{% endif %}<input type="hidden" name="start_date" value="{{ start_date }}"><input type="hidden" name="end_date" value="{{ end_date }}"><input type="hidden" name="time_division" value="{{ time_division_selected }}">{% for id in selected_menus %}<input type="hidden" name="menu" value="{{ id }}">{% endfor %}
 <label>At 23.00 on<input type="date" name="stock_date" value="{{ stock_date }}"></label><noscript><button>Show</button></noscript></form></div>
 {% if ingredient_cards %}<table class="stock"><thead><tr><th>Ingredient</th><th>Branch</th><th class="num">Stock</th></tr></thead><tbody>
-{% for card in ingredient_cards %}<tr><td><strong>{{ card.name }}</strong></td><td>{{ card.store.member_name|default:'All branches' }}</td><td class="num">{{ card.stock_at_snapshot|floatformat:'-2' }} {{ card.unit }}</td></tr>{% endfor %}</tbody></table>
+{% for card in ingredient_cards %}<tr><td><strong>{{ card.name }}</strong></td><td>{{ card.store.member_name|default:'All branches' }}</td><td class="num">{{ card.stock_at_snapshot|stock:card.unit }}</td></tr>{% endfor %}</tbody></table>
 {% else %}<p class="empty">Belum ada bahan.</p>{% endif %}</section>
 {% endblock %}

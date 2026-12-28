@@ -46,6 +46,6 @@ Baseline serah terima adalah branch `feat/shooties-founder-tools-and-legacy`, co
 1. Baca bagian dokumentasi dan file terkait, lalu pahami alur yang ada sebelum mengedit.
 2. Periksa dampak perubahan terhadap role, outlet, transaksi historis, migrasi dan laporan.
 3. Gunakan database preview terpisah. Pertahankan data yang sudah ada saat menambah model atau kolom.
-4. Jalankan Django check dan tes sesuai System F serta cek tampilan jika ada perubahan UI. Baseline versi UAT adalah 128 tes lulus di Python 3.12 (`.python-version`). Di Python 3.8, 5 tes DOKU gagal karena `str.removeprefix`.
+4. Jalankan Django check dan tes sesuai System F serta cek tampilan jika ada perubahan UI. Baseline versi UAT adalah 133 tes lulus di Python 3.12 (`.python-version`). Di Python 3.8, 5 tes DOKU gagal karena `str.removeprefix`.
 5. Perbarui System.md dan HANDOFF.md jika ada perubahan fitur atau keputusan bisnis. Catat hasil tes dan pekerjaan yang masih tertunda.
 6. Simpan pekerjaan di branch yang disepakati. Jangan sertakan kredensial, .env, database lokal, maupun foto nota dalam commit.
