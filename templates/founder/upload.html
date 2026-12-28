@@ -47,7 +47,6 @@
 {% include 'founder/money_style.html' %}
 <form id="bill" method="post" enctype="multipart/form-data">
 {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
-<a href="{% url 'finance' %}?branch={{ selected }}">← Finance</a>
 <h1>{% if edit %}Edit receipt{% elif request.GET.saved %}Scan next receipt{% else %}Add transaction{% endif %}</h1>
 <fieldset id="source"><section>
 <label>Branch<select name="branch" required><option value="">Choose branch</option>

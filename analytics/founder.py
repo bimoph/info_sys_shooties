@@ -188,7 +188,7 @@ def change(request,pk):
     if request.POST.get('action') != 'void':
         return HttpResponse(status=403)
     retire(request.user,pk)
-    return redirect('finance')
+    return redirect('finance_cash')
 
 
 @founder

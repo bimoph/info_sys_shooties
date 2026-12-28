@@ -9,7 +9,7 @@
   <section aria-labelledby="today-heading"><h2 id="today-heading">Today</h2>
     <div class="today"><div><span>Sales</span><b>{{ sales|rupiah }}</b></div><div><span>Cups</span><b>{{ cups }}</b></div><div><span>Orders</span><b>{{ orders }}</b></div></div>
     {% for o in outlets %}<div class="line"><span>{{ o.store.member_name }}<small>{% if o.present %}Masuk: {{ o.present }}{% else %}Belum ada yang absen{% endif %}{% if o.store.online_closed %} · Pesanan online tutup{% endif %}</small></span>{% if o.waiting %}<a class="badge" href="{% url 'view_order' %}?branch={{ o.store.pk }}">{{ o.waiting }} pending</a>{% endif %}<strong{% if o.waiting %} style="margin-left:0"{% endif %}>{{ o.sales|rupiah }}</strong></div>{% endfor %}</section>
-  <section aria-labelledby="todo-heading"><h2 id="todo-heading">Needs attention</h2>{% for count, text, url in todo %}<div class="line"><span class="badge count">{{ count }}</span><span style="flex:1">{{ text }}</span><a class="button go" href="{{ url }}" aria-label="Open: {{ count }} {{ text }}">{% icon 'next' %}</a></div>{% empty %}<p>Tidak ada yang menunggu.</p>{% endfor %}</section>
+  <section aria-labelledby="todo-heading"><div class="row"><h2 id="todo-heading">Needs attention</h2><a class="button accent" href="{% url 'finance_upload' %}">+ Add transaction</a></div>{% for count, text, url in todo %}<div class="line"><span class="badge count">{{ count }}</span><span style="flex:1">{{ text }}</span><a class="button go" href="{{ url }}" aria-label="Open: {{ count }} {{ text }}">{% icon 'next' %}</a></div>{% empty %}<p>Tidak ada yang menunggu.</p>{% endfor %}</section>
   <section id="shooties-update" aria-labelledby="updates-heading">
     <div class="row">
       <h2 id="updates-heading">Shooties Update!</h2>

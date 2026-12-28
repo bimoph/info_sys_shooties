@@ -1,6 +1,6 @@
 {% extends 'founder/base.html' %}{% load currency_filters staff %}{% block content %}
 {% include 'founder/money_style.html' %}<div class="money">{% include 'messages.html' %}
-<div class="row"><h1>Cash flow</h1><span class="post-actions"><a class="button" href="{% url 'finance_import' %}">{% icon 'upload' %}Import CSV</a><a class="button" href="?{{ params }}{% if params %}&{% endif %}download=1">{% icon 'download' %}Download CSV</a><a class="button accent fab" href="{% url 'finance_upload' %}">{% icon 'plus' %}Add transaction</a></span></div>
+<div class="row"><h1>Cash flow</h1><span class="post-actions"><a class="button" href="{% url 'finance_import' %}">Import CSV</a><a class="button" href="?{{ params }}{% if params %}&{% endif %}download=1">Download CSV</a><a class="button accent fab" href="{% url 'finance_upload' %}">Add transaction</a></span></div>
 <div class="sums">
 <div class="now"><span>Cash balance</span>{% if opening %}<b>{% if balance < 0 %}-{% endif %}{{ balance_size|rupiah }}</b><small>Since {{ opening.date|edate:"j M Y" }}</small>{% else %}<b>Not set</b><small>{% if bimo %}Isi saldo awal di bawah.{% else %}Bimo perlu mengisi saldo awal.{% endif %}</small>{% endif %}</div>
 <div><span>Cash in</span><b class="in">{{ incoming|rupiah }}</b></div><div><span>Cash out</span><b class="out">{{ outgoing|rupiah }}</b></div>

@@ -21,7 +21,7 @@ PAGES = {
         ('accounts', 'Accounts'), ('employees', 'Employees'), ('customers', 'Customers'), ('menu', 'Menu'),
         ('', 'Recipes'),  # The same page as Stock → Menu & recipes.
         ('addons', 'Add-ons'), ('holidays', 'Holidays'), ('branches', 'Branches'), ('payments', 'Payment Methods'))],
-    'finance': [('Cash flow', 'finance_cash'), ('Add transaction', 'finance_upload'), ('Import', 'finance_import'), ('Transfers', 'transfers'), ('HPP', 'hpp')],
+    'finance': [('Cash flow', 'finance_cash'), ('Add transaction', 'finance_upload'), ('Transfers', 'transfers'), ('Import', 'finance_import'), ('HPP', 'hpp')],
     'employee': [('Payroll', 'payroll_list'), ('Attendance', 'attendance_list'), ('Leave', 'leave_dashboard')],
 }
 PREFIXES = [('/pos/legacy/', 'legacy'), ('/pos/kelola/', 'manage'), ('/customers/', 'manage'), ('/inventory/smoothies/', 'manage'),
@@ -57,6 +57,8 @@ def shell(request):
     current = max((url for _, url in pages if request.path.startswith(url)), key=len, default='')
     if request.path.startswith('/employee/payroll/'):
         current = reverse('payroll_list')
+    if request.path == '/finance/':  # The form without a photo belongs to Add transaction.
+        current = reverse('finance_upload')
     if user.role == 'cashier' and section == 'attendance':
         summary = reverse('attendance_list') + '?tab=ringkasan'
         pages.insert(1, ('Ringkasan', summary))

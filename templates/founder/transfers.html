@@ -1,6 +1,6 @@
 {% extends 'founder/base.html' %}{% load staff %}
 {% load currency_filters %}{% block content %}
-{% include 'founder/money_style.html' %}<div class="money"><a href="/finance/">← Finance</a><h1>Transfers</h1><p>Reimburse talangan dan tip Blendist.</p>
+{% include 'founder/money_style.html' %}<div class="money"><h1>Transfers</h1><p>Reimburse talangan dan tip Blendist.</p>
 <p>Semua cabang · Hanya Bimo yang bisa mencatat transfer setelah uang dikirim.</p>
 <section><h2>Not reimbursed yet</h2>
 {% for g in advances %}<details><summary class="amountrow"><span>{{ g.name }}<small>{{ g.start|edate:"d M Y" }} – {{ g.end|edate:"d M Y" }}</small></span><b>{{ g.total|rupiah }} ⌄</b></summary>

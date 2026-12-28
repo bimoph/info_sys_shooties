@@ -120,7 +120,7 @@ class FounderTests(TestCase):
         summary=report(self.month,self.store)
         self.assertEqual(len(summary['records']),1)
         self.assertEqual((summary['selected']['outflow'],summary['selected']['cost']),(230000,20000))
-        self.assertContains(self.client.get('/finance/'),'2 rows')
+        self.assertContains(self.client.get('/finance/nota/'),'2 rows')
         self.assertContains(self.client.get('/hpp/'),'Rp 30 / gram')
         self.assertContains(self.client.get('/hpp/'),'Rp 30.000 / kg')
         url=reverse('bill_attachment',args=[Bill.objects.get().pk,'proof'])
@@ -154,7 +154,9 @@ class FounderTests(TestCase):
         url = reverse('finance_receipt',args=[entry.pk])
         self.assertEqual(self.client.get(url).content,image.getvalue())
         for path in ('/pos/','/analytics/','/finance/'):
-            self.assertContains(self.client.get(path),'Main menu')
+            self.assertContains(self.client.get(path,follow=True),'Main menu')
+        self.assertRedirects(self.client.get(f'/finance/?branch={self.store.pk}'),f'/finance/kas/?branch={self.store.pk}')
+        self.assertContains(self.client.get('/finance/?new=manual'),'Add transaction</h1>')
         for role in ('manager','cashier','member'):
             self.client.force_login(User.objects.create_user(username=role,role=role,store=self.store))
             self.assertEqual(self.client.get(url).status_code,302)

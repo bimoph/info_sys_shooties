@@ -1,9 +1,9 @@
 {% extends 'founder/base.html' %}
 {% load currency_filters %}
 {% block content %}
-{% include 'founder/hub.html' %}
-<dialog id="editor" aria-labelledby="editor-title">
-<button class="close" onclick="this.closest('dialog').close()" aria-label="Close">×</button><h2 id="editor-title">Add transaction</h2>
+{% include 'founder/money_style.html' %}
+<h1>{% if request.GET.edit %}Edit transaction{% else %}Add transaction{% endif %}</h1>
+<section id="editor">
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.token }}{{ form.token.errors }}{{ form.non_field_errors }}
 {% for field in form.visible_fields %}
 <div class="field" id="field-{{ field.name }}">
@@ -12,7 +12,7 @@
 {% if field.name == 'category' %}<small id="effect" aria-live="polite"></small>{% endif %}
 {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
 {% endfor %}
-<button class="accent full">Save</button></form></dialog>
+<button class="accent full">Save</button></form></section>
 {{ categories|json_script:'categories' }}
 <script>
 const editor=document.getElementById('editor'), fields=editor.querySelector('form').elements;
@@ -44,6 +44,5 @@ fields.kind.onchange=update;fields.category.onchange=fields.price_source.onchang
 fields.kind.value='out';fields.category.value='stock';fields.price_source.checked=true;
 {% endif %}
 update();
-{% if form.errors or request.GET.edit or request.GET.new %}editor.showModal();{% endif %}
 </script>
 {% endblock %}

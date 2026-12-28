@@ -12,6 +12,7 @@ from django.db.models import Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponseBadRequest, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
@@ -90,6 +91,10 @@ def recent(user):
 @never_cache
 @transaction.atomic
 def home(request):
+    """The form without a photo. Without ?new or ?edit there is nothing to fill in, so Cash flow opens."""
+    if request.method!='POST' and not request.GET.get('new') and not request.GET.get('edit'):
+        query = request.GET.urlencode()
+        return redirect(reverse('finance_cash')+(f'?{query}' if query else ''))
     initial = defaults(request.user)
     initial['store'] = request.GET.get('branch') or initial['store']
     old = None
@@ -114,9 +119,8 @@ def home(request):
         _,created = Entry.objects.get_or_create(pk=d['token'],defaults=dict(created_by=request.user,**values))
         if created and old:
             retire(request.user,old.pk)
-        return redirect('/finance/?saved=1')
-    return render(request,'founder/finance.html',dict(page='finance',form=form,categories=categories(),
-                  advances=advances(),recent=recent(request.user)))
+        return redirect(f"{reverse('finance_cash')}?saved=1&period={d['date']:%Y-%m}")
+    return render(request,'founder/finance.html',dict(page='finance',form=form,categories=categories()))
 
 
 def tip_plan():

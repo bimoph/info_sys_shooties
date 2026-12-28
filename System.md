@@ -315,7 +315,7 @@ Founder dapat membuka [HPP per cabang](#d10-hpp-per-cabang) di `/hpp/`.
 | POST `/employee/payroll/<pk>/pay/` | Tandai dibayar dan catat gaji di Finance | A/M | `employee.workforce.pay_salary` | Redirect ke detail payroll |
 | GET `/analytics/sales/` | Penjualan: grafik, pie, dan tabel harian. Manager hanya cabangnya | A/M | `analytics.sales_report.sales` | `analytics/sales.html` |
 | GET `/analytics/` | Profit Founder. Tombol View cash out pada Cost membuka Cash flow bulan dan cabang yang sama dengan filter uang keluar. Manager dialihkan ke `/analytics/sales/` | A/M | `analytics.views.analytics_dashboard` → `analytics.founder.dashboard` untuk A | `founder/analytics.html` |
-| GET/POST `/finance/` | Menu dan input manual | A | `analytics.finance.home` | `founder/finance.html` |
+| GET/POST `/finance/` | Input manual dengan `?new=` atau `?edit=`. Tanpa itu dialihkan ke Cash flow | A | `analytics.finance.home` | `founder/finance.html` |
 | GET/POST `/finance/kas/` | Saldo kas, filter, unduh CSV (`download=1`), isi saldo awal | A, POST Bimo | `analytics.finance.cash` | `founder/cash.html` atau CSV |
 | GET/POST `/finance/import/` | Unggah CSV catatan lama, riwayat impor | A | `analytics.imports.upload` | `founder/import.html` |
 | GET/POST `/finance/import/<pk>/` | Pratinjau, ubah, simpan atau buang impor | A | `analytics.imports.draft` | `founder/import_draft.html` |
