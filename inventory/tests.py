@@ -153,7 +153,7 @@ class StockCountTests(TestCase):
     def test_unclear_amounts_are_not_guessed(self):
         from .counting import read_note
         items = list(self.items.values())
-        for line, value in (('Pisang 5.300 gram', 5300), ('Pisang: 5300', 5300), ('Sedotan: 400', 400), ('Yogurt: 1 1/2 liter', 1500),
+        for line, value in (('Pisang 5.300 gram', 5300), ('Pisang: 5300', 5300), ('Sedotan: 400', 400), ('Ice cubes: 1/2 plastik', 12500), ('Es batu: 2 kg', 2000), ('Yogurt: 1 1/2 liter', 1500),
                             ('Pisang: 5 liter', None), ('Pisang: 1/0', None), ('Pisang: 5 atau 6', None), ('Pisang: -5 kg', None)):
             found, unread = read_note(line, items)
             self.assertEqual([a for a, _ in found.values()], [] if value is None else [value], line)

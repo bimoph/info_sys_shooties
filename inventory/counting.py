@@ -23,8 +23,8 @@ BASE = {'gram': 'g', 'gr': 'g', 'g': 'g', 'ml': 'ml', 'pcs': 'pcs', 'pc': 'pcs',
 UNITS = {'kg': ('g', 1000), 'kilo': ('g', 1000), 'g': ('g', 1), 'gr': ('g', 1), 'gram': ('g', 1),
          'l': ('ml', 1000), 'liter': ('ml', 1000), 'ltr': ('ml', 1000), 'ml': ('ml', 1),
          'pcs': ('pcs', 1), 'pc': ('pcs', 1), 'pieces': ('pcs', 1)}
-PACKS = {'cup', 'pack', 'pak', 'bks', 'bungkus', 'botol', 'galon', 'pouch', 'dus'}
-GALLON = 19000
+PACKS = {'cup', 'pack', 'pak', 'bks', 'bungkus', 'botol', 'galon', 'pouch', 'dus', 'plastik'}
+PACK_SIZE = {'air': 19000, 'es batu': 25000}  # One gallon and one bag of ice. Everything else comes per 1000.
 LINE = re.compile(r'^[\s.\-•*]*(?P<name>[^\W\d][^:=]*?)\s*[:=]\s*(?P<value>\S.*)$')
 PLAIN = re.compile(r'^[\s.\-•*]*(?P<name>[^\W\d][^\d:=]*?)\s+(?P<value>\d.*)$')
 SIZE = re.compile(r'(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g|liter|ltr|ml|l)\b', re.I)
@@ -39,7 +39,7 @@ def number(text, big):
     return float(text) if re.fullmatch(r'\d+(\.\d+)?', text) else None
 
 
-def read_amount(text, base, size, is_water):
+def read_amount(text, base, size, pack=1000):
     """What a note's value means in the ingredient's own unit, or None when that is unclear."""
     match = VALUE.match(text.strip())
     if not match:
@@ -64,12 +64,16 @@ def read_amount(text, base, size, is_water):
     # Without a unit a small number counts packs, and a large one is already in gram or ml.
     if base == 'pcs' or not unit and value >= 100:
         return value
-    return value * (GALLON if is_water else 1000)
+    return value * pack
 
 
 def group(name):
     name = ' '.join(name.casefold().split())
     return next((i for i, words in enumerate(SAME) if name in words), name)
+
+
+def pack_size(ingredient):
+    return next((size for name, size in PACK_SIZE.items() if group(ingredient.name) == group(name)), 1000)
 
 
 def read_note(text, ingredients):
@@ -94,7 +98,7 @@ def read_note(text, ingredients):
         if pack and base:
             kind, times = UNITS[pack[2].lower()]
             size = float(pack[1].replace(',', '.')) * times if kind == base else None
-        amount = read_amount(match['value'], base, size, ingredient and group(ingredient.name) == group('air')) if base else None
+        amount = read_amount(match['value'], base, size, pack_size(ingredient)) if base else None
         if amount is None or pack and not size:
             unread.append(line)
             continue
